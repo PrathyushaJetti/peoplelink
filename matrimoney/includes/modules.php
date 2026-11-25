@@ -222,7 +222,7 @@ $GLOBALS['PL_ENTITIES'] = [
     'ad' => [
         'table' => 'advertisements', 'module' => 'events', 'label' => 'Advertisement', 'plural' => 'Advertisements', 'icon' => 'fa-rectangle-ad',
         'scope' => 'mixed', 'approval' => true, 'expires' => 'end_date', 'live_where' => '(t.start_date IS NULL OR t.start_date <= CURDATE())',
-        'api' => 'ads', 'user_post' => true, 'report' => true, 'extras' => true,
+        'api' => 'ads', 'user_post' => true, 'report' => true, 'enquiry' => true, 'extras' => true,
         'title' => 'title', 'sub' => 'advertiser', 'thumb' => 'banner', 'list' => ['advertiser', 'start_date', 'end_date', 'payment_status'],
         'search' => ['title', 'advertiser', 'description'],
         'fields' => [

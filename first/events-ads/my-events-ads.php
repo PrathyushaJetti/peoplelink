@@ -1,58 +1,46 @@
 <?php
+// My Events & Advertisements (live: events_my / ads_my, registrations and enquiries received, events I registered for)
+require_once dirname(__DIR__) . '/_web.php';
+web_require_login();
+$myEv = web_call('events_my', ['per' => 50])['items'] ?? [];
+$myAd = web_call('ads_my', ['per' => 50])['items'] ?? [];
+$EE = pl_entity('event'); $AE = pl_entity('ad');
+$statusOf = function (array $row, bool $isEvent): array {
+    $s = $row['status'] ?? 'pending';
+    if ($s === 'pending') return ['Pending Approval', 'pending'];
+    if ($s === 'rejected') return ['Rejected', 'rejected'];
+    if (empty($row['is_active'])) return ['Closed', 'closed'];
+    if ($isEvent && strtotime((string)$row['event_date']) < strtotime('today')) return ['Completed', 'completed'];
+    if (!$isEvent && !empty($row['expired'])) return ['Expired', 'expired'];
+    return ['Active', 'active'];
+};
+$cnt = fn(string $table, int $id, string $kind) => (int)scalar('SELECT COUNT(*) FROM enquiries WHERE entity=? AND entity_id=? AND kind=?', [$table, $id, $kind]);
+$items = [];
+foreach ($myEv as $e) {
+    $c = web_event_card($e); $raw = pl_entity_row($EE, (int)$e['id']); [$label, $key] = $statusOf($e + ['status' => $raw['status']], true);
+    $items[] = ['id' => $c['id'], 'title' => $c['title'], 'type' => 'event', 'api' => 'events', 'category' => $c['category_text'], 'date_label' => $c['date_text'] . ' · ' . $c['time_text'],
+        'location' => $c['location_text'], 'submitted' => date('d M Y', strtotime($c['created_at'])), 'status' => $label, 'status_key' => $key, 'image' => $c['image'], 'url' => $c['url'],
+        'registrations' => $cnt('events', $c['id'], 'register'), 'enquiries' => $cnt('events', $c['id'], 'enquiry'), 'views' => (int)$raw['views'], 'reason' => (string)($raw['admin_notes'] ?? '')];
+}
+foreach ($myAd as $a) {
+    $c = web_ad_card($a); $raw = pl_entity_row($AE, (int)$a['id']); [$label, $key] = $statusOf($a + ['status' => $raw['status']], false);
+    $items[] = ['id' => $c['id'], 'title' => $c['title'], 'type' => 'advertisement', 'api' => 'ads', 'category' => $c['category_text'],
+        'date_label' => $c['start_date'] || $c['end_date'] ? 'Valid ' . ($c['start_date'] ? date('d M', strtotime($c['start_date'])) : 'now') . ' – ' . ($c['end_date'] ? date('d M Y', strtotime($c['end_date'])) : 'ongoing') : 'No end date',
+        'location' => $c['scope_text'], 'submitted' => date('d M Y', strtotime($c['created_at'])), 'status' => $label, 'status_key' => $key, 'image' => $c['image'], 'url' => $c['url'],
+        'registrations' => null, 'enquiries' => $cnt('advertisements', $c['id'], 'enquiry'), 'views' => (int)$raw['views'], 'reason' => (string)($raw['admin_notes'] ?? '')];
+}
+usort($items, fn($x, $y) => strcmp($y['submitted'] . $y['id'], $x['submitted'] . $x['id']));
+// people who registered / enquired on my events and ads
+$myReceived = rows("SELECT q.*, COALESCE(e.title, a.title) item_title FROM enquiries q LEFT JOIN events e ON q.entity='events' AND e.id=q.entity_id LEFT JOIN advertisements a ON q.entity='advertisements' AND a.id=q.entity_id
+    WHERE q.owner_user_id=? AND q.entity IN ('events','advertisements') ORDER BY q.id DESC LIMIT 100", [$webUid]);
+// events I registered for
+$myRegs = rows("SELECT q.created_at reg_at, e.* FROM enquiries q JOIN events e ON e.id=q.entity_id WHERE q.entity='events' AND q.kind='register' AND q.user_id=? ORDER BY e.event_date DESC LIMIT 50", [$webUid]);
 include 'header.php';
-
-/*
- * PeopleLink — Page 6: My Events & Advertisements
- * Demo records are used here. Replace them with records belonging to the
- * authenticated user, loaded securely from your database.
- */
-$items = [
-    [
-        'id' => 201, 'title' => 'Annual Community Meet 2026', 'type' => 'event',
-        'category' => 'Community Gathering', 'date_label' => '24 Oct 2026 · 10:00 AM',
-        'location' => 'Rishikesh, Uttarakhand', 'submitted' => '10 Oct 2026',
-        'status' => 'Active', 'image' => 'images/events/community-meet.jpg',
-        'registrations' => 86, 'enquiries' => 12, 'views' => null, 'reason' => ''
-    ],
-    [
-        'id' => 202, 'title' => 'Diwali Special Catering Offer', 'type' => 'advertisement',
-        'category' => 'Food & Catering', 'date_label' => 'Valid 12–31 Oct 2026',
-        'location' => 'Dehradun, Uttarakhand', 'submitted' => '09 Oct 2026',
-        'status' => 'Pending Approval', 'image' => 'images/advertisements/catering-offer.jpg',
-        'registrations' => null, 'enquiries' => 7, 'views' => 328, 'reason' => ''
-    ],
-    [
-        'id' => 203, 'title' => 'Youth Career Guidance Workshop', 'type' => 'event',
-        'category' => 'Education / Workshop', 'date_label' => '05 Oct 2026 · 11:00 AM',
-        'location' => 'Haridwar, Uttarakhand', 'submitted' => '25 Sep 2026',
-        'status' => 'Completed', 'image' => 'images/events/career-workshop.jpg',
-        'registrations' => 54, 'enquiries' => 9, 'views' => null, 'reason' => ''
-    ],
-    [
-        'id' => 204, 'title' => 'Professional Website Design Service', 'type' => 'advertisement',
-        'category' => 'Professional Services', 'date_label' => 'Valid 01–30 Sep 2026',
-        'location' => 'India · Online', 'submitted' => '01 Sep 2026',
-        'status' => 'Rejected', 'image' => 'images/advertisements/web-design.jpg',
-        'registrations' => null, 'enquiries' => 3, 'views' => 145, 'reason' => 'Please update the advertisement image and clarify the offer terms before resubmitting.'
-    ],
-    [
-        'id' => 205, 'title' => 'Local Business Networking Evening', 'type' => 'event',
-        'category' => 'Business & Networking', 'date_label' => 'Draft · No date set',
-        'location' => 'Not set', 'submitted' => '14 Oct 2026',
-        'status' => 'Draft', 'image' => 'images/events/networking.jpg',
-        'registrations' => null, 'enquiries' => null, 'views' => null, 'reason' => ''
-    ],
-    [
-        'id' => 206, 'title' => 'Community Book & Stationery Sale', 'type' => 'advertisement',
-        'category' => 'Retail & Shopping', 'date_label' => 'Closed by you · 08 Oct 2026',
-        'location' => 'Rishikesh, Uttarakhand', 'submitted' => '28 Sep 2026',
-        'status' => 'Closed', 'image' => 'images/advertisements/stationery-sale.jpg',
-        'registrations' => null, 'enquiries' => 14, 'views' => 512, 'reason' => ''
-    ],
-];
 function plma_e($value) { return htmlspecialchars((string)$value, ENT_QUOTES, 'UTF-8'); }
 ?>
 <link rel="stylesheet" href="css/my-events-ads.css">
+<?= web_flash_html() ?>
+<?= web_js_boot() ?>
 
 <main class="plma-page">
   <section class="plma-hero">
@@ -70,14 +58,14 @@ function plma_e($value) { return htmlspecialchars((string)$value, ENT_QUOTES, 'U
   <section class="plma-wrap plma-main">
     <div class="plma-page-heading">
       <div><span class="plma-kicker">MANAGE YOUR POSTS</span><h2>Your submissions</h2><p>View status, check performance, and take action on each post.</p></div>
-      <div class="plma-total"><span class="plma-total-icon"><i class="fa-solid fa-layer-group"></i></span><span><strong id="plmaTotalCount">6</strong><small>Total posts</small></span></div>
+      <div class="plma-total"><span class="plma-total-icon"><i class="fa-solid fa-layer-group"></i></span><span><strong id="plmaTotalCount"><?= count($items) ?></strong><small>Total posts</small></span></div>
     </div>
 
     <div class="plma-stats" aria-label="Submission summary">
       <button type="button" class="plma-stat is-active" data-stat-filter="all"><span class="plma-stat-icon plma-stat-blue"><i class="fa-solid fa-border-all"></i></span><span><small>All posts</small><strong data-stat-count="all">6</strong></span></button>
       <button type="button" class="plma-stat" data-stat-filter="active"><span class="plma-stat-icon plma-stat-green"><i class="fa-solid fa-circle-check"></i></span><span><small>Active</small><strong data-stat-count="active">1</strong></span></button>
       <button type="button" class="plma-stat" data-stat-filter="pending"><span class="plma-stat-icon plma-stat-orange"><i class="fa-regular fa-hourglass-half"></i></span><span><small>Pending approval</small><strong data-stat-count="pending">1</strong></span></button>
-      <button type="button" class="plma-stat" data-stat-filter="drafts"><span class="plma-stat-icon plma-stat-purple"><i class="fa-regular fa-file-lines"></i></span><span><small>Drafts</small><strong data-stat-count="drafts">1</strong></span></button>
+      <button type="button" class="plma-stat" data-stat-filter="rejected"><span class="plma-stat-icon plma-stat-purple"><i class="fa-solid fa-circle-xmark"></i></span><span><small>Rejected</small><strong data-stat-count="rejected">0</strong></span></button>
     </div>
 
     <div class="plma-toolbar">
@@ -85,27 +73,25 @@ function plma_e($value) { return htmlspecialchars((string)$value, ENT_QUOTES, 'U
         <button type="button" role="tab" aria-selected="true" class="is-active" data-tab="all">All Posts <span data-tab-count="all">6</span></button>
         <button type="button" role="tab" aria-selected="false" data-tab="active">Active</button>
         <button type="button" role="tab" aria-selected="false" data-tab="pending">Pending Approval</button>
-        <button type="button" role="tab" aria-selected="false" data-tab="drafts">Drafts</button>
+        
         <button type="button" role="tab" aria-selected="false" data-tab="completed">Completed / Expired</button>
         <button type="button" role="tab" aria-selected="false" data-tab="rejected">Rejected</button>
       </div>
       <div class="plma-filters">
         <label class="plma-search"><i class="fa-solid fa-magnifying-glass"></i><input id="plmaSearch" type="search" placeholder="Search your posts..." aria-label="Search your posts"></label>
         <select id="plmaTypeFilter" aria-label="Filter by type"><option value="all">All types</option><option value="event">Events</option><option value="advertisement">Advertisements</option></select>
-        <select id="plmaStatusFilter" aria-label="Filter by status"><option value="all">All statuses</option><option value="draft">Draft</option><option value="pending">Pending Approval</option><option value="active">Active</option><option value="rejected">Rejected</option><option value="completed">Completed</option><option value="expired">Expired</option><option value="closed">Closed</option></select>
+        <select id="plmaStatusFilter" aria-label="Filter by status"><option value="all">All statuses</option><option value="pending">Pending Approval</option><option value="active">Active</option><option value="rejected">Rejected</option><option value="completed">Completed</option><option value="expired">Expired</option><option value="closed">Closed</option></select>
       </div>
     </div>
 
-    <div class="plma-results-head"><p id="plmaResultSummary">Showing 6 posts</p><span><i class="fa-solid fa-sliders"></i> Filter your submissions</span></div>
+    <div class="plma-results-head"><p id="plmaResultSummary">Showing <?= count($items) ?> posts</p><span><i class="fa-solid fa-sliders"></i> Filter your submissions</span></div>
     <div class="plma-list" id="plmaList">
       <?php foreach ($items as $item): ?>
       <?php
-        $statusKey = strtolower(str_replace(' ', '-', $item['status']));
-        if ($item['status'] === 'Pending Approval') $statusKey = 'pending';
-        if ($item['status'] === 'Completed') $statusKey = 'completed';
+        $statusKey = $item['status_key'];
         $isEvent = $item['type'] === 'event';
       ?>
-      <article class="plma-item" data-id="<?= (int)$item['id'] ?>" data-type="<?= plma_e($item['type']) ?>" data-status="<?= plma_e($statusKey) ?>" data-title="<?= plma_e(strtolower($item['title'])) ?>" data-category="<?= plma_e(strtolower($item['category'])) ?>" data-location="<?= plma_e(strtolower($item['location'])) ?>" data-reason="<?= plma_e($item['reason']) ?>">
+      <article class="plma-item" data-api="<?= plma_e($item['api']) ?>" data-id="<?= (int)$item['id'] ?>" data-type="<?= plma_e($item['type']) ?>" data-status="<?= plma_e($statusKey) ?>" data-title="<?= plma_e(strtolower($item['title'])) ?>" data-category="<?= plma_e(strtolower($item['category'])) ?>" data-location="<?= plma_e(strtolower($item['location'])) ?>" data-reason="<?= plma_e($item['reason']) ?>">
         <div class="plma-item-image">
           <img src="<?= plma_e($item['image']) ?>" alt="<?= plma_e($item['title']) ?>" loading="lazy" onerror="this.style.display='none';this.nextElementSibling.style.display='grid'">
           <span class="plma-image-fallback" style="display:none"><i class="fa-solid <?= $isEvent ? 'fa-calendar-days' : 'fa-bullhorn' ?>"></i></span>
@@ -129,16 +115,13 @@ function plma_e($value) { return htmlspecialchars((string)$value, ENT_QUOTES, 'U
                 <?php if ($item['enquiries'] !== null): ?><span><i class="fa-regular fa-message"></i><strong><?= (int)$item['enquiries'] ?></strong> Enquiries</span><?php endif; ?>
               <?php else: ?>
                 <?php if ($item['enquiries'] !== null): ?><span><i class="fa-regular fa-message"></i><strong><?= (int)$item['enquiries'] ?></strong> Enquiries</span><?php endif; ?>
-                <?php if ($item['views'] !== null): ?><span><i class="fa-regular fa-eye"></i><strong><?= (int)$item['views'] ?></strong> Views</span><?php endif; ?>
-              <?php endif; ?>
+                <?php endif; ?>
+              <?php if ($item['views'] !== null): ?><span><i class="fa-regular fa-eye"></i><strong><?= (int)$item['views'] ?></strong> Views</span><?php endif; ?>
             </div>
             <div class="plma-item-actions">
-              <a class="plma-action plma-action-view" href="event-ad-details.php?id=<?= (int)$item['id'] ?>&type=<?= plma_e($item['type']) ?>"><i class="fa-regular fa-eye"></i> View</a>
-              <?php if ($item['status'] !== 'Completed' && $item['status'] !== 'Expired'): ?>
-                <a class="plma-action" href="edit-event-ad.php?id=<?= (int)$item['id'] ?>"><i class="fa-regular fa-pen-to-square"></i> <?= $item['status'] === 'Rejected' ? 'Edit & Resubmit' : 'Edit' ?></a>
-              <?php endif; ?>
-              <?php if (in_array($item['status'], ['Active', 'Pending Approval'], true)): ?>
-                <button class="plma-action plma-action-warn" type="button" data-action="close"><i class="fa-solid fa-ban"></i> Close</button>
+              <a class="plma-action plma-action-view" href="<?= plma_e($item['url']) ?>"><i class="fa-regular fa-eye"></i> View</a>
+              <?php if ($item['status'] !== 'Completed'): ?>
+                <a class="plma-action" href="post-event-ad.php?edit=<?= (int)$item['id'] ?>&amp;kind=<?= plma_e($item['type']) ?>"><i class="fa-regular fa-pen-to-square"></i> <?= $item['status'] === 'Rejected' ? 'Edit & Resubmit' : 'Edit' ?></a>
               <?php endif; ?>
               <button class="plma-action plma-action-delete" type="button" data-action="delete"><i class="fa-regular fa-trash-can"></i> Delete</button>
             </div>
@@ -150,6 +133,28 @@ function plma_e($value) { return htmlspecialchars((string)$value, ENT_QUOTES, 'U
 
     <div class="plma-empty" id="plmaEmpty" hidden><span><i class="fa-regular fa-calendar-xmark"></i></span><h3>You have not posted any events or advertisements yet.</h3><p>Start by sharing an event or promoting something useful with your community.</p><a class="plma-primary-btn" href="post-event-ad.php"><i class="fa-solid fa-plus"></i> Post Now</a></div>
     <div class="plma-no-results" id="plmaNoResults" hidden><i class="fa-solid fa-magnifying-glass"></i><strong>No matching posts found</strong><p>Try changing your search or filters.</p><button type="button" id="plmaResetFilters">Clear filters</button></div>
+    <div class="plv-card" id="received" style="margin-top:28px">
+      <h2 style="margin:0 0 6px"><i class="fa-solid fa-inbox"></i> Registrations &amp; enquiries received</h2>
+      <p style="margin:0 0 14px">People who registered for your events or sent an enquiry about your posts.</p>
+      <?php if (!$myReceived): ?><p class="plv-muted">Nothing yet. They will appear here (and in your notifications) when members respond.</p><?php endif; ?>
+      <?php foreach ($myReceived as $q): ?>
+      <div class="plv-enquiry">
+        <div><strong><?= plma_e($q['name']) ?></strong> <span class="plv-status <?= $q['kind'] === 'register' ? 'is-approved' : 'is-pending' ?>"><?= $q['kind'] === 'register' ? 'Registered' : 'Enquiry' ?></span>
+          <small style="display:block">on “<?= plma_e($q['item_title'] ?? 'Removed post') ?>” · <?= plma_e(web_ago($q['created_at'])) ?></small></div>
+        <?php if (trim((string)$q['message']) !== ''): ?><p style="margin:6px 0;white-space:pre-line"><?= plma_e($q['message']) ?></p><?php endif; ?>
+        <div style="display:flex;gap:14px;flex-wrap:wrap"><?php if ($q['phone']): ?><a href="tel:<?= plma_e($q['phone']) ?>"><i class="fa-solid fa-phone"></i> <?= plma_e($q['phone']) ?></a><?php endif; ?><?php if ($q['email']): ?><a href="mailto:<?= plma_e($q['email']) ?>"><i class="fa-regular fa-envelope"></i> <?= plma_e($q['email']) ?></a><?php endif; ?></div>
+      </div>
+      <?php endforeach; ?>
+    </div>
+    <div class="plv-card" id="registrations" style="margin-top:20px">
+      <h2 style="margin:0 0 6px"><i class="fa-solid fa-ticket"></i> Events I registered for</h2>
+      <?php if (!$myRegs): ?><p class="plv-muted">You have not registered for any events yet. <a href="events-ads-listings.php?type=event">Find events</a></p><?php endif; ?>
+      <?php foreach ($myRegs as $r): ?>
+      <div class="plv-item" style="display:flex;justify-content:space-between;align-items:center;gap:12px"><div><a href="event-ad-details.php?type=event&amp;id=<?= (int)$r['id'] ?>"><strong><?= plma_e($r['title']) ?></strong></a>
+        <small style="display:block"><i class="fa-regular fa-calendar"></i> <?= date('D, d M Y', strtotime($r['event_date'])) ?><?= $r['venue'] ? ' · ' . plma_e($r['venue']) : '' ?> · registered <?= plma_e(web_ago($r['reg_at'])) ?></small></div>
+        <span class="plv-status <?= strtotime($r['event_date']) < strtotime('today') ? 'is-closed' : 'is-approved' ?>"><?= strtotime($r['event_date']) < strtotime('today') ? 'Completed' : 'Upcoming' ?></span></div>
+      <?php endforeach; ?>
+    </div>
   </section>
 </main>
 

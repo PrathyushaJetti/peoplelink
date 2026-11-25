@@ -2110,7 +2110,8 @@ document.addEventListener("DOMContentLoaded", function () {
  
 document.addEventListener("DOMContentLoaded", function () {
     const form = document.getElementById("plPostForm");
-    if (!form) return;
+    // this block is for the marketplace post form only (the events form uses the same id)
+    if (!form || !document.getElementById("plPostShortDescription")) return;
 
     const categoryDetails = document.getElementById("plPostCategoryDetails");
     const dynamicTitle = document.getElementById("plPostDynamicTitle");
@@ -3403,7 +3404,7 @@ document.addEventListener("DOMContentLoaded", function () {
 
 document.addEventListener('DOMContentLoaded', function () {
     // Hide the listing photo gracefully when the configured image is unavailable.
-    document.querySelectorAll('.pl-listing-image').forEach(function (image) {
+    document.querySelectorAll('img.pl-listing-image').forEach(function (image) {
         image.addEventListener('error', function () {
             image.classList.add('pl-image-unavailable');
         });
@@ -3561,7 +3562,7 @@ document.addEventListener('DOMContentLoaded', function () {
       });
     });
 
-    if (count) count.textContent = String(cards.length);
+    // the count comes from the server (all matching listings, not only this page)
   }
 });
 
@@ -3647,7 +3648,7 @@ function validate(){
   if(msg){el.setAttribute('aria-invalid','true');const e=el.closest('.pl-field')?.querySelector('.pl-error');if(e)e.textContent=msg;if(!first)first=el}else clearError(el);
  });
  const t=type(),start=form.elements[t==='event'?'event_date':'ad_start_date'],end=form.elements[t==='event'?'registration_closing_date':'ad_end_date'];
- if(start.value&&end.value&&end.value<start.value){end.setAttribute('aria-invalid','true');const e=end.closest('.pl-field')?.querySelector('.pl-error');if(e)e.textContent='End/closing date cannot be before the start/event date.';if(!first)first=end}
+ if(start.value&&end.value&&(t==='event'?end.value>start.value:end.value<start.value)){end.setAttribute('aria-invalid','true');const e=end.closest('.pl-field')?.querySelector('.pl-error');if(e)e.textContent=t==='event'?'Registrations should close on or before the event date.':'End date cannot be before the start date.';if(!first)first=end}
  if(t==='event'&&form.elements.start_time.value&&form.elements.end_time.value&&form.elements.end_time.value<=form.elements.start_time.value){const el=form.elements.end_time;el.setAttribute('aria-invalid','true');const e=el.closest('.pl-field')?.querySelector('.pl-error');if(e)e.textContent='End time should be later than start time.';if(!first)first=el}
  if(first){first.focus({preventScroll:true});first.scrollIntoView({behavior:'smooth',block:'center'});return false}return true;
 }
@@ -3673,8 +3674,18 @@ form.querySelectorAll('[data-image]').forEach(input=>input.addEventListener('cha
 document.getElementById('plPreviewBtn').onclick=openPreview;
 document.getElementById('plPreviewSubmit').onclick=()=>{closePreview();form.requestSubmit()};
 document.querySelectorAll('[data-close]').forEach(el=>el.addEventListener('click',closePreview));
-document.getElementById('plDraftBtn').onclick=()=>{if(validate())notify('Draft ready','This demo does not store drafts permanently. Connect a save-draft endpoint to enable storage.')};
-form.addEventListener('submit',e=>{e.preventDefault();if(!validate())return;notify(type()==='event'?'Event Submitted Successfully':'Advertisement Submitted Successfully','Your submission is under review and will be published after approval.');form.dispatchEvent(new CustomEvent('peoplelink:post-submit',{bubbles:true,detail:{postType:type(),formData:new FormData(form)}}))});
+if(window.PE_FILL){const F=window.PE_FILL;Object.keys(F).forEach(k=>{if(k==='_image')return;const els=form.querySelectorAll('[name="'+k+'"]');els.forEach(el=>{if(F[k]===null||F[k]===undefined)return;if(el.type==='radio')el.checked=String(el.value)===String(F[k]);else if(el.type!=='file')el.value=F[k]})});
+ if(F._image){const key=type()==='event'?'event':'ad',box=form.querySelector('[data-preview-image="'+key+'"]');if(box){const img=document.createElement('img');img.src=F._image;const sp=document.createElement('span');sp.textContent='Current image (choose a file to replace it)';box.append(img,sp);box.classList.add('visible')}
+  const req=form.querySelector('[name="ad_image"]');if(req)req.removeAttribute('data-required')}}
+form.addEventListener('submit',e=>{e.preventDefault();if(!validate())return;
+ const fd=new FormData(form);const btn=form.querySelector('button[type="submit"]');if(btn)btn.disabled=true;
+ fetch(location.pathname+'?kind='+encodeURIComponent(type()),{method:'POST',body:fd,credentials:'same-origin'}).then(r=>r.json()).catch(()=>({ok:false,error:'Could not save. Please try again.'})).then(res=>{
+  if(btn)btn.disabled=false;
+  if(!res.ok){notify('Please check the form',res.error||'Could not save.');return}
+  notify(type()==='event'?'Event Submitted Successfully':'Advertisement Submitted Successfully',res.message||'Your submission is under review and will be published after approval.');
+  setTimeout(()=>{location.href=res.redirect||'my-events-ads.php'},900);
+ });
+});
 document.getElementById('plToastClose').onclick=()=>toast.classList.remove('visible');
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closePreview()});
 update();
@@ -3691,7 +3702,7 @@ const tabs=[...document.querySelectorAll('[data-tab]')], stats=[...document.quer
 const empty=document.getElementById('plmaEmpty'), noResults=document.getElementById('plmaNoResults'), summary=document.getElementById('plmaResultSummary'), total=document.getElementById('plmaTotalCount');
 const modal=document.getElementById('plmaModal'), modalTitle=document.getElementById('plmaModalTitle'), modalMessage=document.getElementById('plmaModalMessage'), modalReason=document.getElementById('plmaModalReason'), confirm=document.getElementById('plmaModalConfirm'), toast=document.getElementById('plmaToast');
 let activeTab='all', pendingAction=null, toastTimer;
-const statusToTab=s=>({active:'active',pending:'pending',draft:'drafts',completed:'completed',expired:'completed',rejected:'rejected'}[s]||'all');
+const statusToTab=s=>({active:'active',pending:'pending',draft:'drafts',completed:'completed',expired:'completed',closed:'completed',rejected:'rejected'}[s]||'all');
 function notify(title,message){document.getElementById('plmaToastTitle').textContent=title;document.getElementById('plmaToastMessage').textContent=message;toast.classList.add('visible');clearTimeout(toastTimer);toastTimer=setTimeout(()=>toast.classList.remove('visible'),5000)}
 function updateCounts(){
  const count={all:cards.length,active:0,pending:0,drafts:0,completed:0,rejected:0};
@@ -3731,7 +3742,7 @@ list.addEventListener('click',e=>{
  const action=btn.dataset.action,title=card.querySelector('h3').textContent;
  if(action==='reason'){openModal({title:'Reason for rejection',message:'The administrator requested the following changes:',reason:card.dataset.reason||'No reason has been provided.',actionLabel:'Got it'});pendingAction=null;return}
  if(action==='close')openModal({title:'Close this post?',message:`“${title}” will be marked closed in this demo. On the live site, confirm that registrations or enquiries should stop.`,actionLabel:'Close post',action:()=>{card.dataset.status='closed';const badge=card.querySelector('.plma-status');badge.className='plma-status plma-status-closed';badge.innerHTML='<b></b>Closed';btn.remove();applyFilters();notify('Post closed','This is a local demo change; connect the database action to persist it.')}});
- if(action==='delete')openModal({title:'Delete this post?',message:`“${title}” will be removed from this demo list. This cannot be undone here.`,actionLabel:'Delete post',action:()=>{card.remove();const i=cards.indexOf(card);if(i>-1)cards.splice(i,1);applyFilters();notify('Post deleted','This is a local demo change; connect the database action to persist it.')}});
+ if(action==='delete')openModal({title:'Delete this post?',message:`“${title}” will be permanently deleted. This cannot be undone.`,actionLabel:'Delete post',action:()=>{PL.post(card.dataset.api+'_delete',{id:card.dataset.id}).then(r=>{if(r.error){notify('Could not delete',r.error);return}card.remove();const i=cards.indexOf(card);if(i>-1)cards.splice(i,1);applyFilters();notify('Post deleted',r.message||'Deleted.')})}});
 });
 confirm.addEventListener('click',()=>{const action=pendingAction;closeModal();if(action)action()});
 document.getElementById('plmaToastClose').addEventListener('click',()=>toast.classList.remove('visible'));
@@ -3760,14 +3771,20 @@ updateCounts();applyFilters();
   function closeModal(){overlay.classList.remove('open');overlay.setAttribute('aria-hidden','true');document.body.style.overflow='';}
   document.getElementById('closeSuccess').addEventListener('click',closeModal);overlay.addEventListener('click',e=>{if(e.target===overlay)closeModal()});document.addEventListener('keydown',e=>{if(e.key==='Escape'&&overlay.classList.contains('open'))closeModal()});
   form.addEventListener('submit',e=>{e.preventDefault();if(!validate()){const bad=form.querySelector('.invalid input,.invalid select,.invalid textarea');if(bad)bad.focus();else document.getElementById('consent').focus();showToast('Please check the highlighted fields.');return}
-    const data=new FormData(form);const name=String(data.get('full_name')||'Participant').trim();const eventName='PeopleLink Community Networking Meet';const date='24 October 2026';const isRegistration=mode==='event-registration';const isAd=mode==='advertisement-enquiry';
-    document.getElementById('successTitle').textContent=isRegistration?'Registration Successful':'Enquiry Sent Successfully';document.getElementById('successDescription').textContent=isRegistration?'Your event registration has been recorded in this demo.':'Thank you, '+name+'. Your enquiry has been recorded in this demo.';
+    const data=new FormData(form);const name=String(data.get('full_name')||'Participant').trim();const eventName=form.dataset.title||'';const date=form.dataset.date||'';const isRegistration=mode==='event-registration';const isAd=mode==='advertisement-enquiry';
+    const btn=form.querySelector('button[type="submit"]');if(btn)btn.disabled=true;
+    const msgText=[data.get('subject')?('Subject: '+data.get('subject')):'',isRegistration?('Participants: '+(data.get('participants')||'1')):'',data.get('contact_method')?('Preferred contact: '+data.get('contact_method')):'',String(data.get('message')||'').trim()].filter(Boolean).join('\n');
+    const payload={id:form.dataset.id,name:name,phone:String(data.get('mobile')||''),email:String(data.get('email')||''),message:msgText};
+    if(form.dataset.action==='events_register')payload.kind=isRegistration?'register':'enquiry';
+    (window.PL?PL.post(form.dataset.action,payload):Promise.resolve({error:'Please refresh the page.'})).then(function(res){if(btn)btn.disabled=false;if(res.error){showToast(res.error);return}
+    document.getElementById('successTitle').textContent=isRegistration?'Registration Successful':'Enquiry Sent Successfully';document.getElementById('successDescription').textContent=isRegistration?'You are registered. The organiser has been notified.':'Thank you, '+name+'. Your enquiry has been sent.';
     const reference=document.getElementById('successReference');const details=document.getElementById('successDetails');const actions=document.getElementById('successActions');
-    if(isRegistration){const registrationId='PL-R-'+Date.now().toString().slice(-7);reference.style.display='flex';reference.querySelector('span').textContent='Registration ID';document.getElementById('registrationId').textContent=registrationId;details.innerHTML='<div><strong>Event:</strong> '+escapeHtml(eventName)+'</div><div><strong>Date:</strong> '+date+'</div><div><strong>Participant:</strong> '+escapeHtml(name)+'</div><div><strong>Participants:</strong> '+escapeHtml(String(data.get('participants')||'1'))+'</div>';actions.innerHTML='<a href="event-ad-details.php?id=101&type=event" class="success-secondary">Back to Event</a><a href="my-registrations.php" class="success-primary">View My Registrations <i class="fa-solid fa-arrow-right"></i></a>'}
-    else{reference.style.display='none';details.innerHTML=isAd?'<div><strong>Advertisement:</strong> Premium Home Interior Consultation</div><div><strong>Contact preference:</strong> '+escapeHtml(String(data.get('contact_method')||'Call'))+'</div>':'<div><strong>Event:</strong> '+escapeHtml(eventName)+'</div><div><strong>Subject:</strong> '+escapeHtml(String(data.get('subject')||'Event enquiry'))+'</div>';actions.innerHTML='<button type="button" class="success-primary" id="doneSuccess">Done <i class="fa-solid fa-check"></i></button>';}
+    if(isRegistration){const registrationId='PL-R-'+String(res.enquiry_id||'').padStart(6,'0');reference.style.display='flex';reference.querySelector('span').textContent='Registration ID';document.getElementById('registrationId').textContent=registrationId;details.innerHTML='<div><strong>Event:</strong> '+escapeHtml(eventName)+'</div><div><strong>Date:</strong> '+date+'</div><div><strong>Participant:</strong> '+escapeHtml(name)+'</div><div><strong>Participants:</strong> '+escapeHtml(String(data.get('participants')||'1'))+'</div>';actions.innerHTML='<a href="'+escapeHtml(form.dataset.back||'events-ads-home.php')+'" class="success-secondary">Back to Event</a><a href="my-events-ads.php#registrations" class="success-primary">My Registrations <i class="fa-solid fa-arrow-right"></i></a>'}
+    else{reference.style.display='none';details.innerHTML=isAd?'<div><strong>Advertisement:</strong> '+escapeHtml(eventName)+'</div><div><strong>Contact preference:</strong> '+escapeHtml(String(data.get('contact_method')||'Call'))+'</div>':'<div><strong>Event:</strong> '+escapeHtml(eventName)+'</div><div><strong>Subject:</strong> '+escapeHtml(String(data.get('subject')||'Event enquiry'))+'</div>';actions.innerHTML='<button type="button" class="success-primary" id="doneSuccess">Done <i class="fa-solid fa-check"></i></button>';}
     openModal();const done=document.getElementById('doneSuccess');if(done)done.addEventListener('click',closeModal);
-    // Production: POST FormData to a server endpoint, validate again on the server, and save to the database.
-    form.reset();if(count)count.textContent='0 / 1000';
+    if(isRegistration){const back=document.getElementById('closeSuccess');if(back)back.addEventListener('click',function(){location.href=form.dataset.back})}
+    const m=form.querySelector('#message');if(m)m.value='';if(count)count.textContent='0 / 1000';
+    });
   });
   function escapeHtml(s){return s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[c]))}
 })();

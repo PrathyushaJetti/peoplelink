@@ -1,4 +1,9 @@
-<?php include 'header.php'; ?>
+<?php
+// Events & Ads search form (submits to events-ads-listings.php; categories come from the database)
+require_once dirname(__DIR__) . '/_web.php';
+$esCats = pl_categories('events');
+$esOpts = implode('', array_map(fn($c) => '<option value="' . h($c['slug']) . '">' . h($c['name']) . '</option>', $esCats));
+include 'header.php'; ?>
 
 <main class="pl-search-page">
   <section class="pl-search-hero">
@@ -43,8 +48,7 @@
         <div class="pl-filter-grid pl-filter-grid--three">
           <label class="pl-filter-field pl-filter-field--wide"><span>Event / Advertisement Name</span><span class="pl-filter-input"><i class="fa-solid fa-magnifying-glass"></i><input type="search" name="name" placeholder="Search by listing name"></span></label>
           <label class="pl-filter-field"><span>Keyword</span><span class="pl-filter-input"><i class="fa-solid fa-key"></i><input type="text" name="keyword" placeholder="Enter keywords"></span></label>
-          <label class="pl-filter-field"><span>Category</span><span class="pl-filter-input"><i class="fa-solid fa-shapes"></i><select name="category"><option value="">All categories</option><option value="community">Community</option><option value="business">Business</option><option value="education">Education</option><option value="cultural">Cultural</option><option value="health">Health &amp; Wellness</option><option value="services">Services</option><option value="offers">Offers &amp; Deals</option><option value="announcements">Announcements</option><option value="workshop">Workshops</option></select></span></label>
-          <label class="pl-filter-field"><span>Community</span><span class="pl-filter-input"><i class="fa-solid fa-people-group"></i><select name="community"><option value="">All communities</option><option value="arya-vysya">Arya Vysya</option><option value="reddy">Reddy</option><option value="kamma">Kamma</option><option value="kapu">Kapu</option><option value="banjara">Banjara</option><option value="yadava">Yadava</option><option value="padmashali">Padmashali</option><option value="goud">Goud</option><option value="chakali">Chakali</option><option value="mudiraj">Mudiraj</option><option value="viswakarma">Viswakarma</option><option value="other">Other Communities</option></select></span></label>
+          <label class="pl-filter-field"><span>Category</span><span class="pl-filter-input"><i class="fa-solid fa-shapes"></i><select name="category"><option value="">All categories</option><?= $esOpts ?></select></span></label>
           <label class="pl-filter-field"><span>City</span><span class="pl-filter-input"><i class="fa-solid fa-city"></i><input type="text" name="city" placeholder="Enter city"></span></label>
           <label class="pl-filter-field"><span>Area / Locality</span><span class="pl-filter-input"><i class="fa-solid fa-location-dot"></i><input type="text" name="area" placeholder="Neighbourhood or area"></span></label>
         </div>
@@ -57,11 +61,10 @@
       <div class="pl-filter-section pl-event-filters">
         <div class="pl-filter-section__heading"><span class="pl-filter-section__number pl-number--green">02</span><div><h3>Event filters</h3><p>Choose event dates, time, cost and status.</p></div></div>
         <div class="pl-filter-grid pl-filter-grid--three">
-          <label class="pl-filter-field"><span>Event Category</span><span class="pl-filter-input"><i class="fa-solid fa-list"></i><select name="event_category"><option value="">All event categories</option><option value="community">Community</option><option value="workshop">Workshop</option><option value="cultural">Cultural</option><option value="education">Education</option><option value="health">Health &amp; Wellness</option><option value="business">Business</option></select></span></label>
+          <label class="pl-filter-field"><span>Event Category</span><span class="pl-filter-input"><i class="fa-solid fa-list"></i><select name="event_category"><option value="">All event categories</option><?= $esOpts ?></select></span></label>
           <label class="pl-filter-field"><span>Date</span><span class="pl-filter-input"><i class="fa-regular fa-calendar"></i><input type="date" name="event_date"></span></label>
           <label class="pl-filter-field"><span>Time</span><span class="pl-filter-input"><i class="fa-regular fa-clock"></i><select name="event_time"><option value="">Any time</option><option value="morning">Morning</option><option value="afternoon">Afternoon</option><option value="evening">Evening</option><option value="night">Night</option></select></span></label>
           <label class="pl-filter-field"><span>Event Location</span><span class="pl-filter-input"><i class="fa-solid fa-map-pin"></i><input type="text" name="event_location" placeholder="Venue or location"></span></label>
-          <label class="pl-filter-field"><span>Entry Fee</span><span class="pl-filter-input"><i class="fa-solid fa-ticket"></i><select name="event_price"><option value="">Free or paid</option><option value="free">Free events</option><option value="paid">Paid events</option></select></span></label>
           <label class="pl-filter-field"><span>Event Status</span><span class="pl-filter-input"><i class="fa-solid fa-circle-check"></i><select name="event_status"><option value="">All statuses</option><option value="upcoming">Upcoming</option><option value="ongoing">Ongoing</option><option value="completed">Completed</option></select></span></label>
         </div>
       </div>
@@ -69,9 +72,9 @@
       <div class="pl-filter-section pl-ad-filters">
         <div class="pl-filter-section__heading"><span class="pl-filter-section__number pl-number--orange">03</span><div><h3>Advertisement filters</h3><p>Find recent promotions and featured business listings.</p></div></div>
         <div class="pl-filter-grid pl-filter-grid--three">
-          <label class="pl-filter-field"><span>Advertisement Category</span><span class="pl-filter-input"><i class="fa-solid fa-rectangle-ad"></i><select name="ad_category"><option value="">All ad categories</option><option value="business">Business</option><option value="services">Services</option><option value="education">Education</option><option value="real-estate">Real Estate</option><option value="products">Products</option><option value="offers">Offers &amp; Deals</option><option value="jobs">Jobs &amp; Opportunities</option><option value="other">Other</option></select></span></label>
+          <label class="pl-filter-field"><span>Advertisement Type</span><span class="pl-filter-input"><i class="fa-solid fa-rectangle-ad"></i><select name="placement"><option value="">All advertisements</option><option>Home banner</option><option>Module banner</option><option>Listing sidebar</option><option>Popup</option></select></span></label>
           <label class="pl-filter-field"><span>Advertisement Location</span><span class="pl-filter-input"><i class="fa-solid fa-location-dot"></i><input type="text" name="ad_location" placeholder="City, area or locality"></span></label>
-          <div class="pl-filter-field"><span>Ad highlights</span><div class="pl-check-options"><label><input type="checkbox" name="latest_ads" value="1"><span><i class="fa-solid fa-clock"></i> Latest Ads</span></label><label><input type="checkbox" name="featured_ads" value="1"><span><i class="fa-solid fa-star"></i> Featured Ads</span></label></div></div>
+          <div class="pl-filter-field"><span>Ad highlights</span><div class="pl-check-options"><label><input type="checkbox" name="latest_ads" value="1"><span><i class="fa-solid fa-clock"></i> Latest Ads</span></label></div></div>
         </div>
       </div>
 
@@ -98,7 +101,7 @@
       <a href="events-ads-listings.php?type=event&event_status=upcoming"><span class="pl-quick-filter-icon pl-qf-blue"><i class="fa-solid fa-calendar-check"></i></span><span><strong>Upcoming Events</strong><small>What's coming next</small></span><i class="fa-solid fa-arrow-up-right-from-square pl-qf-arrow"></i></a>
       <a href="events-ads-listings.php?type=event&date_range=this-week"><span class="pl-quick-filter-icon pl-qf-green"><i class="fa-solid fa-calendar-week"></i></span><span><strong>This Week</strong><small>Plans for the week</small></span><i class="fa-solid fa-arrow-up-right-from-square pl-qf-arrow"></i></a>
       <a href="events-ads-listings.php?type=event&date_range=this-month"><span class="pl-quick-filter-icon pl-qf-purple"><i class="fa-solid fa-calendar"></i></span><span><strong>This Month</strong><small>Explore the month</small></span><i class="fa-solid fa-arrow-up-right-from-square pl-qf-arrow"></i></a>
-      <a href="events-ads-listings.php?type=advertisement&featured_ads=1"><span class="pl-quick-filter-icon pl-qf-orange"><i class="fa-solid fa-star"></i></span><span><strong>Featured Ads</strong><small>Highlighted promotions</small></span><i class="fa-solid fa-arrow-up-right-from-square pl-qf-arrow"></i></a>
+      <a href="events-ads-listings.php?type=advertisement&placement=Home+banner"><span class="pl-quick-filter-icon pl-qf-orange"><i class="fa-solid fa-star"></i></span><span><strong>Banner Ads</strong><small>Highlighted promotions</small></span><i class="fa-solid fa-arrow-up-right-from-square pl-qf-arrow"></i></a>
       <a href="events-ads-listings.php?type=advertisement&latest_ads=1"><span class="pl-quick-filter-icon pl-qf-pink"><i class="fa-solid fa-bolt"></i></span><span><strong>Latest Ads</strong><small>Recently published</small></span><i class="fa-solid fa-arrow-up-right-from-square pl-qf-arrow"></i></a>
     </div>
   </section>

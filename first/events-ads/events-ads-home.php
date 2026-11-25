@@ -1,4 +1,13 @@
-<?php include 'header.php'; ?>
+<?php
+// Events & Ads home (live: upcoming approved events + current advertisements for the viewer's community and global ones)
+require_once dirname(__DIR__) . '/_web.php';
+$ehEvents = array_map('web_event_card', pl_ent_list(pl_entity('event'), $webCid, ['sort' => 'date'], $webUid, 1, 6, 't.event_date >= CURDATE()', [])['items']);
+$ehAds = array_map('web_ad_card', pl_ent_list(pl_entity('ad'), $webCid, ['sort' => 'recent'], $webUid, 1, 6)['items']);
+$ehCats = pl_categories('events');
+$ehIcons = ['community-meet' => 'fa-people-group', 'cultural' => 'fa-masks-theater', 'educational' => 'fa-graduation-cap', 'sports' => 'fa-futbol', 'business-networking' => 'fa-briefcase',
+    'health-camp' => 'fa-heart-pulse', 'charity' => 'fa-hand-holding-heart', 'celebration' => 'fa-champagne-glasses', 'live-program' => 'fa-tower-broadcast', 'other' => 'fa-shapes'];
+include 'header.php'; ?>
+<?= web_flash_html() ?>
 
 <main class="pl-events-page">
   <section class="pl-events-hero">
@@ -29,13 +38,15 @@
     <div class="pl-section-heading pl-section-heading--compact">
       <div><span class="pl-section-kicker">FIND YOUR NEXT OPPORTUNITY</span><h2>What are you looking for?</h2></div>
     </div>
-    <form class="pl-events-search" action="events-ads-search.php" method="get">
+    <form class="pl-events-search" action="events-ads-listings.php" method="get">
       <label class="pl-search-field"><span>Keyword</span><span class="pl-search-input"><i class="fa-solid fa-magnifying-glass"></i><input type="search" name="q" placeholder="Event, workshop, business..." /></span></label>
       <label class="pl-search-field"><span>Listing type</span><span class="pl-search-input"><i class="fa-solid fa-layer-group"></i><select name="type"><option value="">All listings</option><option value="event">Events</option><option value="advertisement">Advertisements</option></select></span></label>
-      <label class="pl-search-field"><span>Location</span><span class="pl-search-input"><i class="fa-solid fa-location-dot"></i><input type="text" name="location" placeholder="City or area" /></span></label>
+      <label class="pl-search-field"><span>Location</span><span class="pl-search-input"><i class="fa-solid fa-location-dot"></i><input type="text" name="city" placeholder="City" /></span></label>
       <button class="pl-btn pl-btn--primary" type="submit">Search <i class="fa-solid fa-arrow-right"></i></button>
     </form>
   </section>
+
+  <?php include dirname(__DIR__) . '/_ad_banner.php'; ?>
 
   <section class="pl-events-section">
     <div class="pl-section-heading">
@@ -43,43 +54,41 @@
       <a class="pl-text-link" href="events-ads-search.php">View all listings <i class="fa-solid fa-arrow-right"></i></a>
     </div>
     <div class="pl-events-type-grid">
-      <a class="pl-type-card pl-type-card--blue" href="events-ads-search.php?type=event"><span class="pl-type-card__icon"><i class="fa-solid fa-calendar-day"></i></span><span><strong>Community Events</strong><small>Gatherings, celebrations and meetups</small></span><i class="fa-solid fa-arrow-up-right-from-square pl-type-card__arrow"></i></a>
-      <a class="pl-type-card pl-type-card--green" href="events-ads-search.php?type=workshop"><span class="pl-type-card__icon"><i class="fa-solid fa-chalkboard-user"></i></span><span><strong>Workshops &amp; Learning</strong><small>Build skills and share knowledge</small></span><i class="fa-solid fa-arrow-up-right-from-square pl-type-card__arrow"></i></a>
-      <a class="pl-type-card pl-type-card--orange" href="events-ads-search.php?type=business"><span class="pl-type-card__icon"><i class="fa-solid fa-store"></i></span><span><strong>Business Promotions</strong><small>Discover local products and services</small></span><i class="fa-solid fa-arrow-up-right-from-square pl-type-card__arrow"></i></a>
-      <a class="pl-type-card pl-type-card--purple" href="events-ads-search.php?type=announcement"><span class="pl-type-card__icon"><i class="fa-solid fa-bullhorn"></i></span><span><strong>Announcements</strong><small>Share useful community updates</small></span><i class="fa-solid fa-arrow-up-right-from-square pl-type-card__arrow"></i></a>
+      <a class="pl-type-card pl-type-card--blue" href="events-ads-listings.php?type=event"><span class="pl-type-card__icon"><i class="fa-solid fa-calendar-day"></i></span><span><strong>Community Events</strong><small>Gatherings, celebrations and meetups</small></span><i class="fa-solid fa-arrow-up-right-from-square pl-type-card__arrow"></i></a>
+      <a class="pl-type-card pl-type-card--green" href="events-ads-listings.php?type=workshop"><span class="pl-type-card__icon"><i class="fa-solid fa-chalkboard-user"></i></span><span><strong>Workshops &amp; Learning</strong><small>Build skills and share knowledge</small></span><i class="fa-solid fa-arrow-up-right-from-square pl-type-card__arrow"></i></a>
+      <a class="pl-type-card pl-type-card--orange" href="events-ads-listings.php?type=business"><span class="pl-type-card__icon"><i class="fa-solid fa-store"></i></span><span><strong>Business Promotions</strong><small>Discover local products and services</small></span><i class="fa-solid fa-arrow-up-right-from-square pl-type-card__arrow"></i></a>
+      <a class="pl-type-card pl-type-card--purple" href="events-ads-listings.php?type=announcement"><span class="pl-type-card__icon"><i class="fa-solid fa-bullhorn"></i></span><span><strong>Announcements</strong><small>Share useful community updates</small></span><i class="fa-solid fa-arrow-up-right-from-square pl-type-card__arrow"></i></a>
     </div>
   </section>
 
   <section class="pl-events-section pl-events-section--soft">
     <div class="pl-section-heading">
       <div><span class="pl-section-kicker">SAVE THE DATE</span><h2>Upcoming events</h2><p>Meet people, learn something new and take part in your community.</p></div>
-      <a class="pl-text-link" href="events-ads-search.php?type=event">All events <i class="fa-solid fa-arrow-right"></i></a>
+      <a class="pl-text-link" href="events-ads-listings.php?type=event">All events <i class="fa-solid fa-arrow-right"></i></a>
     </div>
     <div class="pl-listing-grid">
+      <?php if (!$ehEvents): ?>
+      <p class="pl-listing-empty">No upcoming events yet. <a href="post-event-ad.php">Post the first event</a> for your community.</p>
+      <?php endif; foreach ($ehEvents as $e): ?>
       <article class="pl-listing-card">
-        <a class="pl-listing-image" href="event-details.php?id=1"><img src="images/events/community-meetup.jpg" alt="People connecting at a community meetup" loading="lazy"><span class="pl-listing-label">Community</span></a>
-        <div class="pl-listing-body"><div class="pl-event-date"><strong>24</strong><span>OCT</span></div><div class="pl-listing-main"><h3><a href="event-details.php?id=1">Community Networking Meetup</a></h3><p><i class="fa-solid fa-location-dot"></i> Add event location</p><p class="pl-listing-description">Connect with community members, exchange ideas and build meaningful relationships.</p><a class="pl-card-link" href="event-details.php?id=1">View event <i class="fa-solid fa-arrow-right"></i></a></div></div>
+        <a class="pl-listing-image" href="<?= h($e['url']) ?>"><img src="<?= h($e['image']) ?>" alt="<?= h($e['title']) ?>" loading="lazy"><span class="pl-listing-label"><?= h($e['category_text']) ?></span></a>
+        <div class="pl-listing-body"><div class="pl-event-date"><strong><?= h($e['day']) ?></strong><span><?= h($e['mon']) ?></span></div><div class="pl-listing-main"><h3><a href="<?= h($e['url']) ?>"><?= h($e['title']) ?></a></h3><p><i class="fa-solid fa-location-dot"></i> <?= h($e['location_text']) ?></p><p class="pl-listing-description"><?= h(mb_strimwidth((string)$e['description'], 0, 120, '…')) ?></p><a class="pl-card-link" href="<?= h($e['url']) ?>">View event <i class="fa-solid fa-arrow-right"></i></a></div></div>
       </article>
-      <article class="pl-listing-card">
-        <a class="pl-listing-image" href="event-details.php?id=2"><img src="images/events/business-workshop.jpg" alt="Business workshop and learning session" loading="lazy"><span class="pl-listing-label pl-listing-label--green">Workshop</span></a>
-        <div class="pl-listing-body"><div class="pl-event-date"><strong>02</strong><span>NOV</span></div><div class="pl-listing-main"><h3><a href="event-details.php?id=2">Business Growth Workshop</a></h3><p><i class="fa-solid fa-location-dot"></i> Add event location</p><p class="pl-listing-description">Share practical ideas, learn from professionals and explore new opportunities.</p><a class="pl-card-link" href="event-details.php?id=2">View event <i class="fa-solid fa-arrow-right"></i></a></div></div>
-      </article>
-      <article class="pl-listing-card">
-        <a class="pl-listing-image" href="event-details.php?id=3"><img src="images/events/cultural-gathering.jpg" alt="Community cultural gathering" loading="lazy"><span class="pl-listing-label pl-listing-label--orange">Cultural</span></a>
-        <div class="pl-listing-body"><div class="pl-event-date"><strong>09</strong><span>NOV</span></div><div class="pl-listing-main"><h3><a href="event-details.php?id=3">Culture &amp; Community Celebration</a></h3><p><i class="fa-solid fa-location-dot"></i> Add event location</p><p class="pl-listing-description">Celebrate traditions, share experiences and bring families together.</p><a class="pl-card-link" href="event-details.php?id=3">View event <i class="fa-solid fa-arrow-right"></i></a></div></div>
-      </article>
+      <?php endforeach; ?>
     </div>
   </section>
 
   <section class="pl-events-section">
     <div class="pl-section-heading">
       <div><span class="pl-section-kicker">FROM THE COMMUNITY</span><h2>Latest advertisements</h2><p>Explore services, offers and business announcements shared by members.</p></div>
-      <a class="pl-text-link" href="events-ads-search.php?type=advertisement">All advertisements <i class="fa-solid fa-arrow-right"></i></a>
+      <a class="pl-text-link" href="events-ads-listings.php?type=advertisement">All advertisements <i class="fa-solid fa-arrow-right"></i></a>
     </div>
     <div class="pl-listing-grid pl-listing-grid--ads">
-      <article class="pl-ad-card"><a class="pl-ad-card__image" href="event-details.php?id=4"><img src="images/advertisements/home-services.jpg" alt="Home and professional services" loading="lazy"><span>Services</span></a><div class="pl-ad-card__body"><div class="pl-ad-meta"><span><i class="fa-solid fa-location-dot"></i> Your area</span><span class="pl-featured-tag">Community listing</span></div><h3><a href="event-details.php?id=4">Home &amp; Professional Services</a></h3><p>Discover reliable services shared by businesses and professionals in the network.</p><a class="pl-card-link" href="event-details.php?id=4">View advertisement <i class="fa-solid fa-arrow-right"></i></a></div></article>
-      <article class="pl-ad-card"><a class="pl-ad-card__image" href="event-details.php?id=5"><img src="images/advertisements/local-business.jpg" alt="Local business products and offers" loading="lazy"><span>Business</span></a><div class="pl-ad-card__body"><div class="pl-ad-meta"><span><i class="fa-solid fa-location-dot"></i> Your area</span><span class="pl-featured-tag">Community listing</span></div><h3><a href="event-details.php?id=5">Local Business Spotlight</a></h3><p>Explore products, services and offers from businesses in your community.</p><a class="pl-card-link" href="event-details.php?id=5">View advertisement <i class="fa-solid fa-arrow-right"></i></a></div></article>
-      <article class="pl-ad-card"><a class="pl-ad-card__image" href="event-details.php?id=6"><img src="images/advertisements/education-training.jpg" alt="Education and training opportunities" loading="lazy"><span>Education</span></a><div class="pl-ad-card__body"><div class="pl-ad-meta"><span><i class="fa-solid fa-location-dot"></i> Your area</span><span class="pl-featured-tag">Community listing</span></div><h3><a href="event-details.php?id=6">Education &amp; Training Opportunities</a></h3><p>Find learning programmes, training announcements and educational services.</p><a class="pl-card-link" href="event-details.php?id=6">View advertisement <i class="fa-solid fa-arrow-right"></i></a></div></article>
+      <?php if (!$ehAds): ?>
+      <p class="pl-listing-empty">No advertisements right now. <a href="post-event-ad.php?kind=advertisement">Promote your business</a> here.</p>
+      <?php endif; foreach ($ehAds as $a): ?>
+      <article class="pl-ad-card"><a class="pl-ad-card__image" href="<?= h($a['url']) ?>"><img src="<?= h($a['image']) ?>" alt="<?= h($a['title']) ?>" loading="lazy"><span><?= h($a['category_text']) ?></span></a><div class="pl-ad-card__body"><div class="pl-ad-meta"><span><i class="fa-solid fa-store"></i> <?= h($a['advertiser']) ?></span><span class="pl-featured-tag"><?= h($a['scope_text']) ?></span></div><h3><a href="<?= h($a['url']) ?>"><?= h($a['title']) ?></a></h3><p><?= h(mb_strimwidth((string)$a['description'], 0, 120, '…')) ?></p><a class="pl-card-link" href="<?= h($a['url']) ?>">View advertisement <i class="fa-solid fa-arrow-right"></i></a></div></article>
+      <?php endforeach; ?>
     </div>
   </section>
 
@@ -92,14 +101,7 @@
   <section class="pl-events-section pl-events-section--categories">
     <div class="pl-section-heading"><div><span class="pl-section-kicker">QUICK DISCOVERY</span><h2>Explore popular categories</h2></div></div>
     <div class="pl-category-chips">
-      <a href="events-ads-search.php?category=community"><i class="fa-solid fa-people-group"></i> Community</a>
-      <a href="events-ads-search.php?category=business"><i class="fa-solid fa-briefcase"></i> Business</a>
-      <a href="events-ads-search.php?category=education"><i class="fa-solid fa-graduation-cap"></i> Education</a>
-      <a href="events-ads-search.php?category=cultural"><i class="fa-solid fa-masks-theater"></i> Cultural</a>
-      <a href="events-ads-search.php?category=health"><i class="fa-solid fa-heart-pulse"></i> Health &amp; Wellness</a>
-      <a href="events-ads-search.php?category=offers"><i class="fa-solid fa-tags"></i> Offers &amp; Deals</a>
-      <a href="events-ads-search.php?category=services"><i class="fa-solid fa-screwdriver-wrench"></i> Services</a>
-      <a href="events-ads-search.php?category=announcements"><i class="fa-solid fa-bell"></i> Announcements</a>
+      <?php foreach ($ehCats as $c): ?><a href="events-ads-listings.php?type=event&amp;category=<?= h($c['slug']) ?>"><i class="fa-solid <?= h($ehIcons[$c['slug']] ?? 'fa-calendar-day') ?>"></i> <?= h($c['name']) ?></a><?php endforeach; ?>
     </div>
   </section>
 

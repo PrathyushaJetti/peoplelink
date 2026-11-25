@@ -1,29 +1,36 @@
-
 <?php
-session_start();
-
+// Offer help on a support request (live: support_offer_help; the requester and admin are notified)
+require_once dirname(__DIR__) . '/_web.php';
+web_require_login();
 $pageTitle = 'Offer Help | PeopleLink';
-
-/*
-|--------------------------------------------------------------------------
-| DEMO REQUEST DATA
-|--------------------------------------------------------------------------
-| Replace with a database query using the request ID.
-*/
-
-$requestId = filter_input(INPUT_GET, 'request_id', FILTER_VALIDATE_INT);
-$requestId = $requestId ?: 101;
-
+$requestId = (int)($_GET['id'] ?? $_GET['request_id'] ?? $_POST['request_id'] ?? 0);
+$ohRes = $requestId ? web_call('support_details', ['id' => $requestId]) : ['error' => 'missing'];
+if (!empty($ohRes['error'])) { flash('This support request is not available.', 'error'); header('Location: support-requests.php'); exit; }
+$ohIt = $ohRes['item'];
+if (!empty($ohIt['is_own'])) { flash('This is your own request.', 'error'); header('Location: support-request-details.php?id=' . $requestId); exit; }
+$ohLabels = ['pending' => 'Pending Approval', 'approved' => 'Active', 'in_progress' => 'Support in progress', 'resolved' => 'Completed', 'rejected' => 'Rejected', 'closed' => 'Closed'];
 $request = [
-    'id' => $requestId,
-    'title' => 'Help a Student Continue Their Education',
-    'category' => 'Education Support',
-    'community' => 'PeopleLink Community',
-    'location' => 'Rishikesh, Uttarakhand',
-    'urgency' => 'High',
-    'status' => 'Active'
+    'id' => $requestId, 'title' => $ohIt['title'], 'category' => $ohIt['category_name'] ?? 'Support', 'community' => $ohIt['community_name'] ?? '',
+    'location' => $ohIt['city'] ?: 'Community', 'urgency' => $ohIt['urgency'] ?: 'Medium', 'status' => $ohLabels[$ohIt['status']] ?? $ohIt['status'],
 ];
-
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    if (!hash_equals((string)($_SESSION['csrf'] ?? ''), (string)($_POST['csrf'] ?? ''))) { flash('Your session expired. Please try again.', 'error'); header('Location: offer-help.php?id=' . $requestId); exit; }
+    $in = $_POST;
+    $typeMap = ['Financial Support' => 'Financial', 'Medical Assistance' => 'Medical', 'Blood Donation' => 'Medical', 'Education Support' => 'Guidance', 'Employment Guidance' => 'Guidance',
+        'Material / Product Support' => 'Material / Supplies', 'Volunteer Support' => 'Volunteer', 'General Assistance' => 'Other', 'Other' => 'Other'];
+    $msg = implode("\n", array_filter([
+        'Help offered: ' . ($in['help_type'] ?? 'Other'), trim((string)($in['help_description'] ?? '')),
+        trim((string)($in['quantity'] ?? '')) !== '' ? 'Quantity / amount: ' . trim($in['quantity']) . ' ' . ($in['quantity_unit'] ?? '') : '',
+        trim((string)($in['message'] ?? '')), !empty($in['contact_preference']) ? 'Preferred contact: ' . $in['contact_preference'] : '',
+    ], 'strlen'));
+    $_POST = [];
+    $r = web_call('support_offer_help', ['request_id' => $requestId, 'name' => $in['full_name'] ?? '', 'phone' => $in['mobile'] ?? '', 'email' => $in['email'] ?? '',
+        'offer_type' => $typeMap[$in['help_type'] ?? ''] ?? 'Other', 'message' => $msg], true);
+    if (!empty($r['error'])) { flash($r['error'], 'error'); header('Location: offer-help.php?id=' . $requestId); exit; }
+    $_SESSION['support_offer_confirmation'] = ['request_id' => $requestId, 'request_title' => $request['title'], 'help_type' => $in['help_type'] ?? 'Other',
+        'date_submitted' => date('d M Y, g:i A'), 'status' => 'Offer sent'];
+    header('Location: offer-help.php?id=' . $requestId . '&success=1'); exit;
+}
 /*
 |--------------------------------------------------------------------------
 | HELPER DETAILS
@@ -31,12 +38,7 @@ $request = [
 | Populate these fields from the authenticated user's profile.
 */
 
-$helper = [
-    'name' => $_SESSION['full_name'] ?? '',
-    'mobile' => $_SESSION['mobile'] ?? '',
-    'email' => $_SESSION['email'] ?? '',
-    'community' => $_SESSION['community'] ?? ''
-];
+$helper = ['name' => $webUser['name'] ?? '', 'mobile' => $webUser['phone'] ?? '', 'email' => $webUser['email'] ?? '', 'community' => $webComm['name'] ?? ''];
 
 $helpTypes = [
     'Financial Support',
@@ -69,17 +71,14 @@ $confirmation = $isSuccess
     ? $_SESSION['support_offer_confirmation']
     : null;
 
-if (empty($_SESSION['offer_csrf_token'])) {
-    $_SESSION['offer_csrf_token'] = bin2hex(random_bytes(32));
-}
 
 function offer_h($value) {
     return htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8');
 }
-?>
- 
+include 'header.php'; ?>
+<?= web_flash_html() ?>
 
-<?php include 'header.php'; ?>
+
 
 <main class="oh-page">
 
@@ -88,7 +87,7 @@ function offer_h($value) {
         <div class="oh-container">
 
             <div class="oh-breadcrumb">
-                <a href="index.php">Home</a>
+                <a href="/peoplelink/first/community-home.php">Home</a>
                 <i class="fa-solid fa-chevron-right"></i>
                 <a href="support-requests.php">Community Support</a>
                 <i class="fa-solid fa-chevron-right"></i>
@@ -174,7 +173,7 @@ function offer_h($value) {
                             Back to Support Request
                         </a>
 
-                        <a href="my-support-responses.php"
+                        <a href="my-support-requests.php#offers"
                            class="oh-btn oh-btn-primary">
                             <i class="fa-solid fa-list-check"></i>
                             View Requests I Responded To
@@ -196,13 +195,13 @@ function offer_h($value) {
                     <div class="oh-main-content">
 
                         <form id="offerHelpForm"
-                              action="submit-support-offer.php"
+                              action="offer-help.php?id=<?php echo (int) $request['id']; ?>"
                               method="POST"
                               novalidate>
 
                             <input type="hidden"
-                                   name="csrf_token"
-                                   value="<?php echo offer_h($_SESSION['offer_csrf_token']); ?>">
+                                   name="csrf"
+                                   value="<?php echo offer_h(csrf_token()); ?>">
 
                             <input type="hidden"
                                    name="request_id"
@@ -358,7 +357,7 @@ function offer_h($value) {
 
                                 <p class="oh-field-note">
                                     <i class="fa-solid fa-circle-info"></i>
-                                    Your profile information may be pre-filled when you are logged in.
+                                    Filled in from your PeopleLink account. You can change it for this offer.
                                 </p>
 
                             </section>

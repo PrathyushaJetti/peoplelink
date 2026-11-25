@@ -1,87 +1,71 @@
 <?php
-include 'header.php';
+// Events & Ads listings (live: events_list / ads_list with the visitor's filters)
+require_once dirname(__DIR__) . '/_web.php';
 
-/* Front-end sample data.
-   Replace this array with database results using the filters received in $_GET. */
 $selectedType = isset($_GET['type']) ? trim($_GET['type']) : 'all';
 $selectedCategory = isset($_GET['category']) ? trim($_GET['category']) : '';
 $selectedLocation = isset($_GET['city']) ? trim($_GET['city']) : (isset($_GET['location']) ? trim($_GET['location']) : '');
 $selectedDate = isset($_GET['event_date']) ? trim($_GET['event_date']) : '';
 $selectedKeyword = isset($_GET['keyword']) ? trim($_GET['keyword']) : (isset($_GET['q']) ? trim($_GET['q']) : '');
 $selectedSort = isset($_GET['sort']) ? trim($_GET['sort']) : 'relevant';
+$selectedWhen = isset($_GET['when']) ? trim($_GET['when']) : 'upcoming';
+$elPage = max(1, (int)($_GET['page'] ?? 1));
+$elPer = 12;
 
-$sampleListings = [
-    [
-        'id' => 101, 'type' => 'event', 'title' => 'Community Networking Meetup',
-        'image' => 'images/events/community-meetup.jpg', 'category' => 'Community',
-        'date' => '2026-10-24', 'time' => '10:30 AM – 1:00 PM',
-        'location' => 'Community Hall, Your City', 'community' => 'PeopleLink Community',
-        'price' => 'Free', 'status' => 'Upcoming',
-        'description' => 'Meet community members, exchange ideas and build meaningful professional and personal connections.'
-    ],
-    [
-        'id' => 102, 'type' => 'event', 'title' => 'Business Growth Workshop',
-        'image' => 'images/events/business-workshop.jpg', 'category' => 'Workshop',
-        'date' => '2026-11-02', 'time' => '2:00 PM – 5:00 PM',
-        'location' => 'Business Centre, Your City', 'community' => 'Open to all communities',
-        'price' => 'Paid', 'status' => 'Upcoming',
-        'description' => 'Explore practical strategies, share business experiences and discover new opportunities.'
-    ],
-    [
-        'id' => 103, 'type' => 'event', 'title' => 'Culture & Community Celebration',
-        'image' => 'images/events/cultural-gathering.jpg', 'category' => 'Cultural',
-        'date' => '2026-11-09', 'time' => '5:00 PM onwards',
-        'location' => 'Central Grounds, Your City', 'community' => 'Community gathering',
-        'price' => 'Free', 'status' => 'Upcoming',
-        'description' => 'Celebrate culture and traditions with families, friends and community members.'
-    ],
-    [
-        'id' => 104, 'type' => 'advertisement', 'title' => 'Home & Professional Services',
-        'image' => 'images/advertisements/home-services.jpg', 'category' => 'Services',
-        'business' => 'Your Business Name', 'location' => 'Your City',
-        'posted' => '12 Oct 2026', 'featured' => true,
-        'description' => 'Explore dependable home and professional services shared by a local business in the network.'
-    ],
-    [
-        'id' => 105, 'type' => 'advertisement', 'title' => 'Local Business Spotlight',
-        'image' => 'images/advertisements/local-business.jpg', 'category' => 'Business',
-        'business' => 'Community Business', 'location' => 'Your Area',
-        'posted' => '11 Oct 2026', 'featured' => false,
-        'description' => 'Discover products, services and special offers from businesses in your community.'
-    ],
-    [
-        'id' => 106, 'type' => 'advertisement', 'title' => 'Education & Training Opportunities',
-        'image' => 'images/advertisements/education-training.jpg', 'category' => 'Education',
-        'business' => 'Learning Centre', 'location' => 'Your City',
-        'posted' => '10 Oct 2026', 'featured' => true,
-        'description' => 'Find learning programmes, professional training and educational services.'
-    ],
-];
+function plListingEscape($value) { return htmlspecialchars((string)$value, ENT_QUOTES, 'UTF-8'); }
+function plListingDate($date) { $timestamp = strtotime($date); return $timestamp ? date('d M Y', $timestamp) : $date; }
 
-function plListingEscape($value) {
-    return htmlspecialchars((string)$value, ENT_QUOTES, 'UTF-8');
+/* "type" from the home page cards: workshop / business / announcement -> an event category or ads */
+$elTypeCat = ['workshop' => 'Educational', 'announcement' => 'Community Meet'];
+$elWantEvents = in_array($selectedType, ['all', '', 'event', 'workshop', 'announcement'], true);
+$elWantAds = in_array($selectedType, ['all', '', 'advertisement', 'business'], true);
+$elCat = $selectedCategory !== '' ? $selectedCategory : ($elTypeCat[$selectedType] ?? '');
+$elSort = ['latest' => 'recent', 'recently-added' => 'recent', 'upcoming' => 'date'][$selectedSort] ?? '';
+
+$elEvents = ['items' => [], 'total' => 0, 'total_pages' => 0];
+$elAds = ['items' => [], 'total' => 0, 'total_pages' => 0];
+$selectedName = trim((string)($_GET['name'] ?? ''));
+if ($selectedKeyword === '' && $selectedName !== '') $selectedKeyword = $selectedName;
+if ($elCat === '' && !empty($_GET['event_category'])) $elCat = trim((string)$_GET['event_category']);
+if ($selectedLocation === '' && !empty($_GET['event_location'])) $selectedLocation = trim((string)$_GET['event_location']);
+$selectedStatus = (string)($_GET['event_status'] ?? '');
+if ($selectedStatus === 'completed') $selectedWhen = 'past';
+if ($elWantEvents) {
+    $f = ['q' => $selectedKeyword, 'city' => $selectedLocation, 'category' => $elCat, 'sort' => $elSort ?: ($selectedWhen === 'past' ? 'date_desc' : 'date')];
+    $w = [$selectedWhen === 'past' ? 't.event_date < CURDATE()' : ($selectedWhen === 'all' ? '1=1' : 't.event_date >= CURDATE()')];
+    $wa = [];
+    if ($selectedDate !== '' && strtotime($selectedDate)) { $w[] = 't.event_date=?'; $wa[] = date('Y-m-d', strtotime($selectedDate)); }
+    if ($selectedStatus === 'ongoing') $w[] = 't.event_date <= CURDATE() AND COALESCE(t.end_date, t.event_date) >= CURDATE()';
+    $range = (string)($_GET['date_range'] ?? '');
+    if ($range === 'this-week') $w[] = 't.event_date BETWEEN CURDATE() AND CURDATE() + INTERVAL 7 DAY';
+    if ($range === 'this-month') $w[] = 't.event_date BETWEEN CURDATE() AND LAST_DAY(CURDATE())';
+    $times = ['morning' => "t.start_time < '12:00'", 'afternoon' => "t.start_time >= '12:00' AND t.start_time < '17:00'", 'evening' => "t.start_time >= '17:00' AND t.start_time < '21:00'", 'night' => "t.start_time >= '21:00'"];
+    if (isset($times[$_GET['event_time'] ?? ''])) $w[] = $times[$_GET['event_time']];
+    if (!empty($_GET['area'])) { $w[] = '(t.venue LIKE ? OR t.address LIKE ?)'; $wa[] = '%' . $_GET['area'] . '%'; $wa[] = '%' . $_GET['area'] . '%'; }
+    $elEvents = pl_ent_list(pl_entity('event'), $webCid, $f, $webUid, $elPage, $elPer, implode(' AND ', $w), $wa);
 }
-
-function plListingDate($date) {
-    $timestamp = strtotime($date);
-    return $timestamp ? date('d M Y', $timestamp) : $date;
+$selectedAdLoc = trim((string)($_GET['ad_location'] ?? '')) ?: $selectedLocation;
+/* an event category filter does not apply to ads */
+if ($elWantAds && ($selectedCategory === '' || $selectedType === 'advertisement')) {
+    $aw = '1=1'; $aa = [];
+    if ($selectedAdLoc !== '') { $aw = '(t.description LIKE ? OR t.title LIKE ? OR t.advertiser LIKE ?)'; $aa = array_fill(0, 3, "%$selectedAdLoc%"); }
+    $elAds = pl_ent_list(pl_entity('ad'), $webCid, ['q' => $selectedKeyword, 'placement' => $_GET['placement'] ?? '', 'sort' => 'recent'], $webUid, $elPage, $elPer, $aw, $aa);
 }
+$elTotal = $elEvents['total'] + $elAds['total'];
+$elMore = $elPage < max($elEvents['total_pages'], $elAds['total_pages']);
 
-/* Keep the sample cards relevant to the selected type and keyword. */
-$visibleListings = array_values(array_filter($sampleListings, function ($item) use ($selectedType, $selectedKeyword) {
-    if ($selectedType !== '' && $selectedType !== 'all' && $item['type'] !== $selectedType) {
-        return false;
-    }
-    if ($selectedKeyword !== '') {
-        $haystack = strtolower($item['title'] . ' ' . $item['category'] . ' ' . ($item['description'] ?? '') . ' ' . ($item['business'] ?? ''));
-        if (strpos($haystack, strtolower($selectedKeyword)) === false) {
-            return false;
-        }
-    }
-    return true;
-}));
+$visibleListings = [];
+foreach ($elEvents['items'] as $e) { $c = web_event_card($e); $visibleListings[] = [
+    'id' => $c['id'], 'url' => $c['url'], 'type' => 'event', 'title' => $c['title'], 'image' => $c['image'], 'category' => $c['category_text'],
+    'date' => $c['event_date'], 'time' => $c['time_text'], 'location' => $c['location_text'], 'community' => $c['scope_text'],
+    'price' => $c['max_registrations'] ? 'Limited seats' : 'Open entry', 'status' => $c['status_text'], 'description' => mb_strimwidth((string)$c['description'], 0, 160, '…')]; }
+foreach ($elAds['items'] as $a) { $c = web_ad_card($a); $visibleListings[] = [
+    'id' => $c['id'], 'url' => $c['url'], 'type' => 'advertisement', 'title' => $c['title'], 'image' => $c['image'], 'category' => $c['category_text'],
+    'business' => $c['advertiser'], 'location' => $c['scope_text'], 'posted' => $c['posted'], 'featured' => false,
+    'description' => mb_strimwidth((string)$c['description'], 0, 160, '…')]; }
+include 'header.php';
 ?>
-
+<?= web_flash_html() ?>
 <main class="pl-results-page">
   <section class="pl-results-hero">
     <div class="pl-results-hero__content">
@@ -104,7 +88,7 @@ $visibleListings = array_values(array_filter($sampleListings, function ($item) u
 
   <section class="pl-results-toolbar">
     <div class="pl-results-summary">
-      <div class="pl-results-count"><strong id="plVisibleCount"><?php echo count($visibleListings); ?></strong><span>Sample results found</span></div>
+      <div class="pl-results-count"><strong id="plVisibleCount"><?php echo (int)$elTotal; ?></strong><span><?php echo $elTotal === 1 ? 'Listing found' : 'Listings found'; ?></span></div>
       <div class="pl-results-selected">
         <span><i class="fa-solid fa-layer-group"></i> <?php echo plListingEscape($selectedType === 'event' ? 'Events' : ($selectedType === 'advertisement' ? 'Advertisements' : 'All listings')); ?></span>
         <?php if ($selectedCategory !== ''): ?><span><i class="fa-solid fa-shapes"></i> <?php echo plListingEscape($selectedCategory); ?></span><?php endif; ?>
@@ -138,7 +122,7 @@ $visibleListings = array_values(array_filter($sampleListings, function ($item) u
       <?php foreach ($visibleListings as $index => $item): ?>
         <?php if ($item['type'] === 'event'): ?>
           <article class="pl-result-card pl-event-result" data-kind="event" data-index="<?php echo $index; ?>" data-title="<?php echo plListingEscape(strtolower($item['title'])); ?>">
-            <a class="pl-result-image" href="event-ad-details.php?id=<?php echo (int)$item['id']; ?>">
+            <a class="pl-result-image" href="<?php echo plListingEscape($item['url']); ?>">
               <img src="<?php echo plListingEscape($item['image']); ?>" alt="<?php echo plListingEscape($item['title']); ?>" loading="lazy">
               <span class="pl-result-category"><i class="fa-solid fa-calendar-days"></i> <?php echo plListingEscape($item['category']); ?></span>
               <span class="pl-result-status <?php echo strtolower($item['status']) === 'ongoing' ? 'is-ongoing' : ''; ?>"><?php echo plListingEscape($item['status']); ?></span>
@@ -146,38 +130,38 @@ $visibleListings = array_values(array_filter($sampleListings, function ($item) u
             <div class="pl-result-card__body">
               <div class="pl-event-date"><strong><?php echo date('d', strtotime($item['date'])); ?></strong><span><?php echo strtoupper(date('M', strtotime($item['date']))); ?></span></div>
               <div class="pl-result-content">
-                <h3><a href="event-ad-details.php?id=<?php echo (int)$item['id']; ?>"><?php echo plListingEscape($item['title']); ?></a></h3>
+                <h3><a href="<?php echo plListingEscape($item['url']); ?>"><?php echo plListingEscape($item['title']); ?></a></h3>
                 <div class="pl-result-meta"><span><i class="fa-regular fa-clock"></i> <?php echo plListingEscape($item['time']); ?></span><span><i class="fa-solid fa-location-dot"></i> <?php echo plListingEscape($item['location']); ?></span></div>
                 <p class="pl-result-description"><?php echo plListingEscape($item['description']); ?></p>
-                <div class="pl-event-extra"><span class="pl-price-tag <?php echo strtolower($item['price']) === 'free' ? 'is-free' : 'is-paid'; ?>"><?php echo plListingEscape($item['price']); ?></span><span><i class="fa-solid fa-people-group"></i> <?php echo plListingEscape($item['community']); ?></span></div>
-                <div class="pl-result-actions"><a class="pl-result-primary" href="event-ad-details.php?id=<?php echo (int)$item['id']; ?>">View Details <i class="fa-solid fa-arrow-right"></i></a><a class="pl-result-secondary" href="event-ad-details.php?id=<?php echo (int)$item['id']; ?>#register">Register / Enquire</a></div>
+                <div class="pl-event-extra"><span class="pl-price-tag <?php echo $item['price'] === 'Open entry' ? 'is-free' : 'is-paid'; ?>"><?php echo plListingEscape($item['price']); ?></span><span><i class="fa-solid fa-people-group"></i> <?php echo plListingEscape($item['community']); ?></span></div>
+                <div class="pl-result-actions"><a class="pl-result-primary" href="<?php echo plListingEscape($item['url']); ?>">View Details <i class="fa-solid fa-arrow-right"></i></a><a class="pl-result-secondary" href="<?php echo plListingEscape($item['url']); ?>#register">Register / Enquire</a></div>
               </div>
             </div>
           </article>
         <?php else: ?>
           <article class="pl-result-card pl-ad-result" data-kind="advertisement" data-index="<?php echo $index; ?>" data-title="<?php echo plListingEscape(strtolower($item['title'])); ?>">
-            <a class="pl-result-image" href="event-ad-details.php?id=<?php echo (int)$item['id']; ?>">
+            <a class="pl-result-image" href="<?php echo plListingEscape($item['url']); ?>">
               <img src="<?php echo plListingEscape($item['image']); ?>" alt="<?php echo plListingEscape($item['title']); ?>" loading="lazy">
               <span class="pl-result-category"><i class="fa-solid fa-bullhorn"></i> <?php echo plListingEscape($item['category']); ?></span>
               <?php if (!empty($item['featured'])): ?><span class="pl-result-featured"><i class="fa-solid fa-star"></i> Featured</span><?php endif; ?>
             </a>
             <div class="pl-result-card__body pl-ad-result__body">
               <div class="pl-ad-business"><span class="pl-ad-business__icon"><i class="fa-solid fa-store"></i></span><div><strong><?php echo plListingEscape($item['business']); ?></strong><small><i class="fa-solid fa-location-dot"></i> <?php echo plListingEscape($item['location']); ?></small></div></div>
-              <h3><a href="event-ad-details.php?id=<?php echo (int)$item['id']; ?>"><?php echo plListingEscape($item['title']); ?></a></h3>
+              <h3><a href="<?php echo plListingEscape($item['url']); ?>"><?php echo plListingEscape($item['title']); ?></a></h3>
               <p class="pl-result-description"><?php echo plListingEscape($item['description']); ?></p>
               <div class="pl-ad-posted"><i class="fa-regular fa-clock"></i> Posted <?php echo plListingEscape($item['posted']); ?></div>
-              <div class="pl-result-actions"><a class="pl-result-primary" href="event-ad-details.php?id=<?php echo (int)$item['id']; ?>">View Details <i class="fa-solid fa-arrow-right"></i></a><a class="pl-result-secondary" href="event-ad-details.php?id=<?php echo (int)$item['id']; ?>#contact">Contact / Enquire</a></div>
+              <div class="pl-result-actions"><a class="pl-result-primary" href="<?php echo plListingEscape($item['url']); ?>">View Details <i class="fa-solid fa-arrow-right"></i></a><a class="pl-result-secondary" href="<?php echo plListingEscape($item['url']); ?>#contact">Contact / Enquire</a></div>
             </div>
           </article>
         <?php endif; ?>
       <?php endforeach; ?>
     </div>
-    <div class="pl-results-load-wrap"><button type="button" class="pl-results-load" id="plLoadMore">Load More <i class="fa-solid fa-chevron-down"></i></button><p id="plLoadMessage" aria-live="polite"></p></div>
+    <?php if ($elMore): ?><div class="pl-results-load-wrap"><a class="pl-results-load" href="<?php echo plListingEscape(web_qs(['page' => $elPage + 1])); ?>">Next page <i class="fa-solid fa-chevron-right"></i></a></div><?php endif; ?>
     <?php else: ?>
     <div class="pl-results-empty">
       <div class="pl-results-empty__art"><i class="fa-solid fa-magnifying-glass"></i><span><i class="fa-solid fa-calendar-days"></i></span></div>
       <h2>No events or advertisements found</h2>
-      <p>We couldn't find sample listings matching your search. Try changing your keywords or filters.</p>
+      <p>We couldn't find listings matching your search. Try changing your keywords or filters.</p>
       <div class="pl-results-empty__actions"><a href="events-ads-search.php" class="pl-results-btn pl-results-btn--primary"><i class="fa-solid fa-sliders"></i> Modify Filters</a><a href="events-ads-home.php" class="pl-results-btn pl-results-btn--soft">View All Events &amp; Ads</a></div>
     </div>
     <?php endif; ?>
