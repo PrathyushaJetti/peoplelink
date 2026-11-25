@@ -1,61 +1,42 @@
-
 <?php
-// support-request-details.php
-// Sample frontend content. Connect your database to load real requests.
-$requestId = isset($_GET['id']) ? (int) $_GET['id'] : 1;
-
+// Support request details (live: support_details; offer help -> support_offer_help; owner sees documents, offers and can close)
+require_once dirname(__DIR__) . '/_web.php';
+web_require_login();
+$requestId = (int)($_GET['id'] ?? 0);
+$sdRes = $requestId ? web_call('support_details', ['id' => $requestId]) : ['error' => 'missing'];
+if (!empty($sdRes['error'])) { flash('This support request is not available.', 'error'); header('Location: support-requests.php'); exit; }
+$it = $sdRes['item'];
+$sdOwn = !empty($it['is_own']);
+$sdStatusLabels = ['pending' => 'Pending Approval', 'approved' => 'Active', 'in_progress' => 'Support in progress', 'resolved' => 'Completed', 'rejected' => 'Rejected', 'closed' => 'Closed'];
+$sdOpen = in_array($it['status'], ['approved', 'in_progress'], true);
+$sdUser = rows('SELECT name FROM users WHERE id=?', [(int)(pl_entity_row(pl_entity('support'), $requestId)['user_id'] ?? 0)])[0]['name'] ?? 'Community member';
+$sdDetails = (array)($it['details'] ?? []);
 $request = [
-    'title' => 'Help a Student Continue Their Education',
-    'category' => 'Education Support',
-    'community' => 'PeopleLink Community',
-    'location' => 'Rishikesh, Uttarakhand',
-    'date' => '15 October 2026',
-    'urgency' => 'High Priority',
-    'status' => 'Active',
-    'short_description' => 'A family needs financial assistance to help a student continue their education.',
-    'description' => 'The family is facing financial difficulties and requires assistance with tuition fees, books, school supplies and other essential educational expenses. Community members can help the student continue studying and work toward a brighter future.',
-    'amount' => 25000,
-    'people' => 1,
-    'reason' => 'Temporary financial hardship has made it difficult for the family to manage educational expenses.',
-    'requester' => 'Community Member',
-    'phone' => '',
-    'email' => '',
-    'allow_phone' => false,
-    'allow_email' => false
+    'title' => $it['title'], 'category' => trim(($it['category_name'] ?? 'Support') . (!empty($it['subcategory_name']) ? ' · ' . $it['subcategory_name'] : '')),
+    'community' => $it['community_name'] ?? '', 'location' => trim(implode(', ', array_filter([$it['location'] ?? '', $it['city'] ?? ''])), ', ') ?: 'Not shared',
+    'date' => date('d F Y', strtotime($it['created_at'])), 'urgency' => ($it['urgency'] ?: 'Medium') . ' priority', 'status' => $sdStatusLabels[$it['status']] ?? ucfirst($it['status']),
+    'short_description' => (string)($sdDetails['short_description'] ?? mb_strimwidth((string)$it['description'], 0, 200, '…')),
+    'description' => (string)$it['description'], 'amount' => $it['amount_required'], 'people' => (int)($sdDetails['people_affected'] ?? 0),
+    'reason' => $it['required_by'] ? 'Needed by ' . date('d M Y', strtotime($it['required_by'])) . '.' : '',
+    'requester' => ($sdDetails['show_name'] ?? '1') === '0' && !$sdOwn ? 'Community member' : ($it['contact_name'] ?: $sdUser),
+    'phone' => (string)($it['phone'] ?? ''), 'email' => (string)($it['email'] ?? ''),
+    'allow_phone' => !empty($it['phone']), 'allow_email' => !empty($it['email']),
 ];
-
-$currency = '₹' . number_format($request['amount']);
-
-$relatedRequests = [
-    [
-        'title' => 'School Supplies for Students',
-        'category' => 'Education Support',
-        'location' => 'Rishikesh, Uttarakhand',
-        'status' => 'Active',
-        'icon' => 'fa-book-open',
-        'color' => 'blue'
-    ],
-    [
-        'title' => 'Educational Assistance Fund',
-        'category' => 'Community Welfare',
-        'location' => 'Dehradun, Uttarakhand',
-        'status' => 'Active',
-        'icon' => 'fa-graduation-cap',
-        'color' => 'green'
-    ],
-    [
-        'title' => 'Support for a Needy Family',
-        'category' => 'Family Support',
-        'location' => 'Haridwar, Uttarakhand',
-        'status' => 'Active',
-        'icon' => 'fa-house-heart',
-        'color' => 'orange'
-    ]
-];
-?>
- 
-
-<?php include 'header.php'; ?>
+$currency = $request['amount'] ? web_inr($request['amount']) : 'Not applicable';
+$sdIcons = ['education' => ['fa-graduation-cap', 'blue'], 'emergency' => ['fa-truck-medical', 'orange'], 'medical' => ['fa-kit-medical', 'orange'], 'financial-assistance' => ['fa-indian-rupee-sign', 'green'], 'general-assistance' => ['fa-hands-holding-circle', 'blue']];
+$sdCatSlug = pl_slugify((string)($it['category_name'] ?? ''));
+$relatedRequests = [];
+foreach (pl_ent_list(pl_entity('support'), $webCid, ['category_id' => $it['category_id']], $webUid, 1, 4)['items'] as $r) {
+    if ((int)$r['id'] === $requestId) continue;
+    $ic = $sdIcons[pl_slugify((string)($r['category_name'] ?? ''))] ?? ['fa-hand-holding-heart', 'green'];
+    $relatedRequests[] = ['id' => $r['id'], 'title' => $r['title'], 'category' => $r['category_name'] ?? 'Support', 'location' => $r['city'] ?: 'Community', 'status' => $sdStatusLabels[$r['status']] ?? 'Active', 'icon' => $ic[0], 'color' => $ic[1]];
+}
+$relatedRequests = array_slice($relatedRequests, 0, 3);
+$sdOffers = $sdOwn ? rows('SELECT * FROM support_offers WHERE request_id=? ORDER BY id DESC', [$requestId]) : [];
+$sdMyOffer = !$sdOwn ? (rows("SELECT * FROM support_offers WHERE request_id=? AND user_id=? AND status<>'closed' ORDER BY id DESC LIMIT 1", [$requestId, $webUid])[0] ?? null) : null;
+include 'header.php'; ?>
+<?= web_flash_html() ?>
+<?= web_js_boot() ?>
 
 <main class="pl-support-page">
 
@@ -63,7 +44,7 @@ $relatedRequests = [
     <section class="pl-page-banner">
         <div class="pl-container">
             <div class="pl-breadcrumb">
-                <a href="index.php">Home</a>
+                <a href="/peoplelink/first/community-home.php">Home</a>
                 <i class="fa-solid fa-chevron-right"></i>
                 <a href="support-requests.php">Community Support</a>
                 <i class="fa-solid fa-chevron-right"></i>
@@ -112,7 +93,7 @@ $relatedRequests = [
 
                         <div class="pl-request-top">
                             <div class="pl-category-icon">
-                                <i class="fa-solid fa-graduation-cap"></i>
+                                <i class="fa-solid <?php echo h(($sdIcons[$sdCatSlug] ?? ['fa-hand-holding-heart'])[0]); ?>"></i>
                             </div>
 
                             <div class="pl-request-heading">
@@ -179,12 +160,18 @@ $relatedRequests = [
                                 </div>
                                 <div>
                                     <span>People Affected</span>
-                                    <strong><?php echo (int) $request['people']; ?> Student</strong>
+                                    <strong><?php echo $request['people'] ? (int)$request['people'] . ' people' : 'Not specified'; ?></strong>
                                 </div>
                             </div>
 
                         </div>
 
+                        <?php if ($sdOwn): ?>
+                        <a class="pl-btn pl-btn-primary pl-btn-full" href="#offers"><i class="fa-solid fa-handshake-angle"></i> Offers received (<?php echo count($sdOffers); ?>)</a>
+                        <?php if (!in_array($it['status'], ['closed', 'resolved', 'rejected'], true)): ?><button type="button" class="pl-btn pl-btn-full" id="sdCloseBtn" style="margin-top:10px"><i class="fa-solid fa-circle-check"></i> Close my request</button><?php endif; ?>
+                        <?php elseif ($sdMyOffer): ?>
+                        <span class="pl-btn pl-btn-primary pl-btn-full"><i class="fa-solid fa-circle-check"></i> You offered help — status: <?php echo h(ucfirst($sdMyOffer['status'])); ?></span>
+                        <?php elseif ($sdOpen): ?>
                         <button type="button"
                                 class="pl-btn pl-btn-primary pl-btn-full"
                                 id="openHelpModal">
@@ -192,6 +179,7 @@ $relatedRequests = [
                             Offer Help
                             <i class="fa-solid fa-arrow-right pl-btn-arrow"></i>
                         </button>
+                        <?php endif; ?>
 
                         <p class="pl-secure-note">
                             <i class="fa-solid fa-shield-halved"></i>
@@ -298,41 +286,17 @@ $relatedRequests = [
                             </div>
                         </div>
 
-                        <!-- Demo attachments. Load real, authorized attachments here. -->
                         <div class="pl-document-list">
-
+                            <?php $sdDocs = $sdOwn ? (array)($it['documents'] ?? []) : []; ?>
+                            <?php if (!$sdOwn): ?><p>Documents are seen only by the requester and the PeopleLink admin team.</p>
+                            <?php elseif (!$sdDocs): ?><p>No documents uploaded.</p><?php endif; ?>
+                            <?php foreach ($sdDocs as $d): $isPdf = str_ends_with(strtolower((string)$d['url']), '.pdf'); ?>
                             <div class="pl-document-item">
-                                <div class="pl-document-icon pl-pdf-icon">
-                                    <i class="fa-solid fa-file-pdf"></i>
-                                </div>
-                                <div class="pl-document-info">
-                                    <strong>Education Fee Receipt.pdf</strong>
-                                    <span>PDF document · Sample attachment</span>
-                                </div>
-                                <button type="button"
-                                        class="pl-icon-btn"
-                                        aria-label="View education receipt"
-                                        data-demo-document="Education Fee Receipt.pdf">
-                                    <i class="fa-regular fa-eye"></i>
-                                </button>
+                                <div class="pl-document-icon <?php echo $isPdf ? 'pl-pdf-icon' : 'pl-image-icon'; ?>"><i class="fa-solid <?php echo $isPdf ? 'fa-file-pdf' : 'fa-file-image'; ?>"></i></div>
+                                <div class="pl-document-info"><strong><?php echo h(basename((string)$d['url'])); ?></strong><span><?php echo $isPdf ? 'PDF document' : 'Image'; ?></span></div>
+                                <a class="pl-icon-btn" href="<?php echo h($d['url']); ?>" target="_blank" rel="noopener" aria-label="View document"><i class="fa-regular fa-eye"></i></a>
                             </div>
-
-                            <div class="pl-document-item">
-                                <div class="pl-document-icon pl-image-icon">
-                                    <i class="fa-solid fa-file-image"></i>
-                                </div>
-                                <div class="pl-document-info">
-                                    <strong>Supporting Image.jpg</strong>
-                                    <span>Image document · Sample attachment</span>
-                                </div>
-                                <button type="button"
-                                        class="pl-icon-btn"
-                                        aria-label="View supporting image"
-                                        data-demo-document="Supporting Image.jpg">
-                                    <i class="fa-regular fa-eye"></i>
-                                </button>
-                            </div>
-
+                            <?php endforeach; ?>
                         </div>
 
                         <div class="pl-privacy-notice">
@@ -361,7 +325,7 @@ $relatedRequests = [
                             <span class="pl-status-dot"></span>
                             <div>
                                 <strong><?php echo htmlspecialchars($request['status']); ?></strong>
-                                <p>This request is currently accepting offers of help.</p>
+                                <p><?php echo $sdOpen ? 'This request is currently accepting offers of help.' : ($it['status'] === 'pending' ? 'Waiting for admin approval. Only you can see it now.' : 'This request is not accepting new offers.'); ?></p>
                             </div>
                         </div>
 
@@ -391,6 +355,7 @@ $relatedRequests = [
                         </div>
 
                         <div class="pl-related-grid">
+                            <?php if (!$relatedRequests): ?><p>No other open requests in this category right now.</p><?php endif; ?>
                             <?php foreach ($relatedRequests as $related): ?>
                                 <article class="pl-related-card">
 
@@ -415,7 +380,7 @@ $relatedRequests = [
                                         <?php echo htmlspecialchars($related['location']); ?>
                                     </p>
 
-                                    <a href="support-requests.php"
+                                    <a href="support-request-details.php?id=<?php echo (int)$related['id']; ?>"
                                        class="pl-related-link">
                                         View Request
                                         <i class="fa-solid fa-arrow-right"></i>
@@ -533,7 +498,7 @@ $relatedRequests = [
 
                         <button type="button"
                                 class="pl-btn pl-btn-white pl-btn-full"
-                                id="sidebarOfferHelp">
+                                id="sidebarOfferHelp"<?php echo $sdOpen && !$sdOwn && !$sdMyOffer ? '' : ' hidden'; ?>>
                             <i class="fa-solid fa-hand-holding-heart"></i>
                             Offer Help Now
                         </button>
@@ -614,14 +579,14 @@ $relatedRequests = [
 
             <div class="pl-form-group">
                 <label for="supportName">Your Name</label>
-                <input type="text" id="supportName" name="support_name"
+                <input type="text" id="supportName" name="support_name" value="<?php echo h($webUser['name'] ?? ''); ?>"
                        maxlength="100" required
                        placeholder="Enter your full name">
             </div>
 
             <div class="pl-form-group">
                 <label for="supportEmail">Email Address</label>
-                <input type="email" id="supportEmail" name="support_email"
+                <input type="email" id="supportEmail" name="support_email" value="<?php echo h($webUser['email'] ?? ''); ?>"
                        maxlength="254" required
                        placeholder="Enter your email address">
             </div>
@@ -676,13 +641,13 @@ $relatedRequests = [
 
             <div class="pl-form-group">
                 <label for="messageName">Your Name</label>
-                <input type="text" id="messageName" name="sender_name"
+                <input type="text" id="messageName" name="sender_name" value="<?php echo h($webUser['name'] ?? ''); ?>"
                        maxlength="100" required placeholder="Your name">
             </div>
 
             <div class="pl-form-group">
                 <label for="messageEmail">Email Address</label>
-                <input type="email" id="messageEmail" name="sender_email"
+                <input type="email" id="messageEmail" name="sender_email" value="<?php echo h($webUser['email'] ?? ''); ?>"
                        maxlength="254" required placeholder="Your email">
             </div>
 
@@ -699,7 +664,7 @@ $relatedRequests = [
             </button>
 
             <p class="pl-form-note">
-                This form requires a secure backend to deliver messages.
+                Your message is sent to the requester and the PeopleLink team.
             </p>
         </form>
     </div>
@@ -711,6 +676,61 @@ $relatedRequests = [
     <span id="plToastMessage">Link copied successfully.</span>
 </div>
 
+<?php if ($sdOwn): ?>
+<section class="pl-container" id="offers" style="margin:0 auto 40px">
+  <div class="plv-card">
+    <h2 style="margin:0 0 6px"><i class="fa-solid fa-handshake-angle"></i> Offers of help</h2>
+    <p style="margin:0 0 14px">Members who offered help. The PeopleLink team may also contact you to connect.</p>
+    <?php if (!$sdOffers): ?><p>No offers yet.</p><?php endif; ?>
+    <?php foreach ($sdOffers as $o): ?>
+    <div class="plv-enquiry"><div><strong><?php echo h($o['name']); ?></strong> <span class="plv-status is-approved"><?php echo h($o['offer_type'] ?: 'Help'); ?></span> <small><?php echo h(web_ago($o['created_at'])); ?></small></div>
+      <?php if ($o['message']): ?><p style="margin:6px 0;white-space:pre-line"><?php echo h($o['message']); ?></p><?php endif; ?>
+      <div style="display:flex;gap:14px;flex-wrap:wrap"><?php if ($o['phone']): ?><a href="tel:<?php echo h($o['phone']); ?>"><i class="fa-solid fa-phone"></i> <?php echo h($o['phone']); ?></a><?php endif; ?><?php if ($o['email']): ?><a href="mailto:<?php echo h($o['email']); ?>"><i class="fa-regular fa-envelope"></i> <?php echo h($o['email']); ?></a><?php endif; ?></div></div>
+    <?php endforeach; ?>
+  </div>
+</section>
+<?php endif; ?>
+<script>
+(function () {
+  var id = <?php echo $requestId; ?>;
+  function open(m) { var el = document.getElementById(m); if (el) { el.classList.add('is-open', 'active', 'open'); el.setAttribute('aria-hidden', 'false'); el.style.display = 'flex'; document.body.style.overflow = 'hidden'; } }
+  function close(el) { el.classList.remove('is-open', 'active', 'open'); el.setAttribute('aria-hidden', 'true'); el.style.display = ''; document.body.style.overflow = ''; }
+  ['openHelpModal', 'sidebarOfferHelp'].forEach(function (b) { var x = document.getElementById(b); if (x) x.addEventListener('click', function () { open('helpModal'); }); });
+  var om = document.getElementById('openMessageModal'); if (om) om.addEventListener('click', function () { open('messageModal'); });
+  document.querySelectorAll('[data-close-modal]').forEach(function (x) { x.addEventListener('click', function () { close(x.closest('.pl-modal')); }); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') document.querySelectorAll('.pl-modal[aria-hidden="false"]').forEach(close); });
+  var ht = document.getElementById('helpType'), ag = document.getElementById('amountGroup');
+  if (ht && ag) ht.addEventListener('change', function () { ag.hidden = ht.value !== 'financial'; });
+  var types = { financial: 'Financial', materials: 'Material / Supplies', services: 'Guidance', volunteer: 'Volunteer', other: 'Other' };
+  function send(form, data) {
+    var btn = form.querySelector('button[type="submit"]'); if (btn) btn.disabled = true;
+    PL.post('support_offer_help', data).then(function (r) {
+      if (btn) btn.disabled = false;
+      PL.toast(r.error || r.message, !!r.error);
+      if (!r.error) { close(form.closest('.pl-modal')); setTimeout(function () { location.reload(); }, 1400); }
+    });
+  }
+  var hf = document.getElementById('helpForm');
+  if (hf) hf.addEventListener('submit', function (e) {
+    e.preventDefault(); if (!hf.reportValidity()) return;
+    var amt = (document.getElementById('contributionAmount') || {}).value;
+    send(hf, { request_id: id, offer_type: types[ht.value] || 'Other', name: hf.support_name.value, email: hf.support_email.value,
+      message: (amt && ht.value === 'financial' ? 'Offering ₹' + amt + '. ' : '') + hf.message.value });
+  });
+  var mf = document.getElementById('messageForm');
+  if (mf) mf.addEventListener('submit', function (e) {
+    e.preventDefault(); if (!mf.reportValidity()) return;
+    send(mf, { request_id: id, offer_type: 'Other', name: mf.sender_name.value, email: mf.sender_email.value, message: mf.message.value });
+  });
+  var cb = document.getElementById('sdCloseBtn');
+  if (cb) cb.addEventListener('click', function () {
+    if (!confirm('Close this request? Members will no longer be able to offer help.')) return;
+    PL.post('support_close', { id: id }).then(function (r) { PL.toast(r.error || r.message, !!r.error); if (!r.error) setTimeout(function () { location.reload(); }, 1000); });
+  });
+  var sh = function () { if (navigator.share) navigator.share({ title: document.title, url: location.href }).catch(function () {}); else if (navigator.clipboard) navigator.clipboard.writeText(location.href).then(function () { PL.toast('Link copied.'); }); };
+  ['shareRequest', 'sidebarShare'].forEach(function (b) { var x = document.getElementById(b); if (x) x.addEventListener('click', sh); });
+})();
+</script>
 <?php include 'footer.php'; ?>
 
  

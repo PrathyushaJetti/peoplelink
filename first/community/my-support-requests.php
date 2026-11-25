@@ -1,116 +1,25 @@
-
 <?php
+// My support requests (live: support_my; close -> support_close; offers I made -> support_my_offers)
+require_once dirname(__DIR__) . '/_web.php';
+web_require_login();
 $pageTitle = 'My Support Requests | PeopleLink';
-
-/*
-|--------------------------------------------------------------------------
-| DEMO DATA
-|--------------------------------------------------------------------------
-| Replace this array with requests belonging to the logged-in user.
-| Always verify ownership on the server before editing or closing a request.
-*/
-
-$requests = [
-    [
-        'id' => 101,
-        'title' => 'Help a Student Continue Their Education',
-        'category' => 'Education Support',
-        'community' => 'PeopleLink Community',
-        'location' => 'Rishikesh, Uttarakhand',
-        'date' => '15 Oct 2026',
-        'urgency' => 'High',
-        'status' => 'Active',
-        'offers' => 5,
-        'responses' => 3,
-        'updated' => '15 Oct 2026',
-        'reason' => ''
-    ],
-    [
-        'id' => 102,
-        'title' => 'Medical Assistance for a Family Member',
-        'category' => 'Medical Support',
-        'community' => 'PeopleLink Community',
-        'location' => 'Dehradun, Uttarakhand',
-        'date' => '12 Oct 2026',
-        'urgency' => 'Urgent',
-        'status' => 'Pending Approval',
-        'offers' => 0,
-        'responses' => 1,
-        'updated' => '14 Oct 2026',
-        'reason' => ''
-    ],
-    [
-        'id' => 103,
-        'title' => 'Emergency Grocery Assistance',
-        'category' => 'Family Support',
-        'community' => 'PeopleLink Community',
-        'location' => 'Haridwar, Uttarakhand',
-        'date' => '08 Oct 2026',
-        'urgency' => 'Medium',
-        'status' => 'Support Received',
-        'offers' => 4,
-        'responses' => 4,
-        'updated' => '13 Oct 2026',
-        'reason' => ''
-    ],
-    [
-        'id' => 104,
-        'title' => 'Books and Learning Materials',
-        'category' => 'Education Support',
-        'community' => 'PeopleLink Community',
-        'location' => 'Rishikesh, Uttarakhand',
-        'date' => '01 Oct 2026',
-        'urgency' => 'Low',
-        'status' => 'Completed',
-        'offers' => 3,
-        'responses' => 3,
-        'updated' => '10 Oct 2026',
-        'reason' => ''
-    ],
-    [
-        'id' => 105,
-        'title' => 'Community Assistance Request',
-        'category' => 'Family Support',
-        'community' => 'PeopleLink Community',
-        'location' => 'Dehradun, Uttarakhand',
-        'date' => '28 Sep 2026',
-        'urgency' => 'Medium',
-        'status' => 'Rejected',
-        'offers' => 0,
-        'responses' => 1,
-        'updated' => '29 Sep 2026',
-        'reason' => 'Please provide the required supporting documents and clarify the assistance requested before resubmitting.'
-    ],
-    [
-        'id' => 106,
-        'title' => 'Support for School Uniforms',
-        'category' => 'Education Support',
-        'community' => 'PeopleLink Community',
-        'location' => 'Rishikesh, Uttarakhand',
-        'date' => '27 Sep 2026',
-        'urgency' => 'Low',
-        'status' => 'Closed',
-        'offers' => 2,
-        'responses' => 2,
-        'updated' => '30 Sep 2026',
-        'reason' => ''
-    ],
-    [
-        'id' => 107,
-        'title' => 'Draft: Household Essentials',
-        'category' => 'Family Support',
-        'community' => 'PeopleLink Community',
-        'location' => 'Rishikesh, Uttarakhand',
-        'date' => '15 Oct 2026',
-        'urgency' => 'Medium',
-        'status' => 'Draft',
-        'offers' => 0,
-        'responses' => 0,
-        'updated' => '15 Oct 2026',
-        'reason' => ''
-    ]
-];
-
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['request_id'])) {
+    if (!hash_equals((string)($_SESSION['csrf'] ?? ''), (string)($_POST['csrf'] ?? ''))) { flash('Your session expired. Please try again.', 'error'); header('Location: my-support-requests.php'); exit; }
+    $r = web_call('support_close', ['id' => (int)$_POST['request_id']], true);
+    flash($r['error'] ?? $r['message'] ?? 'Closed.', empty($r['error']) ? 'success' : 'error');
+    header('Location: my-support-requests.php'); exit;
+}
+$msLabels = ['pending' => 'Pending Approval', 'approved' => 'Active', 'in_progress' => 'Support Received', 'resolved' => 'Completed', 'rejected' => 'Rejected', 'closed' => 'Closed'];
+$requests = [];
+foreach (web_call('support_my', ['per' => 50])['items'] ?? [] as $r) {
+    $raw = pl_entity_row(pl_entity('support'), (int)$r['id']);
+    $requests[] = ['id' => $r['id'], 'title' => $r['title'], 'category' => $r['category_name'] ?? 'Support', 'community' => $r['community_name'] ?? '', 'location' => $r['city'] ?: '—',
+        'date' => date('d M Y', strtotime($r['created_at'])), 'urgency' => $r['urgency'] ?: 'Medium', 'status' => $msLabels[$raw['status']] ?? ucfirst($raw['status']),
+        'offers' => (int)scalar("SELECT COUNT(*) FROM support_offers WHERE request_id=? AND status<>'closed'", [$r['id']]),
+        'responses' => (int)scalar("SELECT COUNT(*) FROM support_offers WHERE request_id=? AND status='connected'", [$r['id']]),
+        'updated' => date('d M Y', strtotime($r['updated_at'])), 'reason' => (string)($raw['admin_notes'] ?? ''), 'code' => $r['request_code']];
+}
+$msOffers = web_call('support_my_offers')['offers'] ?? [];
 $tabs = [
     'All' => count($requests),
     'Active' => 0,
@@ -138,10 +47,9 @@ foreach ($requests as $request) {
 
 $categories = array_unique(array_column($requests, 'category'));
 sort($categories);
-?>
-
- 
-<?php include 'header.php'; ?>
+include 'header.php'; ?>
+<link rel="stylesheet" href="/peoplelink/first/css/pl-live.css?v=1">
+<?= web_flash_html() ?>
 
 <main class="pl-my-support">
 
@@ -149,7 +57,7 @@ sort($categories);
     <section class="ms-banner">
         <div class="ms-container">
             <div class="ms-breadcrumb">
-                <a href="index.php">Home</a>
+                <a href="/peoplelink/first/community-home.php">Home</a>
                 <i class="fa-solid fa-chevron-right"></i>
                 <a href="support-requests.php">Community Support</a>
                 <i class="fa-solid fa-chevron-right"></i>
@@ -169,7 +77,7 @@ sort($categories);
                     </p>
                 </div>
 
-                <a href="create-support-request.php" class="ms-btn ms-btn-white">
+                <a href="request-support.php" class="ms-btn ms-btn-white">
                     <i class="fa-solid fa-plus"></i>
                     Request Support
                 </a>
@@ -238,7 +146,7 @@ sort($categories);
                         <p>Review request status, responses and available actions.</p>
                     </div>
 
-                    <a href="create-support-request.php" class="ms-btn ms-btn-primary">
+                    <a href="request-support.php" class="ms-btn ms-btn-primary">
                         <i class="fa-solid fa-plus"></i>
                         New Request
                     </a>
@@ -271,10 +179,6 @@ sort($categories);
                         Closed <span><?php echo $tabs['Closed']; ?></span>
                     </button>
 
-                    <button type="button" class="ms-tab"
-                            data-status="Drafts" role="tab" aria-selected="false">
-                        Drafts <span><?php echo $tabs['Drafts']; ?></span>
-                    </button>
                 </div>
 
                 <!-- Filters -->
@@ -447,18 +351,8 @@ sort($categories);
                                 View Details
                             </a>
 
-                            <?php if (in_array($status, ['Draft', 'Rejected'], true)): ?>
-                                <a href="create-support-request.php?id=<?php echo (int) $request['id']; ?>"
-                                   class="ms-action-btn ms-action-edit">
-                                    <i class="fa-solid fa-pen"></i>
-                                    <?php echo $status === 'Rejected' ? 'Edit & Resubmit' : 'Continue Draft'; ?>
-                                </a>
-                            <?php elseif (in_array($status, ['Active', 'Pending Approval'], true)): ?>
-                                <a href="edit-support-request.php?id=<?php echo (int) $request['id']; ?>"
-                                   class="ms-action-btn ms-action-edit">
-                                    <i class="fa-solid fa-pen"></i>
-                                    Edit
-                                </a>
+                            <?php if ($status === 'Rejected'): ?>
+                                <a href="request-support.php" class="ms-btn ms-btn-outline ms-btn-sm"><i class="fa-solid fa-plus"></i> New request</a>
                             <?php endif; ?>
 
                             <?php if ($status === 'Rejected'): ?>
@@ -494,7 +388,7 @@ sort($categories);
                         <p id="emptyDescription">
                             You have not submitted any support requests yet.
                         </p>
-                        <a href="create-support-request.php" class="ms-btn ms-btn-primary">
+                        <a href="request-support.php" class="ms-btn ms-btn-primary">
                             <i class="fa-solid fa-plus"></i>
                             Create Support Request
                         </a>
@@ -502,6 +396,16 @@ sort($categories);
 
                 </div>
 
+            </section>
+
+            <section class="plv-card" id="offers" style="margin:26px 0">
+                <h2 style="margin:0 0 6px"><i class="fa-solid fa-handshake-angle"></i> Requests I offered help on</h2>
+                <?php if (!$msOffers): ?><p>You have not offered help yet. <a href="support-requests.php">See open requests</a></p><?php endif; ?>
+                <?php foreach ($msOffers as $o): ?>
+                <div class="plv-enquiry"><div><a href="support-request-details.php?id=<?= (int)$o['request_id'] ?>"><strong><?= h($o['request_title'] ?? 'Request') ?></strong></a>
+                    <span class="plv-status <?= $o['status'] === 'connected' ? 'is-approved' : ($o['status'] === 'closed' ? 'is-closed' : 'is-pending') ?>"><?= h(['offered' => 'Offer sent', 'connected' => 'Connected', 'closed' => 'Closed'][$o['status']] ?? $o['status']) ?></span>
+                    <small style="display:block"><?= h($o['offer_type'] ?: 'Help') ?> · <?= h(web_ago($o['created_at'])) ?></small></div></div>
+                <?php endforeach; ?>
             </section>
 
             <!-- Bottom CTA -->
@@ -516,7 +420,7 @@ sort($categories);
                         members who may be able to help.
                     </p>
                 </div>
-                <a href="create-support-request.php" class="ms-btn ms-btn-primary">
+                <a href="request-support.php" class="ms-btn ms-btn-primary">
                     <i class="fa-solid fa-plus"></i>
                     Request Support
                 </a>
@@ -543,7 +447,7 @@ sort($categories);
             Are you sure you want to close this support request?
         </p>
 
-        <form action="close-support-request.php" method="POST" id="closeForm">
+        <form action="my-support-requests.php" method="POST" id="closeForm"><input type="hidden" name="csrf" value="<?= h(csrf_token()) ?>">
             <input type="hidden" name="request_id" id="closeRequestId">
 
             <div class="ms-modal-actions">
@@ -557,7 +461,7 @@ sort($categories);
         </form>
 
         <p class="ms-modal-note">
-            The server must verify request ownership and eligibility before closing it.
+            Members will no longer be able to offer help on a closed request.
         </p>
     </div>
 </div>
@@ -582,9 +486,9 @@ sort($categories);
             <button type="button" class="ms-btn ms-btn-outline" data-ms-close>
                 Close
             </button>
-            <a href="#" id="resubmitLink" class="ms-btn ms-btn-primary">
-                <i class="fa-solid fa-pen"></i>
-                Edit &amp; Resubmit
+            <a href="request-support.php" id="resubmitLink" class="ms-btn ms-btn-primary">
+                <i class="fa-solid fa-plus"></i>
+                Create a new request
             </a>
         </div>
     </div>

@@ -1,73 +1,62 @@
 <?php
-include 'header.php';
-
-/* Front-end demonstration data. Replace this sample record with a database query
-   using the ID and content type from the URL, after validating both server-side. */
-$listingId = isset($_GET['id']) ? (int) $_GET['id'] : 101;
-$listingType = isset($_GET['type']) ? strtolower(trim($_GET['type'])) : 'event';
-
-$sampleEvent = [
-    'id' => 101,
-    'type' => 'event',
-    'title' => 'Community Networking Meetup',
-    'image' => 'images/events/community-meetup.jpg',
-    'category' => 'Community',
-    'date' => '24 October 2026',
-    'time' => '10:30 AM – 1:00 PM',
-    'venue' => 'Community Hall, Your City',
-    'community' => 'PeopleLink Community',
-    'price' => 'Free Entry',
-    'organiser' => 'PeopleLink Community Team',
-    'contact' => 'Contact details available on request',
-    'description' => 'Join community members, professionals and local businesses for a welcoming networking meetup. Share ideas, meet new people and discover ways to contribute to your community.',
-    'program' => 'Welcome and introductions, community updates, member networking, open discussion and closing announcements.',
-    'schedule' => [
-        ['time' => '10:30 AM', 'title' => 'Arrival & Registration'],
-        ['time' => '11:00 AM', 'title' => 'Welcome and Introductions'],
-        ['time' => '11:30 AM', 'title' => 'Community Networking'],
-        ['time' => '12:30 PM', 'title' => 'Open Discussion & Closing']
-    ],
-    'venue_info' => 'The exact venue details and directions will be confirmed by the organiser. Please contact the organiser before travelling.',
-    'attendees' => 'Community members, families, professionals and interested guests.',
-    'registration' => 'Please register or contact the organiser to confirm your attendance.',
-    'live_url' => ''
-];
-
-$sampleAd = [
-    'id' => 104,
-    'type' => 'advertisement',
-    'title' => 'Home & Professional Services',
-    'image' => 'images/advertisements/home-services.jpg',
-    'business' => 'Your Business Name',
-    'category' => 'Services',
-    'location' => 'Your City, India',
-    'posted' => '12 October 2026',
-    'valid_until' => '',
-    'description' => 'Discover home and professional services offered by a local business. Contact the advertiser to discuss your requirements and confirm service availability.',
-    'service_details' => 'Service availability, coverage area and inclusions should be confirmed directly with the advertiser.',
-    'offer' => 'Contact the advertiser for current offers and availability.',
-    'price' => 'Contact for pricing',
-    'contact' => 'Contact details available on request',
-    'whatsapp' => '',
-    'website' => ''
-];
-
-$isAd = $listingType === 'advertisement' || $listingType === 'ad';
-$item = $isAd ? $sampleAd : $sampleEvent;
+// Event / Advertisement details (live: events_details / ads_details). ?type=event|ad&id=
+require_once dirname(__DIR__) . '/_web.php';
+$listingId = (int)($_GET['id'] ?? 0);
+$listingType = strtolower(trim((string)($_GET['type'] ?? 'event')));
+$isAd = in_array($listingType, ['advertisement', 'ad'], true);
 $isEvent = !$isAd;
-
-function plDetailEscape($value) {
-    return htmlspecialchars((string)$value, ENT_QUOTES, 'UTF-8');
+$edRes = $listingId ? web_call($isAd ? 'ads_details' : 'events_details', ['id' => $listingId]) : ['error' => 'missing'];
+if (!empty($edRes['error'])) {
+    flash($webUser ? 'This listing is not available. It may have been removed or belong to another community.' : 'Please login to view this listing.', 'error');
+    header('Location: ' . ($webUser ? 'events-ads-listings.php' : DASHBOARD_URL . 'login.php?next=' . urlencode($_SERVER['REQUEST_URI'] ?? ''))); exit;
 }
-?>
+$c = $isAd ? web_ad_card($edRes['item']) : web_event_card($edRes['item']);
+$edOwn = !empty($c['is_own']);
+$edRow = pl_entity_row(pl_entity($isAd ? 'ad' : 'event'), $listingId);
+$edLive = ($edRow['status'] ?? '') === 'approved';
+$edPhone = (string)($c['contact_phone'] ?? '');
+$edEmail = (string)($c['contact_email'] ?? '');
+$edWa = preg_replace('/\D+/', '', $edPhone); if (strlen($edWa) === 10) $edWa = '91' . $edWa;
+if ($isEvent) {
+    $edRegCount = (int)scalar("SELECT COUNT(*) FROM enquiries WHERE entity='events' AND entity_id=? AND kind='register'", [$listingId]);
+    $edRegistered = $webUid ? (bool)scalar("SELECT COUNT(*) FROM enquiries WHERE entity='events' AND entity_id=? AND kind='register' AND user_id=?", [$listingId, $webUid]) : false;
+    $edFull = $c['max_registrations'] && $edRegCount >= $c['max_registrations'];
+    $item = [
+        'title' => $c['title'], 'image' => $c['image'], 'category' => $c['category_text'], 'date' => $c['date_text'] . ($c['end_date'] && $c['end_date'] !== $c['event_date'] ? ' – ' . date('D, d M Y', strtotime($c['end_date'])) : ''),
+        'time' => $c['time_text'], 'venue' => $c['location_text'], 'community' => $c['scope_text'],
+        'price' => $c['past'] ? 'Event completed' : ($edFull ? 'Registrations full' : ($c['max_registrations'] ? ($c['max_registrations'] - $edRegCount) . ' seats left' : 'Open entry')),
+        'organiser' => $c['organizer'] ?: 'Community member', 'description' => (string)$c['description'],
+        'address' => trim(implode(', ', array_filter([$c['venue'], $c['address'], $c['city'], $c['state']]))),
+        'registration' => (string)$c['registration_details'], 'live_url' => (string)$c['live_link'], 'reg_link' => (string)$c['registration_link'],
+    ];
+} else {
+    $item = [
+        'title' => $c['title'], 'image' => $c['image'], 'business' => $c['advertiser'], 'category' => $c['category_text'], 'location' => $c['scope_text'],
+        'posted' => $c['posted'], 'valid_until' => $c['end_date'] ? date('d M Y', strtotime($c['end_date'])) : '', 'description' => (string)$c['description'],
+        'website' => (string)$c['link'], 'whatsapp' => $edWa ? 'https://wa.me/' . $edWa : '',
+    ];
+}
+$edRelated = $isAd
+    ? array_map('web_ad_card', array_values(array_filter(pl_ent_list(pl_entity('ad'), $webCid, ['sort' => 'recent'], $webUid, 1, 4)['items'], fn($s) => (int)$s['id'] !== $listingId)))
+    : array_map('web_event_card', array_values(array_filter(pl_ent_list(pl_entity('event'), $webCid, ['category_id' => $c['category_id'], 'sort' => 'date'], $webUid, 1, 4, 't.event_date >= CURDATE()', [])['items'], fn($s) => (int)$s['id'] !== $listingId)));
+$edRelated = array_slice($edRelated, 0, 3);
+$edEnqUrl = 'event-registration-enquiry.php?type=' . ($isAd ? 'advertisement-enquiry' : 'event-enquiry') . '&id=' . $listingId;
+$edRegUrl = 'event-registration-enquiry.php?type=event-registration&id=' . $listingId;
+$edPara = fn($s) => nl2br(htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8'));
 
+function plDetailEscape($value) { return htmlspecialchars((string)$value, ENT_QUOTES, 'UTF-8'); }
+include 'header.php';
+?>
+<?= web_flash_html() ?>
+<?= web_js_boot() ?>
 <main class="pl-detail-page">
   <section class="pl-detail-hero">
     <div class="pl-detail-hero__content">
+      <?php if (!$edLive): ?><div class="plv-flash is-error" style="margin:0 0 14px"><i class="fa-solid fa-circle-info"></i><span>Only you can see this listing. Status: <?= h(pl_status_label($edRow['status'] ?? 'pending')) ?><?= ($edRow['status'] ?? '') === 'pending' ? ' — waiting for admin approval.' : '' ?></span></div><?php endif; ?>
       <a href="events-ads-listings.php" class="pl-detail-back"><i class="fa-solid fa-arrow-left"></i> Back to listings</a>
       <span class="pl-detail-eyebrow"><i class="fa-solid <?php echo $isEvent ? 'fa-calendar-days' : 'fa-bullhorn'; ?>"></i> PEOPLELINK <?php echo $isEvent ? 'COMMUNITY EVENT' : 'COMMUNITY ADVERTISEMENT'; ?></span>
       <h1><?php echo plDetailEscape($item['title']); ?></h1>
-      <p><?php echo plDetailEscape($isEvent ? $item['description'] : $item['description']); ?></p>
+      <p><?php echo plDetailEscape(mb_strimwidth($item['description'], 0, 180, '…')); ?></p>
       <div class="pl-detail-hero__tags">
         <span><i class="fa-solid fa-shapes"></i> <?php echo plDetailEscape($item['category']); ?></span>
         <span><i class="fa-solid fa-location-dot"></i> <?php echo plDetailEscape($isEvent ? $item['venue'] : $item['location']); ?></span>
@@ -92,7 +81,7 @@ function plDetailEscape($value) {
         </div>
         <div class="pl-detail-main-content">
           <?php if ($isEvent): ?>
-            <div class="pl-detail-date-tile"><strong><?php echo date('d', strtotime('24 October 2026')); ?></strong><span>OCT</span><small>2026</small></div>
+            <div class="pl-detail-date-tile"><strong><?php echo h($c['day']); ?></strong><span><?php echo h($c['mon']); ?></span><small><?php echo date('Y', strtotime($c['event_date'])); ?></small></div>
           <?php else: ?>
             <div class="pl-detail-business-avatar"><i class="fa-solid fa-store"></i></div>
           <?php endif; ?>
@@ -108,40 +97,33 @@ function plDetailEscape($value) {
       <?php if ($isEvent): ?>
         <section class="pl-detail-panel">
           <div class="pl-detail-panel-heading"><span class="pl-detail-panel-icon pl-icon-blue"><i class="fa-regular fa-file-lines"></i></span><div><span class="pl-detail-kicker">EVENT OVERVIEW</span><h2>About the Event</h2></div></div>
-          <p class="pl-detail-body-copy"><?php echo plDetailEscape($item['description']); ?></p>
-          <h3 class="pl-detail-subheading">Program Details</h3>
-          <p class="pl-detail-body-copy"><?php echo plDetailEscape($item['program']); ?></p>
+          <p class="pl-detail-body-copy"><?php echo $item['description'] !== '' ? $edPara($item['description']) : 'Details will be shared soon.'; ?></p>
           <h3 class="pl-detail-subheading">Who Can Attend</h3>
-          <p class="pl-detail-body-copy"><?php echo plDetailEscape($item['attendees']); ?></p>
-          <h3 class="pl-detail-subheading">Registration Information</h3>
-          <p class="pl-detail-body-copy"><?php echo plDetailEscape($item['registration']); ?></p>
+          <p class="pl-detail-body-copy"><?php echo plDetailEscape($c['visibility_type'] === 'global' ? 'Open to members of all communities on PeopleLink.' : 'Members of the ' . ($c['community_name'] ?: 'community') . ' community.'); ?></p>
+          <?php if ($item['registration'] !== ''): ?><h3 class="pl-detail-subheading">Registration Information</h3>
+          <p class="pl-detail-body-copy"><?php echo $edPara($item['registration']); ?></p><?php endif; ?>
         </section>
 
         <section class="pl-detail-panel">
-          <div class="pl-detail-panel-heading"><span class="pl-detail-panel-icon pl-icon-green"><i class="fa-solid fa-list-check"></i></span><div><span class="pl-detail-kicker">PLAN YOUR VISIT</span><h2>Program Schedule</h2></div></div>
+          <div class="pl-detail-panel-heading"><span class="pl-detail-panel-icon pl-icon-green"><i class="fa-solid fa-list-check"></i></span><div><span class="pl-detail-kicker">PLAN YOUR VISIT</span><h2>Date &amp; Time</h2></div></div>
           <div class="pl-detail-timeline">
-            <?php foreach ($item['schedule'] as $scheduleItem): ?>
-              <div class="pl-detail-timeline-item"><span class="pl-detail-timeline-dot"></span><time><?php echo plDetailEscape($scheduleItem['time']); ?></time><strong><?php echo plDetailEscape($scheduleItem['title']); ?></strong></div>
-            <?php endforeach; ?>
+            <div class="pl-detail-timeline-item"><span class="pl-detail-timeline-dot"></span><time><?php echo plDetailEscape($item['date']); ?></time><strong><?php echo plDetailEscape($item['time']); ?></strong></div>
+            <?php if ($c['max_registrations']): ?><div class="pl-detail-timeline-item"><span class="pl-detail-timeline-dot"></span><time>Seats</time><strong><?php echo (int)$edRegCount; ?> of <?php echo (int)$c['max_registrations']; ?> registered</strong></div><?php endif; ?>
           </div>
         </section>
 
         <section class="pl-detail-panel">
           <div class="pl-detail-panel-heading"><span class="pl-detail-panel-icon pl-icon-orange"><i class="fa-solid fa-map-location-dot"></i></span><div><span class="pl-detail-kicker">GETTING THERE</span><h2>Venue Information</h2></div></div>
-          <div class="pl-detail-location-box"><span class="pl-detail-location-icon"><i class="fa-solid fa-location-dot"></i></span><div><h3><?php echo plDetailEscape($item['venue']); ?></h3><p><?php echo plDetailEscape($item['venue_info']); ?></p></div></div>
+          <div class="pl-detail-location-box"><span class="pl-detail-location-icon"><i class="fa-solid fa-location-dot"></i></span><div><h3><?php echo plDetailEscape($item['venue']); ?></h3><p><?php echo plDetailEscape($item['address'] ?: 'Please contact the organiser for directions.'); ?></p><?php if ($item['address']): ?><p><a href="https://www.google.com/maps/search/?api=1&amp;query=<?php echo urlencode($item['address']); ?>" target="_blank" rel="noopener">Open in Google Maps <i class="fa-solid fa-arrow-up-right-from-square"></i></a></p><?php endif; ?></div></div>
         </section>
       <?php else: ?>
         <section class="pl-detail-panel">
           <div class="pl-detail-panel-heading"><span class="pl-detail-panel-icon pl-icon-blue"><i class="fa-regular fa-file-lines"></i></span><div><span class="pl-detail-kicker">ADVERTISEMENT OVERVIEW</span><h2>About This Listing</h2></div></div>
-          <p class="pl-detail-body-copy"><?php echo plDetailEscape($item['description']); ?></p>
-          <h3 class="pl-detail-subheading">Product / Service Details</h3>
-          <p class="pl-detail-body-copy"><?php echo plDetailEscape($item['service_details']); ?></p>
-          <h3 class="pl-detail-subheading">Offer Information</h3>
-          <p class="pl-detail-body-copy"><?php echo plDetailEscape($item['offer']); ?></p>
+          <p class="pl-detail-body-copy"><?php echo $item['description'] !== '' ? $edPara($item['description']) : 'Details will be shared soon.'; ?></p>
         </section>
         <section class="pl-detail-panel">
           <div class="pl-detail-panel-heading"><span class="pl-detail-panel-icon pl-icon-green"><i class="fa-solid fa-tags"></i></span><div><span class="pl-detail-kicker">PRICE &amp; VALIDITY</span><h2>Offer Details</h2></div></div>
-          <div class="pl-detail-offer-grid"><div><span>Price</span><strong><?php echo plDetailEscape($item['price']); ?></strong></div><div><span>Posted on</span><strong><?php echo plDetailEscape($item['posted']); ?></strong></div><div><span>Offer valid until</span><strong><?php echo $item['valid_until'] ? plDetailEscape($item['valid_until']) : 'Please confirm with advertiser'; ?></strong></div></div>
+          <div class="pl-detail-offer-grid"><div><span>Advertiser</span><strong><?php echo plDetailEscape($item['business']); ?></strong></div><div><span>Posted on</span><strong><?php echo plDetailEscape($item['posted']); ?></strong></div><div><span>Offer valid until</span><strong><?php echo $item['valid_until'] ? plDetailEscape($item['valid_until']) : 'Ongoing'; ?></strong></div></div>
         </section>
       <?php endif; ?>
 
@@ -169,11 +151,23 @@ function plDetailEscape($value) {
         <?php endif; ?>
         <div class="pl-detail-side-actions">
           <?php if ($isEvent): ?>
-            <a href="#register" class="pl-detail-primary-button"><i class="fa-solid fa-ticket"></i> Register</a>
-            <a href="#contact" class="pl-detail-secondary-button"><i class="fa-regular fa-message"></i> Enquire</a>
-            <?php if (empty($item['registration'])): ?><a href="#contact" class="pl-detail-secondary-button"><i class="fa-solid fa-phone"></i> Contact Organiser</a><?php endif; ?>
+            <?php if ($edOwn): ?>
+            <a href="post-event-ad.php?edit=<?php echo $listingId; ?>&amp;kind=event" class="pl-detail-primary-button"><i class="fa-solid fa-pen"></i> Edit Event</a>
+            <a href="my-events-ads.php" class="pl-detail-secondary-button"><i class="fa-solid fa-users"></i> Registrations (<?php echo (int)$edRegCount; ?>)</a>
+            <?php elseif ($c['past']): ?>
+            <span class="pl-detail-secondary-button"><i class="fa-solid fa-circle-check"></i> This event is over</span>
+            <?php elseif ($edRegistered): ?>
+            <span class="pl-detail-primary-button"><i class="fa-solid fa-circle-check"></i> You are registered</span>
+            <?php elseif ($edFull): ?>
+            <span class="pl-detail-secondary-button"><i class="fa-solid fa-ban"></i> Registrations full</span>
+            <?php elseif ($edLive): ?>
+            <a href="<?php echo h($edRegUrl); ?>" class="pl-detail-primary-button"><i class="fa-solid fa-ticket"></i> Register</a>
+            <?php endif; ?>
+            <?php if ($item['reg_link']): ?><a href="<?php echo h($item['reg_link']); ?>" target="_blank" rel="noopener noreferrer" class="pl-detail-secondary-button"><i class="fa-solid fa-arrow-up-right-from-square"></i> Organiser's registration page</a><?php endif; ?>
+            <?php if (!$edOwn && $edLive): ?><a href="<?php echo h($edEnqUrl); ?>" class="pl-detail-secondary-button"><i class="fa-regular fa-message"></i> Enquire</a>
+            <button type="button" class="pl-detail-secondary-button" id="edSaveBtn"><i class="<?php echo !empty($c['saved']) ? 'fa-solid' : 'fa-regular'; ?> fa-bookmark"></i> <span><?php echo !empty($c['saved']) ? 'Saved' : 'Save Event'; ?></span></button><?php endif; ?>
           <?php else: ?>
-            <a href="#contact" class="pl-detail-primary-button"><i class="fa-regular fa-message"></i> Contact / Enquire</a>
+            <?php if ($edOwn): ?><a href="post-event-ad.php?edit=<?php echo $listingId; ?>&amp;kind=advertisement" class="pl-detail-primary-button"><i class="fa-solid fa-pen"></i> Edit Advertisement</a><?php elseif ($edLive): ?><a href="<?php echo h($edEnqUrl); ?>" class="pl-detail-primary-button"><i class="fa-regular fa-message"></i> Contact / Enquire</a><?php endif; ?>
             <?php if (!empty($item['whatsapp'])): ?><a href="<?php echo plDetailEscape($item['whatsapp']); ?>" target="_blank" rel="noopener noreferrer" class="pl-detail-whatsapp-button"><i class="fa-brands fa-whatsapp"></i> WhatsApp</a><?php endif; ?>
             <?php if (!empty($item['website'])): ?><a href="<?php echo plDetailEscape($item['website']); ?>" target="_blank" rel="noopener noreferrer" class="pl-detail-secondary-button"><i class="fa-solid fa-arrow-up-right-from-square"></i> Visit Website</a><?php endif; ?>
           <?php endif; ?>
@@ -184,9 +178,16 @@ function plDetailEscape($value) {
       <section class="pl-detail-side-card pl-detail-contact-card" id="contact">
         <span class="pl-detail-kicker">NEED MORE INFORMATION?</span>
         <h2><?php echo $isEvent ? 'Contact the organiser' : 'Contact the advertiser'; ?></h2>
-        <p><?php echo plDetailEscape($item['contact']); ?></p>
-        <a href="contact-seller.php?id=<?php echo (int)$item['id']; ?>&type=<?php echo $isEvent ? 'event' : 'advertisement'; ?>" class="pl-detail-primary-button"><i class="fa-regular fa-paper-plane"></i> Send an Enquiry</a>
-        <small>Contact information should only be displayed according to the member's privacy settings.</small>
+        <?php if (!$webUser): ?>
+        <p>Login as a community member to see contact details.</p>
+        <a href="<?php echo h(DASHBOARD_URL . 'login.php?next=' . urlencode($_SERVER['REQUEST_URI'] ?? '')); ?>" class="pl-detail-primary-button"><i class="fa-regular fa-user"></i> Login</a>
+        <?php else: ?>
+        <?php if ($edPhone): ?><p><i class="fa-solid fa-phone"></i> <a href="tel:<?php echo h(preg_replace('/[^\d+]/', '', $edPhone)); ?>"><?php echo h($edPhone); ?></a></p><?php endif; ?>
+        <?php if ($edEmail): ?><p><i class="fa-regular fa-envelope"></i> <a href="mailto:<?php echo h($edEmail); ?>"><?php echo h($edEmail); ?></a></p><?php endif; ?>
+        <?php if (!$edPhone && !$edEmail): ?><p>Send a message through PeopleLink and the <?php echo $isEvent ? 'organiser' : 'advertiser'; ?> will reply to you.</p><?php endif; ?>
+        <?php if (!$edOwn && $edLive): ?><a href="<?php echo h($edEnqUrl); ?>" class="pl-detail-primary-button"><i class="fa-regular fa-paper-plane"></i> Send an Enquiry</a>
+        <button type="button" class="pl-detail-secondary-button" id="edReportBtn" style="margin-top:10px"><i class="fa-regular fa-flag"></i> Report this listing</button><?php endif; ?>
+        <?php endif; ?>
       </section>
     </aside>
   </section>
@@ -194,13 +195,34 @@ function plDetailEscape($value) {
   <section class="pl-detail-related">
     <div class="pl-detail-related-heading"><div><span class="pl-detail-kicker">KEEP EXPLORING</span><h2>Similar <?php echo $isEvent ? 'Events' : 'Advertisements'; ?></h2><p>Discover more listings from related categories and locations.</p></div><a href="events-ads-listings.php?type=<?php echo $isEvent ? 'event' : 'advertisement'; ?>" class="pl-detail-view-more">View More <i class="fa-solid fa-arrow-right"></i></a></div>
     <div class="pl-detail-related-grid">
-      <article class="pl-detail-related-card"><a href="event-ad-details.php?id=<?php echo $isEvent ? '102&type=event' : '105&type=advertisement'; ?>" class="pl-detail-related-image"><img src="<?php echo $isEvent ? 'images/events/business-workshop.jpg' : 'images/advertisements/local-business.jpg'; ?>" alt="Related <?php echo $isEvent ? 'event' : 'advertisement'; ?>" loading="lazy"><span><?php echo $isEvent ? 'Workshop' : 'Business'; ?></span></a><div><h3><?php echo $isEvent ? 'Business Growth Workshop' : 'Local Business Spotlight'; ?></h3><p><i class="fa-solid fa-location-dot"></i> Your City</p><a href="event-ad-details.php?id=<?php echo $isEvent ? '102&type=event' : '105&type=advertisement'; ?>">View Details <i class="fa-solid fa-arrow-right"></i></a></div></article>
-      <article class="pl-detail-related-card"><a href="event-ad-details.php?id=<?php echo $isEvent ? '103&type=event' : '106&type=advertisement'; ?>" class="pl-detail-related-image"><img src="<?php echo $isEvent ? 'images/events/cultural-gathering.jpg' : 'images/advertisements/education-training.jpg'; ?>" alt="Another related listing" loading="lazy"><span><?php echo $isEvent ? 'Cultural' : 'Education'; ?></span></a><div><h3><?php echo $isEvent ? 'Culture & Community Celebration' : 'Education & Training Opportunities'; ?></h3><p><i class="fa-solid fa-location-dot"></i> Your City</p><a href="event-ad-details.php?id=<?php echo $isEvent ? '103&type=event' : '106&type=advertisement'; ?>">View Details <i class="fa-solid fa-arrow-right"></i></a></div></article>
+      <?php foreach ($edRelated as $r): ?>
+      <article class="pl-detail-related-card"><a href="<?php echo h($r['url']); ?>" class="pl-detail-related-image"><img src="<?php echo h($r['image']); ?>" alt="<?php echo h($r['title']); ?>" loading="lazy"><span><?php echo h($r['category_text']); ?></span></a><div><h3><?php echo h($r['title']); ?></h3><p><i class="fa-solid <?php echo $isEvent ? 'fa-calendar-days' : 'fa-store'; ?>"></i> <?php echo h($isEvent ? $r['date_text'] : $r['advertiser']); ?></p><a href="<?php echo h($r['url']); ?>">View Details <i class="fa-solid fa-arrow-right"></i></a></div></article>
+      <?php endforeach; ?>
       <article class="pl-detail-related-card"><a href="events-ads-listings.php?type=<?php echo $isEvent ? 'event' : 'advertisement'; ?>" class="pl-detail-related-image pl-detail-related-placeholder"><i class="fa-solid <?php echo $isEvent ? 'fa-calendar-days' : 'fa-bullhorn'; ?>"></i><span>Explore more</span></a><div><h3>Explore more community listings</h3><p><i class="fa-solid fa-people-group"></i> PeopleLink Community</p><a href="events-ads-listings.php?type=<?php echo $isEvent ? 'event' : 'advertisement'; ?>">Browse Listings <i class="fa-solid fa-arrow-right"></i></a></div></article>
     </div>
   </section>
 
   <div class="pl-detail-toast" id="plDetailToast" role="status" aria-live="polite"></div>
+  <script>
+  (function () {
+    var api = <?php echo json_encode($isAd ? 'ads' : 'events'); ?>, id = <?php echo $listingId; ?>;
+    var s = document.getElementById('edSaveBtn');
+    if (s) s.addEventListener('click', async function () {
+      if (!PL.requireLogin()) return;
+      var r = await PL.post(api + '_save', { id: id });
+      if (r.error) return PL.toast(r.error, true);
+      s.querySelector('i').className = (r.saved ? 'fa-solid' : 'fa-regular') + ' fa-bookmark';
+      s.querySelector('span').textContent = r.saved ? 'Saved' : 'Save Event'; PL.toast(r.message);
+    });
+    var rp = document.getElementById('edReportBtn');
+    if (rp) rp.addEventListener('click', async function () {
+      var reason = prompt('Why are you reporting this listing? (for example: misleading, spam, offensive)');
+      if (!reason) return;
+      var r = await PL.post(api + '_report', { id: id, reason: reason });
+      PL.toast(r.error || r.message, !!r.error);
+    });
+  })();
+  </script>
 </main>
 
  

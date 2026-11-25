@@ -1,4 +1,14 @@
-<?php include 'header.php'; ?>
+<?php
+// Community Support home (live: support categories, latest approved requests of the member's community)
+require_once dirname(__DIR__) . '/_web.php';
+$csCats = pl_categories('support');
+$csList = $webUid ? pl_ent_list(pl_entity('support'), $webCid, [], $webUid, 1, 5) : ['items' => [], 'total' => 0];
+$csUrgent = $webUid ? pl_ent_list(pl_entity('support'), $webCid, [], $webUid, 1, 3, "t.urgency IN ('High','Critical')", []) : ['items' => [], 'total' => 0];
+$csStyle = ['education' => ['pl-cat-blue', '✦', 'Learning resources, fees, books and educational guidance.'], 'emergency' => ['pl-cat-red', '✚', 'Accidents, disasters and urgent blood requirements.'],
+    'medical' => ['pl-cat-orange', '♥', 'Surgery, treatment and medicine support.'], 'financial-assistance' => ['pl-cat-green', '₹', 'Livelihood, housing and other verified financial needs.'],
+    'general-assistance' => ['pl-cat-purple', '◎', 'Guidance, volunteers and everyday needs.']];
+include 'header.php'; ?>
+<?= web_flash_html() ?>
 
  
 
@@ -44,6 +54,8 @@
         </div>
     </section>
 
+    <?php include dirname(__DIR__) . '/_ad_banner.php'; ?>
+
     <!-- Categories -->
     <section class="pl-support-section pl-support-categories">
         <div class="pl-support-container">
@@ -52,16 +64,9 @@
                 <p>Explore support areas or choose a category to find relevant requests.</p>
             </div>
             <div class="pl-category-grid">
-                <a class="pl-category-card pl-cat-blue" href="support-requests.php?category=education"><span class="pl-category-icon">✦</span><span class="pl-category-title">Education Support</span><span class="pl-category-desc">Learning resources, school needs and educational opportunities.</span><span class="pl-card-link">Explore requests <b>↗</b></span></a>
-                <a class="pl-category-card pl-cat-red" href="support-requests.php?category=medical"><span class="pl-category-icon">✚</span><span class="pl-category-title">Medical &amp; Emergency</span><span class="pl-category-desc">Connect with community help during difficult health situations.</span><span class="pl-card-link">Explore requests <b>↗</b></span></a>
-                <a class="pl-category-card pl-cat-orange" href="support-requests.php?category=blood"><span class="pl-category-icon">♥</span><span class="pl-category-title">Blood Requirement</span><span class="pl-category-desc">Help connect eligible donors with people who need blood.</span><span class="pl-card-link">Explore requests <b>↗</b></span></a>
-                <a class="pl-category-card pl-cat-green" href="support-requests.php?category=financial"><span class="pl-category-icon">₹</span><span class="pl-category-title">Financial Assistance</span><span class="pl-category-desc">Support members facing verified financial challenges.</span><span class="pl-card-link">Explore requests <b>↗</b></span></a>
-                <a class="pl-category-card pl-cat-purple" href="support-requests.php?category=student"><span class="pl-category-icon">⌘</span><span class="pl-category-title">Student Support</span><span class="pl-category-desc">Mentoring, guidance and opportunities for students.</span><span class="pl-card-link">Explore requests <b>↗</b></span></a>
-                <a class="pl-category-card pl-cat-orange" href="support-requests.php?category=women"><span class="pl-category-icon">◇</span><span class="pl-category-title">Women Support</span><span class="pl-category-desc">Access guidance, resources and community assistance.</span><span class="pl-card-link">Explore requests <b>↗</b></span></a>
-                <a class="pl-category-card pl-cat-blue" href="support-requests.php?category=senior-citizen"><span class="pl-category-icon">☼</span><span class="pl-category-title">Senior Citizen Support</span><span class="pl-category-desc">Help with essential services, connection and care.</span><span class="pl-card-link">Explore requests <b>↗</b></span></a>
-                <a class="pl-category-card pl-cat-green" href="support-requests.php?category=employment"><span class="pl-category-icon">↗</span><span class="pl-category-title">Employment Guidance</span><span class="pl-category-desc">Career advice, job information and professional guidance.</span><span class="pl-card-link">Explore requests <b>↗</b></span></a>
-                <a class="pl-category-card pl-cat-purple" href="support-requests.php?category=general"><span class="pl-category-icon">◎</span><span class="pl-category-title">General Assistance</span><span class="pl-category-desc">Everyday needs and other community challenges.</span><span class="pl-card-link">Explore requests <b>↗</b></span></a>
-                <a class="pl-category-card pl-cat-red" href="support-requests.php?category=other"><span class="pl-category-icon">＋</span><span class="pl-category-title">Other Support</span><span class="pl-category-desc">Share genuine needs that do not fit another category.</span><span class="pl-card-link">Explore requests <b>↗</b></span></a>
+                <?php foreach ($csCats as $c): $st = $csStyle[$c['slug']] ?? ['pl-cat-blue', '＋', 'Community support requests.']; ?>
+                <a class="pl-category-card <?= $st[0] ?>" href="support-requests.php?category=<?= h($c['slug']) ?>"><span class="pl-category-icon"><?= $st[1] ?></span><span class="pl-category-title"><?= h($c['name']) ?></span><span class="pl-category-desc"><?= h($c['subcategories'] ? implode(', ', array_column($c['subcategories'], 'name')) : $st[2]) ?></span><span class="pl-card-link">Explore requests <b>↗</b></span></a>
+                <?php endforeach; ?>
             </div>
         </div>
     </section>
@@ -71,14 +76,16 @@
         <div class="pl-support-container">
             <div class="pl-urgent-heading">
                 <div><span class="pl-section-kicker pl-kicker-red">WHEN TIME MATTERS</span><h2>Urgent support requests</h2><p>Help bring visibility to time-sensitive needs in the community.</p></div>
-                <a href="support-requests.php?urgency=urgent" class="pl-text-link">View urgent requests <span>↗</span></a>
+                <a href="support-requests.php?urgency=Critical" class="pl-text-link">View urgent requests <span>↗</span></a>
             </div>
             <div class="pl-urgent-grid">
-                <a href="support-requests.php?urgency=urgent&amp;category=blood" class="pl-urgent-card"><span class="pl-urgent-mark">!</span><span class="pl-urgent-label">URGENT</span><h3>Blood Requirement</h3><p>Help connect potential donors with urgent blood requests.</p><span class="pl-urgent-arrow">View requests ↗</span></a>
-                <a href="support-requests.php?urgency=urgent&amp;category=medical" class="pl-urgent-card"><span class="pl-urgent-mark">+</span><span class="pl-urgent-label">URGENT</span><h3>Medical Emergency</h3><p>Find community support for critical medical situations.</p><span class="pl-urgent-arrow">View requests ↗</span></a>
-                <a href="support-requests.php?urgency=urgent&amp;category=financial" class="pl-urgent-card"><span class="pl-urgent-mark">₹</span><span class="pl-urgent-label">URGENT</span><h3>Financial Emergency</h3><p>Explore time-sensitive financial assistance requests.</p><span class="pl-urgent-arrow">View requests ↗</span></a>
+                <?php if (!$csUrgent['items']): ?>
+                <a href="support-requests.php?category=emergency" class="pl-urgent-card"><span class="pl-urgent-mark">!</span><span class="pl-urgent-label">EMERGENCY</span><h3>Emergency &amp; blood requests</h3><p>No urgent requests right now. Approved urgent requests appear here.</p><span class="pl-urgent-arrow">View requests ↗</span></a>
+                <?php endif; foreach ($csUrgent['items'] as $u): ?>
+                <a href="support-request-details.php?id=<?= (int)$u['id'] ?>" class="pl-urgent-card"><span class="pl-urgent-mark">!</span><span class="pl-urgent-label"><?= h(strtoupper($u['urgency'])) ?></span><h3><?= h($u['title']) ?></h3><p><?= h(mb_strimwidth((string)$u['description'], 0, 110, '…')) ?></p><span class="pl-urgent-arrow">View request ↗</span></a>
+                <?php endforeach; ?>
             </div>
-            <p class="pl-urgent-note">Urgent labels should be applied to requests assessed and approved under your community guidelines.</p>
+            <p class="pl-urgent-note">Every request is checked by the PeopleLink team before it is shown.</p>
         </div>
     </section>
 
@@ -89,16 +96,18 @@
                 <div><span class="pl-section-kicker">COMMUNITY NEEDS</span><h2>Active support requests</h2></div>
                 <a href="support-requests.php" class="pl-text-link">Browse all requests <span>↗</span></a>
             </div>
-            <!-- Replace this sample card with approved requests from the database. -->
+            <?php if (!$webUid): ?><p>Please <a href="<?= h(DASHBOARD_URL . 'login.php?next=' . urlencode($_SERVER['REQUEST_URI'] ?? '')) ?>">login</a> to see support requests from your community.</p><?php endif; ?>
+            <?php foreach ($csList['items'] as $r): ?>
             <article class="pl-request-card">
                 <div class="pl-request-main">
-                    <div class="pl-request-badges"><span class="pl-status-pill pl-status-open">Open request</span><span class="pl-category-pill">Education Support</span></div>
-                    <h3>Community support request</h3>
-                    <p>Approved requests from your community will appear here with a short description of the help needed.</p>
-                    <div class="pl-request-meta"><span>⌖ Location shared according to privacy settings</span><span>◷ Date posted by member</span><span>◎ Relevant community</span></div>
+                    <div class="pl-request-badges"><span class="pl-status-pill pl-status-open"><?= $r['status'] === 'in_progress' ? 'Help in progress' : 'Open request' ?></span><span class="pl-category-pill"><?= h($r['category_name'] ?? 'Support') ?></span></div>
+                    <h3><?= h($r['title']) ?></h3>
+                    <p><?= h(mb_strimwidth((string)$r['description'], 0, 180, '…')) ?></p>
+                    <div class="pl-request-meta"><span>⌖ <?= h($r['city'] ?: 'Community') ?></span><span>◷ <?= h(web_ago($r['created_at'])) ?></span><span>◎ <?= h($r['request_code']) ?></span></div>
                 </div>
-                <div class="pl-request-side"><span class="pl-request-urgency">Normal priority</span><a class="pl-btn pl-btn-blue" href="support-request-details.php">View details</a><a class="pl-btn pl-btn-soft" href="offer-support.php">Offer help</a></div>
+                <div class="pl-request-side"><span class="pl-request-urgency"><?= h($r['urgency'] ?: 'Medium') ?> priority</span><a class="pl-btn pl-btn-blue" href="support-request-details.php?id=<?= (int)$r['id'] ?>">View details</a><?php if (empty($r['is_own'])): ?><a class="pl-btn pl-btn-soft" href="offer-help.php?id=<?= (int)$r['id'] ?>">Offer help</a><?php endif; ?></div>
             </article>
+            <?php endforeach; ?>
             <div class="pl-empty-state"><span class="pl-empty-icon">♡</span><div><strong>Good things happen when we show up.</strong><p>Browse approved requests and find a meaningful way to help someone today.</p></div></div>
         </div>
     </section>
@@ -106,12 +115,11 @@
     <!-- Search -->
     <section class="pl-search-section">
         <div class="pl-support-container pl-search-layout">
-            <div class="pl-search-copy"><span class="pl-section-kicker">FIND A WAY TO HELP</span><h2>Search support requests</h2><p>Filter requests by keyword, category, location or community.</p><div class="pl-search-note">Your results should follow community visibility and privacy settings.</div></div>
+            <div class="pl-search-copy"><span class="pl-section-kicker">FIND A WAY TO HELP</span><h2>Search support requests</h2><p>Filter requests by keyword, category, location or community.</p><div class="pl-search-note">You see approved requests from your own community.</div></div>
             <form action="support-requests.php" method="GET" class="pl-search-form">
                 <div class="pl-field"><label for="support-keyword">Keyword</label><input type="search" id="support-keyword" name="keyword" placeholder="e.g. books, blood, job"></div>
-                <div class="pl-field"><label for="support-category">Category</label><select id="support-category" name="category"><option value="">All categories</option><option value="education">Education Support</option><option value="medical">Medical / Emergency Help</option><option value="blood">Blood Requirement</option><option value="financial">Financial Assistance</option><option value="student">Student Support</option><option value="women">Women Support</option><option value="senior-citizen">Senior Citizen Support</option><option value="employment">Employment Guidance</option><option value="general">General Assistance</option><option value="other">Other Support</option></select></div>
-                <div class="pl-field"><label for="support-location">Location</label><input type="text" id="support-location" name="location" placeholder="City or area"></div>
-                <div class="pl-field"><label for="support-community">Community</label><input type="text" id="support-community" name="community" placeholder="Community name"></div>
+                <div class="pl-field"><label for="support-category">Category</label><select id="support-category" name="category"><option value="">All categories</option><?php foreach ($csCats as $c): ?><option value="<?= h($c['slug']) ?>"><?= h($c['name']) ?></option><?php endforeach; ?></select></div>
+                <div class="pl-field"><label for="support-location">Location</label><input type="text" id="support-location" name="city" placeholder="City"></div>
                 <button type="submit" class="pl-btn pl-btn-blue pl-search-submit">Search requests <span>↗</span></button>
             </form>
         </div>
@@ -121,7 +129,7 @@
     <section class="pl-member-actions">
         <div class="pl-support-container pl-member-actions-inner">
             <div><span class="pl-section-kicker">YOUR CONTRIBUTION MATTERS</span><h2>Your support activity</h2><p>Keep track of the requests you create and the people you respond to.</p></div>
-            <div class="pl-member-action-links"><a href="my-support-requests.php"><span class="pl-action-icon">▤</span><span><strong>My Requests</strong><small>Manage your submitted requests</small></span><b>↗</b></a><a href="requests-i-responded-to.php"><span class="pl-action-icon pl-action-green">♡</span><span><strong>Requests I Responded To</strong><small>Follow up on the help you offered</small></span><b>↗</b></a></div>
+            <div class="pl-member-action-links"><a href="my-support-requests.php"><span class="pl-action-icon">▤</span><span><strong>My Requests</strong><small>Manage your submitted requests</small></span><b>↗</b></a><a href="my-support-requests.php#offers"><span class="pl-action-icon pl-action-green">♡</span><span><strong>Requests I Responded To</strong><small>Follow up on the help you offered</small></span><b>↗</b></a></div>
         </div>
     </section>
 

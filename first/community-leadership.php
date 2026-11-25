@@ -1,4 +1,28 @@
-<?php include('header.php'); ?>
+<?php
+// Community Leadership (live: leaders_list / leaders_details) and Global Leadership (global-leadership.php sets $ldGlobal: global_leaders_*).
+// Leaders are added and ordered by the admin (Admin → Leadership). Contact details show only when the admin allows it.
+require_once __DIR__ . '/_web.php';
+$ldGlobal = !empty($ldGlobal);
+$ldE = pl_entity($ldGlobal ? 'global_leader' : 'community_leader');
+if (!$ldGlobal) { web_require_login(); web_require_community(); }
+$ldF = ['q' => trim((string)($_GET['q'] ?? '')), 'region' => trim((string)($_GET['region'] ?? '')), 'leadership_role' => trim((string)($_GET['role'] ?? ''))];
+if (!$ldGlobal) $ldF['city'] = trim((string)($_GET['city'] ?? ''));
+$ldRes = pl_ent_list($ldE, $webCid, $ldF, $webUid, max(1, (int)($_GET['page'] ?? 1)), 24);
+$ldOpts = function (string $col) use ($ldE, $webCid) {
+    $a = []; $w = pl_ent_where($ldE, $webCid, $a);
+    return array_column(rows("SELECT DISTINCT t.$col v FROM leaders t WHERE $w AND t.$col IS NOT NULL AND t.$col<>'' ORDER BY t.$col", $a), 'v');
+};
+$ldOne = null;
+if (!empty($_GET['id'])) {
+    $r = web_call(($ldGlobal ? 'global_leaders' : 'leaders') . '_details', ['id' => (int)$_GET['id']]);
+    $ldOne = $r['item'] ?? null;
+}
+$ldPhoto = fn($l) => $l['photo'] ?: '/peoplelink/first/marketplace/images/no-photo.svg';
+$ldSelf = $ldGlobal ? 'global-leadership.php' : 'community-leadership.php';
+$ldFiltered = array_filter($ldF) !== [];
+include('header.php'); ?>
+<link rel="stylesheet" href="/peoplelink/first/css/pl-live.css?v=1">
+<?= web_flash_html() ?>
 
 
 <!-- =========================================================
@@ -22,12 +46,12 @@
 
                     <span class="pl-leader-eyebrow">
                         <i class="bi bi-person-badge-fill"></i>
-                        COMMUNITY LEADERSHIP
+                        <?= $ldGlobal ? 'GLOBAL LEADERSHIP' : 'COMMUNITY LEADERSHIP' ?>
                     </span>
 
                     <h1>
                         Meet The People
-                        <span>Serving Our Community</span>
+                        <span><?= $ldGlobal ? 'Serving Every Community' : 'Serving ' . h($webComm['name'] ?? 'Our Community') ?></span>
                     </h1>
 
                     <p>
@@ -48,6 +72,12 @@
                            class="pl-leader-btn pl-leader-soft">
                             <i class="bi bi-search"></i>
                             Search Directory
+                        </a>
+
+                        <a href="<?= $ldGlobal ? 'community-leadership.php' : 'global-leadership.php' ?>"
+                           class="pl-leader-btn pl-leader-soft">
+                            <i class="bi bi-globe2"></i>
+                            <?= $ldGlobal ? 'Community Leaders' : 'Global Leaders' ?>
                         </a>
 
                     </div>
@@ -134,7 +164,7 @@
 
                     <span class="pl-leader-eyebrow">
                         <i class="bi bi-people-fill"></i>
-                        COMMUNITY LEADERS
+                        <?= $ldGlobal ? 'GLOBAL LEADERS' : 'COMMUNITY LEADERS' ?>
                     </span>
 
                     <h2>
@@ -147,8 +177,7 @@
                 <div>
 
                     <p>
-                        Leadership information displayed here is specific to
-                        the selected community. Discover representatives,
+                        <?= $ldGlobal ? 'These leaders represent PeopleLink across all communities.' : 'Leadership information displayed here is specific to the ' . h($webComm['name'] ?? 'selected') . ' community.' ?> Discover representatives,
                         committee members and contributors working across
                         different regions.
                     </p>
@@ -165,6 +194,36 @@
     <!-- =====================================================
          LEADER PROFILES
     ====================================================== -->
+    <?php include __DIR__ . '/_ad_banner.php'; ?>
+
+    <?php if ($ldOne): ?>
+    <section class="pl-leader-intro" id="leader-profile">
+        <div class="pl-leader-container">
+            <div class="plv-card" style="display:grid;grid-template-columns:minmax(0,220px) 1fr;gap:28px;align-items:start">
+                <img src="<?= h($ldPhoto($ldOne)) ?>" alt="<?= h($ldOne['name']) ?>" style="width:100%;aspect-ratio:1;object-fit:cover;border-radius:18px">
+                <div>
+                    <span class="pl-leader-eyebrow"><i class="bi bi-person-badge-fill"></i> <?= h(strtoupper($ldOne['designation'] ?: 'Leader')) ?></span>
+                    <h2 style="margin:8px 0 4px"><?= h($ldOne['name']) ?></h2>
+                    <strong class="pl-role"><?= h($ldOne['leadership_role']) ?></strong>
+                    <div class="pl-profile-meta" style="margin:10px 0">
+                        <?php if (!empty($ldOne['term_period'])): ?><span><i class="bi bi-calendar3"></i> <?= h($ldOne['term_period']) ?></span><?php endif; ?>
+                        <?php $loc = trim(implode(', ', array_filter([$ldOne['city'] ?? '', $ldOne['region'] ?? ''])), ', '); if ($loc !== ''): ?><span><i class="bi bi-geo-alt-fill"></i> <?= h($loc) ?></span><?php endif; ?>
+                    </div>
+                    <p style="white-space:pre-line"><?= h($ldOne['short_profile'] ?: 'Profile details will be added soon.') ?></p>
+                    <?php if (!empty($ldOne['show_contact']) && ($ldOne['phone'] || $ldOne['email'])): ?>
+                    <p style="display:flex;gap:18px;flex-wrap:wrap">
+                        <?php if ($ldOne['phone']): ?><a style="color:#07579D;text-decoration:none;font-weight:600" href="tel:<?= h($ldOne['phone']) ?>"><i class="bi bi-telephone-fill"></i> <?= h($ldOne['phone']) ?></a><?php endif; ?>
+                        <?php if ($ldOne['email']): ?><a style="color:#07579D;text-decoration:none;font-weight:600" href="mailto:<?= h($ldOne['email']) ?>"><i class="bi bi-envelope-fill"></i> <?= h($ldOne['email']) ?></a><?php endif; ?>
+                    </p>
+                    <?php elseif (!$webUser): ?><p><a href="<?= h(DASHBOARD_URL . 'login.php?next=' . urlencode($_SERVER['REQUEST_URI'] ?? '')) ?>">Login</a> to see contact details where shared.</p><?php endif; ?>
+                    <a href="<?= h($ldSelf) ?>#leaders" class="pl-leader-small-btn">All leaders <i class="bi bi-arrow-right"></i></a>
+                </div>
+            </div>
+        </div>
+    </section>
+    <style>@media (max-width:640px){#leader-profile .plv-card{grid-template-columns:1fr !important}}</style>
+    <?php endif; ?>
+
     <section class="pl-leader-profiles" id="leaders">
 
         <div class="pl-leader-container">
@@ -179,15 +238,15 @@
                     </span>
 
                     <h2>
-                        Community
-                        <span>Representatives</span>
+                        <?= $ldGlobal ? 'Global' : 'Community' ?>
+                        <span><?= $ldFiltered ? 'Search results (' . (int)$ldRes['total'] . ')' : 'Representatives' ?></span>
                     </h2>
 
                 </div>
 
-                <a href="#search-leaders"
+                <a href="<?= $ldFiltered ? h($ldSelf) . '#leaders' : '#search-leaders' ?>"
                    class="pl-leader-small-btn">
-                    View All Leaders
+                    <?= $ldFiltered ? 'Clear search' : 'Search Leaders' ?>
                     <i class="bi bi-arrow-right"></i>
                 </a>
 
@@ -195,185 +254,29 @@
 
 
             <div class="pl-leader-card-grid">
-
-
-                <!-- CARD 01 -->
-
+                <?php if (!$ldRes['items']): ?>
+                <p style="grid-column:1/-1"><?= $ldFiltered ? 'No leaders match your search.' : 'Leader profiles will appear here once the admin adds them.' ?></p>
+                <?php endif; foreach ($ldRes['items'] as $l): ?>
                 <div class="pl-leader-profile-card">
-
                     <div class="pl-leader-profile-image">
-
-                        <img
-                            src="/peoplelink/first/images/in/man-2.jpg?auto=format&fit=crop&w=700&q=85"
-                            alt="Community Leader">
-
-                        <span class="pl-verified">
-                            <i class="bi bi-patch-check-fill"></i>
-                            Verified
-                        </span>
-
+                        <img src="<?= h($ldPhoto($l)) ?>" alt="<?= h($l['name']) ?>" loading="lazy">
+                        <span class="pl-verified"><i class="bi bi-patch-check-fill"></i> Verified</span>
                     </div>
-
                     <div class="pl-leader-profile-body">
-
-                        <div class="pl-leader-designation">
-                            STATE LEADERSHIP
-                        </div>
-
-                        <h3>Rajesh Sharma</h3>
-
-                        <strong class="pl-role">
-                            State Community President
-                        </strong>
-
+                        <div class="pl-leader-designation"><?= h(strtoupper($l['designation'] ?: ($ldGlobal ? 'Global leadership' : 'Community leadership'))) ?></div>
+                        <h3><?= h($l['name']) ?></h3>
+                        <strong class="pl-role"><?= h($l['leadership_role']) ?></strong>
                         <div class="pl-profile-meta">
-
-                            <span>
-                                <i class="bi bi-building"></i>
-                                Community Council
-                            </span>
-
-                            <span>
-                                <i class="bi bi-geo-alt-fill"></i>
-                                Uttarakhand
-                            </span>
-
+                            <?php if (!empty($l['term_period'])): ?><span><i class="bi bi-calendar3"></i> <?= h($l['term_period']) ?></span><?php endif; ?>
+                            <?php $loc = trim(implode(', ', array_filter([$l['city'] ?? '', $l['region'] ?? ''])), ', '); if ($loc !== ''): ?><span><i class="bi bi-geo-alt-fill"></i> <?= h($loc) ?></span><?php endif; ?>
                         </div>
-
-                        <p>
-                            Working towards community development,
-                            representation and social initiatives.
-                        </p>
-
-                        <a href="#" class="pl-profile-link">
-                            View Profile
-                            <i class="bi bi-arrow-right"></i>
-                        </a>
-
+                        <p><?= h(mb_strimwidth((string)$l['short_profile'], 0, 140, '…')) ?></p>
+                        <a href="<?= h($ldSelf) ?>?id=<?= (int)$l['id'] ?>#leader-profile" class="pl-profile-link">View Profile <i class="bi bi-arrow-right"></i></a>
                     </div>
-
                 </div>
-
-
-                <!-- CARD 02 -->
-
-                <div class="pl-leader-profile-card">
-
-                    <div class="pl-leader-profile-image">
-
-                        <img
-                            src="https://images.unsplash.com/photo-1497366811353-6870744d04b2?auto=format&fit=crop&w=700&q=85"
-                            alt="Community Representative">
-
-                        <span class="pl-verified">
-                            <i class="bi bi-patch-check-fill"></i>
-                            Verified
-                        </span>
-
-                    </div>
-
-                    <div class="pl-leader-profile-body">
-
-                        <div class="pl-leader-designation">
-                            DISTRICT LEADERSHIP
-                        </div>
-
-                        <h3>Anita Verma</h3>
-
-                        <strong class="pl-role">
-                            District Secretary
-                        </strong>
-
-                        <div class="pl-profile-meta">
-
-                            <span>
-                                <i class="bi bi-building"></i>
-                                District Committee
-                            </span>
-
-                            <span>
-                                <i class="bi bi-geo-alt-fill"></i>
-                                Haridwar
-                            </span>
-
-                        </div>
-
-                        <p>
-                            Coordinating community programs and
-                            member activities across the district.
-                        </p>
-
-                        <a href="#" class="pl-profile-link">
-                            View Profile
-                            <i class="bi bi-arrow-right"></i>
-                        </a>
-
-                    </div>
-
-                </div>
-
-
-                <!-- CARD 03 -->
-
-                <div class="pl-leader-profile-card">
-
-                    <div class="pl-leader-profile-image">
-
-                        <img
-                            src="/peoplelink/first/images/in/man-3.jpg?auto=format&fit=crop&w=700&q=85"
-                            alt="Community Leader">
-
-                        <span class="pl-verified">
-                            <i class="bi bi-patch-check-fill"></i>
-                            Verified
-                        </span>
-
-                    </div>
-
-                    <div class="pl-leader-profile-body">
-
-                        <div class="pl-leader-designation">
-                            REGIONAL LEADERSHIP
-                        </div>
-
-                        <h3>Vivek Mehta</h3>
-
-                        <strong class="pl-role">
-                            Regional Coordinator
-                        </strong>
-
-                        <div class="pl-profile-meta">
-
-                            <span>
-                                <i class="bi bi-building"></i>
-                                Regional Committee
-                            </span>
-
-                            <span>
-                                <i class="bi bi-geo-alt-fill"></i>
-                                Rishikesh
-                            </span>
-
-                        </div>
-
-                        <p>
-                            Supporting local representatives and
-                            strengthening regional community networks.
-                        </p>
-
-                        <a href="#" class="pl-profile-link">
-                            View Profile
-                            <i class="bi bi-arrow-right"></i>
-                        </a>
-
-                    </div>
-
-                </div>
-
+                <?php endforeach; ?>
             </div>
-
         </div>
-
     </section>
 
 
@@ -568,71 +471,18 @@
                 </div>
 
 
-                <form class="pl-leader-search-form">
-
-                    <div class="pl-search-field">
-
-                        <i class="bi bi-globe2"></i>
-
-                        <select>
-                            <option>State</option>
-                            <option>Uttarakhand</option>
-                            <option>Uttar Pradesh</option>
-                            <option>Delhi</option>
-                        </select>
-
-                    </div>
-
-
-                    <div class="pl-search-field">
-
-                        <i class="bi bi-map"></i>
-
-                        <select>
-                            <option>District</option>
-                            <option>Haridwar</option>
-                            <option>Dehradun</option>
-                            <option>Rishikesh</option>
-                        </select>
-
-                    </div>
-
-
-                    <div class="pl-search-field">
-
-                        <i class="bi bi-person-badge"></i>
-
-                        <select>
-                            <option>Designation</option>
-                            <option>President</option>
-                            <option>Secretary</option>
-                            <option>Coordinator</option>
-                            <option>Representative</option>
-                        </select>
-
-                    </div>
-
-
-                    <div class="pl-search-field">
-
-                        <i class="bi bi-person"></i>
-
-                        <input
-                            type="text"
-                            placeholder="Leader name">
-
-                    </div>
-
-
-                    <button type="submit"
-                            class="pl-leader-search-btn">
-
-                        Search Leaders
-
-                        <i class="bi bi-search"></i>
-
-                    </button>
-
+                <form class="pl-leader-search-form" method="get" action="<?= h($ldSelf) ?>#leaders">
+                    <div class="pl-search-field"><i class="bi bi-globe2"></i>
+                        <select name="region"><option value="">Region</option><?php foreach ($ldOpts('region') as $o): ?><option<?= $ldF['region'] === $o ? ' selected' : '' ?>><?= h($o) ?></option><?php endforeach; ?></select></div>
+                    <?php if (!$ldGlobal): ?>
+                    <div class="pl-search-field"><i class="bi bi-map"></i>
+                        <select name="city"><option value="">City</option><?php foreach ($ldOpts('city') as $o): ?><option<?= ($ldF['city'] ?? '') === $o ? ' selected' : '' ?>><?= h($o) ?></option><?php endforeach; ?></select></div>
+                    <?php endif; ?>
+                    <div class="pl-search-field"><i class="bi bi-person-badge"></i>
+                        <select name="role"><option value="">Role</option><?php foreach ($ldOpts('leadership_role') as $o): ?><option<?= $ldF['leadership_role'] === $o ? ' selected' : '' ?>><?= h($o) ?></option><?php endforeach; ?></select></div>
+                    <div class="pl-search-field"><i class="bi bi-person"></i>
+                        <input type="text" name="q" value="<?= h($ldF['q']) ?>" placeholder="Leader name"></div>
+                    <button type="submit" class="pl-leader-search-btn">Search Leaders <i class="bi bi-search"></i></button>
                 </form>
 
             </div>

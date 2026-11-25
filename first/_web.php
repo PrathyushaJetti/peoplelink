@@ -145,3 +145,32 @@ function web_ago(?string $dt): string {
     if ($d < 86400 * 30) return (int)($d / 86400) . ' days ago';
     return date('d M Y', strtotime($dt));
 }
+
+/* An event (pl_ent_out) with the fields the events designs use. */
+function web_event_card(array $e): array {
+    $loc = trim(implode(', ', array_filter([$e['venue'] ?? '', $e['city'] ?? ''])), ', ');
+    $d = strtotime((string)($e['event_date'] ?? '')) ?: time();
+    $t = $e['start_time'] ? date('g:i A', strtotime($e['start_time'])) . ($e['end_time'] ? ' – ' . date('g:i A', strtotime($e['end_time'])) : ' onwards') : 'Time to be announced';
+    $past = date('Y-m-d', $d) < date('Y-m-d');
+    $fallback = ['community-meetup', 'business-workshop', 'cultural-gathering', 'networking', 'career-workshop', 'community-meet'];
+    return array_merge($e, [
+        'type' => 'event', 'url' => '/peoplelink/first/events-ads/event-ad-details.php?type=event&id=' . (int)$e['id'],
+        'image' => $e['image'] ?? $e['cover'] ?? null ?: '/peoplelink/first/events-ads/images/events/' . $fallback[$e['id'] % 6] . '.jpg',
+        'category_text' => $e['category_name'] ?? 'Event', 'location_text' => $loc !== '' ? $loc : 'Venue to be announced',
+        'day' => date('d', $d), 'mon' => strtoupper(date('M', $d)), 'date_text' => date('D, d M Y', $d), 'time_text' => $t,
+        'status_text' => $past ? 'Completed' : (date('Y-m-d', $d) === date('Y-m-d') ? 'Today' : 'Upcoming'), 'past' => $past,
+        'scope_text' => ($e['visibility_type'] ?? '') === 'global' ? 'Open to all communities' : ($e['community_name'] ?? 'Community event'),
+    ]);
+}
+
+/* An advertisement (pl_ent_out) with the fields the ads designs use. */
+function web_ad_card(array $a): array {
+    $fallback = ['home-services', 'local-business', 'catering-offer', 'web-design'];
+    return array_merge($a, [
+        'type' => 'advertisement', 'url' => '/peoplelink/first/events-ads/event-ad-details.php?type=ad&id=' . (int)$a['id'],
+        'image' => $a['banner'] ?: '/peoplelink/first/events-ads/images/advertisements/' . $fallback[$a['id'] % 4] . '.jpg',
+        'category_text' => $a['placement'] ?: 'Advertisement', 'posted' => $a['created_at'] ? date('d M Y', strtotime($a['created_at'])) : '',
+        'scope_text' => ($a['visibility_type'] ?? '') === 'global' ? 'All communities' : ($a['community_name'] ?? 'Community'),
+        'valid_text' => $a['end_date'] ? 'Valid till ' . date('d M Y', strtotime($a['end_date'])) : '',
+    ]);
+}
