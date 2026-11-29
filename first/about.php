@@ -337,6 +337,7 @@
      MULTIPLE COMMUNITIES
 ========================================================= -->
 
+<?php require_once __DIR__ . '/_member_comm.php'; if (!pl_member_comm()): /* the list of communities is for visitors; members only see their own */ ?>
 <section class="pl-multiple-communities">
 
     <div class="pl-about-container">
@@ -496,6 +497,7 @@
      COMMUNITY-WISE DIGITAL IDENTITY
 ========================================================= -->
 
+<?php endif; ?>
 <section class="pl-digital-identity">
 
     <div class="pl-about-container">
@@ -1036,6 +1038,9 @@
                             Select a community to continue
                         </small>
 
+                        <?php if ($plAbOwn = pl_member_comm()): /* members: only their own community */ ?>
+                        <div class="pl-phone-community"><span><?= htmlspecialchars(mb_substr($plAbOwn['name'], 0, 1)) ?></span> <?= htmlspecialchars($plAbOwn['name']) ?></div>
+                        <?php else: ?>
                         <div class="pl-phone-community">
 
                             <span>R</span>
@@ -1063,6 +1068,7 @@
                             Yadava
 
                         </div>
+                        <?php endif; ?>
 
                     </div>
 

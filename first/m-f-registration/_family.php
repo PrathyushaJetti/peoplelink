@@ -3,8 +3,8 @@
 require_once dirname(__DIR__, 2) . '/matrimoney/includes/bridge.php';
 pl_ensure_schema();
 
-$mfUser = current_user();
-if (!$mfUser) { header('Location: ' . DASHBOARD_URL . 'login.php?next=' . urlencode($_SERVER['REQUEST_URI'] ?? '/peoplelink/first/m-f-registration/family-profile.php')); exit; }
+$mfUser = current_user(); pl_registration_gate($mfUser); // one-time registration fee
+if (!$mfUser) { header('Location: ' . DASHBOARD_URL . 'signup.php?next=' . urlencode($_SERVER['REQUEST_URI'] ?? '/peoplelink/first/m-f-registration/family-profile.php')); exit; }
 $mfUid = (int)$mfUser['id'];
 $mfComm = pl_resolve_community($mfUid);
 if (!$mfComm) { header('Location: /peoplelink/first/community-page.php?next=' . urlencode($_SERVER['REQUEST_URI'] ?? '/peoplelink/first/m-f-registration/family-profile.php')); exit; }

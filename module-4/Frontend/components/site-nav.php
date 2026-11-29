@@ -29,19 +29,10 @@
                         Communities <i class="fa-solid fa-chevron-down"></i>
                     </button>
                     <div class="pl-dropdown-menu">
-                        <div class="pl-dropdown-title">
-                            <strong>OUR COMMUNITIES</strong>
-                            <span>Choose your community</span>
-                        </div>
-                        <a href="<?= $F ?>community-page.php?c=arya-vysya"><i class="fa-solid fa-people-group"></i> Arya Vysya</a>
-                        <a href="<?= $F ?>community-page.php?c=reddy"><i class="fa-solid fa-users"></i> Reddy</a>
-                        <a href="<?= $F ?>community-page.php?c=kamma"><i class="fa-solid fa-people-roof"></i> Kamma</a>
-                        <a href="<?= $F ?>community-page.php?c=kapu"><i class="fa-solid fa-user-group"></i> Kapu</a>
-                        <a href="<?= $F ?>community-page.php?c=banjara"><i class="fa-solid fa-people-arrows"></i> Banjara</a>
-                        <a href="<?= $F ?>community-page.php" class="pl-dropdown-all">View All Communities <i class="fa-solid fa-arrow-right"></i></a>
+<?php include dirname(__DIR__, 3) . '/first/_community_menu.php'; /* members see only their own community */ ?>
                     </div>
                 </div>
-                <a href="<?= $F ?>service.php" class="pl-nav-link">Services</a>
+                <?php include dirname(__DIR__, 3) . '/first/_services_menu.php'; /* Services dropdown with every service */ ?>
                 <a href="<?= $F ?>about-us.php" class="pl-nav-link">About Us</a>
                 <a href="<?= $F ?>events-ads.php" class="pl-nav-link">Events</a>
                 <a href="/peoplelink/module-4/Frontend/pages/support.php" class="pl-nav-link">Contact</a>
@@ -68,10 +59,10 @@
                     <i class="fa-regular fa-user"></i> Login
                 </a>
                 <?php endif; ?>
-<?php $plMyComm = null; if (($_SESSION['uid'] ?? 0)) { try { $plq = db()->prepare('SELECT c.name, c.slug FROM users u JOIN communities c ON c.id=u.community_id WHERE u.id=?'); $plq->execute([(int)($_SESSION['uid'] ?? 0)]); $plMyComm = $plq->fetch(PDO::FETCH_ASSOC) ?: null; } catch (Throwable $plE) {} } ?>
+<?php $plMyComm = null; if (($_SESSION['uid'] ?? 0)) { try { $plq = db()->prepare('SELECT c.id, c.name, c.slug, c.icon, c.icon_image FROM users u JOIN communities c ON c.id=u.community_id WHERE u.id=?'); $plq->execute([(int)($_SESSION['uid'] ?? 0)]); $plMyComm = $plq->fetch(PDO::FETCH_ASSOC) ?: null; } catch (Throwable $plE) {} } ?>
                 <?php if ($plMyComm): ?>
                 <a href="/peoplelink/first/community-home.php?c=<?= urlencode($plMyComm['slug']) ?>" class="pl-community-button" title="My community">
-                    <i class="fa-solid fa-users"></i> <?= htmlspecialchars($plMyComm['name'], ENT_QUOTES, 'UTF-8') ?>
+                    <?= function_exists('pl_comm_icon') ? pl_comm_icon($plMyComm, 'inline') : '<i class="fa-solid fa-users"></i>' ?> <?= htmlspecialchars($plMyComm['name'], ENT_QUOTES, 'UTF-8') ?>
                 </a>
                 <?php else: ?>
                 <a href="<?= $F ?>community-page.php" class="pl-community-button">

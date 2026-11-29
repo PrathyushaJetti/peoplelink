@@ -61,6 +61,7 @@ function pl_activate_package(array $t): void {
     db()->prepare("INSERT INTO user_packages (user_id, community_id, package_id, module_key, transaction_id, starts_at, expires_at, status) VALUES (?,?,?,?,?,?,?, 'active')")
         ->execute([$t['user_id'], $t['community_id'], $pk['id'], $t['module_key'], $t['id'], $start, $end]);
     if ($t['module_key'] === 'jobs') pl_job_package_activated($t, $pk, (int)db()->lastInsertId(), $end);
+    if ($t['module_key'] === 'registration') pl_reg_fee_paid((int)$t['user_id']); // one-time registration fee
     if ($t['ref_entity'] === 'ad' && $t['ref_id']) db()->prepare("UPDATE advertisements SET payment_status='paid', package_id=? WHERE id=?")->execute([$pk['id'], $t['ref_id']]);
 }
 

@@ -16,7 +16,7 @@ const PL_CONTACT_VIS = ['members' => 'Community members', 'private' => 'Only me'
 const PL_HOME_MODULES = ['matrimony' => 'Matrimony', 'jobs' => 'Jobs', 'directory' => 'Directory', 'marketplace' => 'Marketplace', 'events' => 'Events',
     'ads' => 'Advertisements', 'support' => 'Community Support', 'leadership' => 'Leadership'];
 const PL_PACKAGE_MODULES = ['marketplace' => 'Marketplace', 'directory' => 'Directory', 'events' => 'Events', 'ads' => 'Advertisements',
-    'support' => 'Community Support', 'matrimony' => 'Matrimony', 'jobs' => 'Jobs', 'general' => 'General'];
+    'support' => 'Community Support', 'matrimony' => 'Matrimony', 'jobs' => 'Jobs', 'registration' => 'Registration fee', 'general' => 'General'];
 const PL_JOB_EXPERIENCE = ['Fresher', '0-1 years', '1-3 years', '3-5 years', '5-10 years', '10+ years'];
 const PL_JOB_EMPLOYMENT = ['Full Time', 'Part Time', 'Contract', 'Internship', 'Freelance', 'Temporary'];
 const PL_JOB_APP_STATUSES = ['applied', 'viewed', 'shortlisted', 'rejected', 'closed'];

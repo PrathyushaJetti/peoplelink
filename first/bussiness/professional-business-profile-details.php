@@ -5,7 +5,7 @@ $ddId = (int)($_GET['id'] ?? 0);
 $ddRes = $ddId ? web_call('directory_details', ['id' => $ddId]) : ['error' => 'missing'];
 if (!empty($ddRes['error'])) {
     flash($webUser ? 'This profile is not available. It may have been removed or belong to another community.' : 'Please login to view directory profiles.', 'error');
-    header('Location: ' . ($webUser ? 'professional-and-business-directory-search-results.php' : DASHBOARD_URL . 'login.php?next=' . urlencode($_SERVER['REQUEST_URI'] ?? ''))); exit;
+    header('Location: ' . ($webUser ? 'professional-and-business-directory-search-results.php' : DASHBOARD_URL . 'signup.php?next=' . urlencode($_SERVER['REQUEST_URI'] ?? ''))); exit;
 }
 $d = web_dir_card($ddRes['item']);
 $dx = is_array($d['details'] ?? null) ? array_filter($d['details'], fn($v) => is_scalar($v) && trim((string)$v) !== '') : [];

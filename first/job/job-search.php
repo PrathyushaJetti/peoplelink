@@ -100,6 +100,7 @@ $jsColors = ['blue', 'purple', 'green', 'orange', 'teal'];
 ========================================================= -->
 
 <?php include __DIR__ . '/../_site_header.php'; ?>
+<?php $plFreeWhat = 'Community Jobs, Global Jobs and Career Opportunities'; include __DIR__ . '/../_free_note.php'; ?>
 <main class="pl-job-search-page">
   <section class="pl-js-hero">
     <div class="pl-js-container pl-js-hero-grid">

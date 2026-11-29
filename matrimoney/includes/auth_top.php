@@ -9,14 +9,15 @@
 .auth-art .brand .logo{height:84px;width:auto;display:block;background:none;box-shadow:none;padding:0;border-radius:0}
 .auth-points{list-style:none;padding:0;margin:22px 0 0;display:grid;gap:10px}.auth-points li{display:flex;gap:10px;align-items:center;opacity:.95}
 .auth-points i{width:30px;height:30px;border-radius:50%;background:rgba(255,255,255,.16);display:grid;place-items:center;font-size:.85rem}
-.auth-form{position:relative;flex-direction:column}
+.auth-form{position:relative;flex-direction:column;justify-content:flex-start;padding-top:76px;padding-bottom:40px}.auth-form .auth-card{margin:auto 0}/* centred when there is room, never under the Back link */
+@media (min-width:901px){.auth-art{position:sticky;top:0;height:100vh;align-self:start}}/* the picture side stays while a long form scrolls */
 .auth-back{position:absolute;top:26px;left:32px;color:var(--muted);font-weight:600;font-size:.92rem;text-decoration:none;display:inline-flex;gap:8px;align-items:center}.auth-back:hover{color:var(--blue)}
 .auth-mobile-logo{display:none;margin:0 0 22px}.auth-mobile-logo img{height:56px}
 .pw-wrap{position:relative}.pw-wrap input{padding-right:46px}
 .pw-toggle{position:absolute;right:8px;top:50%;transform:translateY(-50%);border:0;background:transparent;color:var(--muted);cursor:pointer;padding:8px;font-size:1rem}.pw-toggle:hover{color:var(--blue)}
 .auth-note{background:#eaf3fc;color:#0b4f8c;border:1px solid #c3dcf5;border-radius:10px;padding:10px 14px;font-size:.9rem;margin-bottom:16px}
 .auth-help{text-align:center;margin-top:10px;font-size:.85rem;color:var(--muted)}.auth-help a{color:var(--blue);font-weight:600}
-@media (max-width:900px){.auth-mobile-logo{display:block}.auth-back{position:static;margin:0 0 18px;align-self:flex-start}.auth-form{justify-content:flex-start;padding-top:28px}}
+@media (max-width:900px){.auth-mobile-logo{display:block}.auth-back{position:static;margin:0 0 18px;align-self:flex-start}.auth-form{justify-content:flex-start;padding-top:28px}.auth-form .auth-card{margin:0}}
 </style></head><body>
 <div class="auth">
   <div class="auth-art">

@@ -11,7 +11,7 @@ $go = function (string $status, string $msg = '') use ($back) {
     header('Location: ' . $back . '?status=' . $status); exit;
 };
 $user = current_user();
-if (!$user) { header('Location: ' . DASHBOARD_URL . 'login.php?next=' . urlencode('/peoplelink/first/m-f-registration/' . $back)); exit; }
+if (!$user) { header('Location: ' . DASHBOARD_URL . 'signup.php?next=' . urlencode('/peoplelink/first/m-f-registration/' . $back)); exit; }
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') { header('Location: ' . $back); exit; }
 if (!hash_equals((string)($_SESSION['member_family_csrf'] ?? ''), (string)($_POST['csrf_token'] ?? ''))) $go('error', 'Your session expired. Please try again.');
 
@@ -101,7 +101,7 @@ try {
     $ME = pl_entity('member'); $FE = pl_entity('family'); $FME = pl_entity('family_member');
     $oldM = rows('SELECT * FROM members WHERE user_id=? AND community_id=? ORDER BY id DESC LIMIT 1', [$uid, $cid])[0] ?? null;
     $md = json_decode($oldM['details'] ?? '', true) ?: [];
-    $md = array_merge($md, ['blood_group' => $P('primary', 'blood_group', 10), 'gotram' => $P('community', 'gotram', 120), 'native_place' => $P('community', 'native_place', 120), 'surname' => $familyName]);
+    $md = array_merge($md, ['district' => $P('address', 'district', 80), 'mandal' => $P('address', 'mandal', 80), 'village' => $P('address', 'village', 80), 'blood_group' => $P('primary', 'blood_group', 10), 'gotram' => $P('community', 'gotram', 120), 'native_place' => $P('community', 'native_place', 120), 'surname' => $familyName]);
     $mcols = ['full_name' => $name, 'gender' => in_array($gender, PL_GENDERS, true) ? $gender : null, 'dob' => $dob, 'marital_status' => $marital, 'phone' => $mobile,
         'email' => $email ?: $user['email'], 'education' => $P('primary', 'education'), 'occupation' => $P('primary', 'occupation'), 'address' => $address, 'area' => $area,
         'city' => $city, 'state' => $state, 'pincode' => $pin, 'status' => 'pending', 'details' => json_encode($md, JSON_UNESCAPED_UNICODE),
@@ -112,7 +112,7 @@ try {
 
     $oldF = rows('SELECT * FROM families WHERE user_id=? AND community_id=? ORDER BY id DESC LIMIT 1', [$uid, $cid])[0] ?? null;
     $fd = json_decode($oldF['details'] ?? '', true) ?: [];
-    $fd = array_merge($fd, ['gotram' => $P('community', 'gotram', 120), 'primary_contact' => preg_replace('/[^\d+]/', '', $P('family', 'primary_contact', 30)),
+    $fd = array_merge($fd, ['district' => $P('address', 'district', 80), 'mandal' => $P('address', 'mandal', 80), 'village' => $P('address', 'village', 80), 'gotram' => $P('community', 'gotram', 120), 'primary_contact' => preg_replace('/[^\d+]/', '', $P('family', 'primary_contact', 30)),
         'alternate_contact' => preg_replace('/[^\d+]/', '', $P('family', 'alternate_contact', 30)), 'email' => $P('family', 'email', 160), 'member_count' => max((int)$P('family', 'member_count', 4), 1 + count($members)),
         'privacy' => array_map(fn($v) => (bool)$v, array_intersect_key($priv, array_flip(['show_mobile', 'show_email', 'show_address', 'show_family_members', 'allow_contact'])))]);
     $fcols = ['family_name' => $familyName, 'head_name' => $name, 'address' => $address, 'area' => $area, 'city' => $city, 'state' => $state, 'pincode' => $pin,
@@ -145,4 +145,5 @@ pl_audit($oldF ? 'app_update' : 'app_create', 'family', $fid, $familyName . ' (w
 unset($prefs['mf_draft'], $prefs['mf_draft_at']);
 db()->prepare('UPDATE users SET prefs=? WHERE id=?')->execute([json_encode($prefs, JSON_UNESCAPED_UNICODE), $uid]);
 $_SESSION['member_family_csrf'] = bin2hex(random_bytes(32)); // one submit per form load
+pl_master_learn($_POST, $cid, $uid); // enter once, reuse everywhere (city, state, gotram, native place, education, occupation ...)
 $go('submitted', $warn ? implode("\n", $warn) : '');

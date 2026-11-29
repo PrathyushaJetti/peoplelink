@@ -58,9 +58,13 @@ pl_action('register', function ($x) {
     if (isset($_POST['confirm']) && $pw !== (string)$_POST['confirm']) return ['error' => 'Passwords do not match.', 'code' => 'VALIDATION_ERROR'];
     if (scalar('SELECT COUNT(*) FROM users WHERE email=?', [$email])) return ['error' => 'This email is already registered.', 'code' => 'EMAIL_EXISTS', '_code' => 409];
     db()->prepare('INSERT INTO users (name,email,phone,password_hash,role) VALUES (?,?,?,?,?)')->execute([mb_substr($name, 0, 120), $email, mb_substr($phone, 0, 30), password_hash($pw, PASSWORD_DEFAULT), SIGNUP_ROLE]);
-    $u = rows('SELECT * FROM users WHERE id=?', [(int)db()->lastInsertId()])[0];
+    $newId = (int)db()->lastInsertId();
+    pl_reg_fee_mark_new($newId); // one-time registration fee
+    $u = rows('SELECT * FROM users WHERE id=?', [$newId])[0];
     pl_auth_start($u);
-    return pl_auth_payload($u, 'Account created.');
+    $out = pl_auth_payload($u, 'Account created.');
+    if (pl_reg_fee_due($u)) $out += ['registration_fee_due' => true, 'registration_fee' => pl_reg_fee_amount(), 'payment_url' => PL_REG_FEE_PAGE];
+    return $out;
 }, true, true);
 
 pl_action('logout', function ($x) {

@@ -989,7 +989,7 @@ document.addEventListener("DOMContentLoaded", function () {
                     ' <i class="fa-solid fa-arrow-right"></i>';
 
                 // each service opens its own page
-                var serviceLinks = { matrimony: "/peoplelink/module-4/Frontend/pages/index.php", family: "/peoplelink/first/m-f-registration/member-family-registration.php", jobs: "/peoplelink/first/job/jobs-home.php", business: "/peoplelink/first/professional-and-business-directory.php", marketplace: "/peoplelink/first/marketplace/marketplace-home.php", events: "/peoplelink/first/events-ads.php", advertisements: "/peoplelink/first/events-ads.php", near: "/peoplelink/first/near-me.php" };
+                var serviceLinks = { matrimony: "/peoplelink/module-4/Frontend/pages/index.php", family: "/peoplelink/first/m-f-registration/member-family-registration.php", jobs: "/peoplelink/first/job/jobs-home.php", business: "/peoplelink/first/professional-and-business-directory.php", marketplace: "/peoplelink/first/marketplace/marketplace-home.php", events: "/peoplelink/first/events-ads/events-ads-home.php", advertisements: "/peoplelink/first/events-ads/events-ads-listings.php?type=ad", near: "/peoplelink/first/near-me/near-me.php" };
                 var serviceKey = Object.keys(services).find(function (k) { return services[k] === data; });
                 if (serviceKey && serviceLinks[serviceKey] && button.tagName === "A") button.setAttribute("href", serviceLinks[serviceKey]);
 

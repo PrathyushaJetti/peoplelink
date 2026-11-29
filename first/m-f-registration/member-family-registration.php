@@ -2,8 +2,8 @@
 // PeopleLink – Member & Family Registration. Saved by submit-member-family-registration.php.
 require_once dirname(__DIR__, 2) . '/matrimoney/includes/bridge.php';
 pl_ensure_schema();
-$mfUser = current_user();
-if (!$mfUser) { header('Location: ' . DASHBOARD_URL . 'login.php?next=' . urlencode('/peoplelink/first/m-f-registration/member-family-registration.php')); exit; }
+$mfUser = current_user(); pl_registration_gate($mfUser); // one-time registration fee
+if (!$mfUser) { header('Location: ' . DASHBOARD_URL . 'signup.php?next=' . urlencode('/peoplelink/first/m-f-registration/member-family-registration.php')); exit; }
 $mfUid = (int)$mfUser['id'];
 $mfComm = pl_resolve_community($mfUid);
 if (!$mfComm) { header('Location: ../community-page.php?next=' . urlencode('/peoplelink/first/m-f-registration/member-family-registration.php')); exit; } // choose a community first
@@ -24,7 +24,8 @@ elseif ($mfMember || $mfFamily) {
         'primary' => ['full_name' => $mfMember['full_name'] ?? '', 'gender' => $mfMember['gender'] ?? '', 'date_of_birth' => $mfMember['dob'] ?? '', 'marital_status' => $mfMember['marital_status'] ?? '',
             'mobile' => $mfMember['phone'] ?? '', 'email' => $mfMember['email'] ?? '', 'occupation' => $mfMember['occupation'] ?? '', 'education' => $mfMember['education'] ?? '', 'blood_group' => $md['blood_group'] ?? ''],
         'community' => ['gotram' => $md['gotram'] ?? ($fd['gotram'] ?? ''), 'native_place' => $mfFamily['native_place'] ?? ($md['native_place'] ?? ''), 'current_city' => $mfMember['city'] ?? '', 'family_name' => $mfFamily['family_name'] ?? ($md['surname'] ?? '')],
-        'address' => ['area' => $mfFamily['area'] ?? '', 'city' => $mfFamily['city'] ?? '', 'state' => $mfFamily['state'] ?? '', 'pincode' => $mfFamily['pincode'] ?? ''],
+        'address' => ['area' => $mfFamily['area'] ?? '', 'city' => $mfFamily['city'] ?? '', 'state' => $mfFamily['state'] ?? '', 'pincode' => $mfFamily['pincode'] ?? '',
+            'district' => $fd['district'] ?? '', 'mandal' => $fd['mandal'] ?? '', 'village' => $fd['village'] ?? ''],
         'family' => ['primary_contact' => $fd['primary_contact'] ?? '', 'alternate_contact' => $fd['alternate_contact'] ?? '', 'email' => $fd['email'] ?? '', 'member_count' => $fd['member_count'] ?? ''],
         'privacy' => $fd['privacy'] ?? null,
         'members' => $mfFamily ? array_map(fn($m) => ['full_name' => $m['full_name'], 'relationship' => $m['relationship'], 'gender' => $m['gender'], 'date_of_birth' => $m['dob'],
@@ -39,6 +40,7 @@ $selectedGotram = $mfFill['community']['gotram'] ?? '';
 ?>
 
 <?php include 'header.php'; ?>
+<?php $plFreeWhat = 'Family Registration'; include dirname(__DIR__) . '/_free_note.php'; ?>
 
  
 
@@ -301,6 +303,24 @@ $selectedGotram = $mfFill['community']['gotram'] ?? '';
                             <label for="address_state">State <span class="pl-required">*</span></label>
                             <input type="text" id="address_state" name="address[state]"
                                    placeholder="State" required>
+                        </div>
+
+                        <div class="pl-reg-field">
+                            <label for="address_district">District</label>
+                            <input type="text" id="address_district" name="address[district]"
+                                   placeholder="District (choose or type)">
+                        </div>
+
+                        <div class="pl-reg-field">
+                            <label for="address_mandal">Mandal</label>
+                            <input type="text" id="address_mandal" name="address[mandal]"
+                                   placeholder="Mandal (choose or type)">
+                        </div>
+
+                        <div class="pl-reg-field">
+                            <label for="address_village">Village / Town</label>
+                            <input type="text" id="address_village" name="address[village]"
+                                   placeholder="Village or town (choose or type)">
                         </div>
 
                         <div class="pl-reg-field">

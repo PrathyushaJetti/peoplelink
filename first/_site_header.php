@@ -130,75 +130,7 @@
 
 
                     <div class="pl-dropdown-menu">
-
-                        <div class="pl-dropdown-title">
-
-                            <strong>
-                                OUR COMMUNITIES
-                            </strong>
-
-                            <span>
-                                Choose your community
-                            </span>
-
-                        </div>
-
-
-                        <a href="/peoplelink/first/community-page.php?c=aryavysya">
-
-                            <i class="fa-solid fa-people-group"></i>
-
-                            Arya Vysya
-
-                        </a>
-
-
-                        <a href="/peoplelink/first/community-page.php?c=reddy">
-
-                            <i class="fa-solid fa-users"></i>
-
-                            Reddy
-
-                        </a>
-
-
-                        <a href="/peoplelink/first/community-page.php?c=kamma">
-
-                            <i class="fa-solid fa-people-roof"></i>
-
-                            Kamma
-
-                        </a>
-
-
-                        <a href="/peoplelink/first/community-page.php?c=kapu">
-
-                            <i class="fa-solid fa-user-group"></i>
-
-                            Kapu
-
-                        </a>
-
-
-                        <a href="/peoplelink/first/community-page.php?c=banjara">
-
-                            <i class="fa-solid fa-people-arrows"></i>
-
-                            Banjara
-
-                        </a>
-
-
-                        <a
-                            href="/peoplelink/first/community-page.php"
-                            class="pl-dropdown-all"
-                        >
-
-                            View All Communities
-
-                            <i class="fa-solid fa-arrow-right"></i>
-
-                        </a>
+<?php include __DIR__ . '/_community_menu.php'; /* members see only their own community */ ?>
 
                     </div>
 
@@ -209,12 +141,7 @@
                      SERVICES
                 ============================================== -->
 
-                <a
-                    href="/peoplelink/first/service.php"
-                    class="pl-nav-link"
-                >
-                    Services
-                </a>
+                <?php include __DIR__ . '/_services_menu.php'; /* Services dropdown with every service */ ?>
 
 
                 <!-- =============================================

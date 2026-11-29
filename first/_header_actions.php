@@ -29,10 +29,10 @@ if (!isset($plUserName)) {
 
                 <!-- Select Community -->
 
-                <?php $plMyComm = null; if (!empty($_SESSION['uid'])) { try { $plq = db()->prepare('SELECT c.name, c.slug FROM users u JOIN communities c ON c.id=u.community_id WHERE u.id=?'); $plq->execute([(int)$_SESSION['uid']]); $plMyComm = $plq->fetch(PDO::FETCH_ASSOC) ?: null; } catch (Throwable $plE) {} } ?>
+                <?php $plMyComm = null; if (!empty($_SESSION['uid'])) { try { $plq = db()->prepare('SELECT c.id, c.name, c.slug, c.icon, c.icon_image FROM users u JOIN communities c ON c.id=u.community_id WHERE u.id=?'); $plq->execute([(int)$_SESSION['uid']]); $plMyComm = $plq->fetch(PDO::FETCH_ASSOC) ?: null; } catch (Throwable $plE) {} } ?>
                 <?php if ($plMyComm): ?>
                 <a href="/peoplelink/first/community-home.php?c=<?= urlencode($plMyComm['slug']) ?>" class="pl-community-button" title="My community">
-                    <i class="fa-solid fa-users"></i> <?= htmlspecialchars($plMyComm['name'], ENT_QUOTES, 'UTF-8') ?>
+                    <?= function_exists('pl_comm_icon') ? pl_comm_icon($plMyComm, 'inline') : '<i class="fa-solid fa-users"></i>' ?> <?= htmlspecialchars($plMyComm['name'], ENT_QUOTES, 'UTF-8') ?>
                 </a>
                 <?php else: ?>
                 <a href="/peoplelink/first/community-page.php" class="pl-community-button">

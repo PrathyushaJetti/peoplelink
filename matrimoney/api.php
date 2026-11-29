@@ -49,6 +49,8 @@ if ($isPost && !in_array($action, $__noCsrf, true) && !hash_equals((string)($_SE
 
 $user = current_user();
 $uid = $user ? (int)$user['id'] : null;
+if ($user && !in_array($action, PL_REG_FEE_API_OPEN, true) && pl_reg_fee_due($user)) // one-time registration fee not paid yet
+    api_out(['error' => 'Please pay the one-time registration fee of ₹' . number_format(pl_reg_fee_amount()) . ' to continue.', 'code' => 'REGISTRATION_FEE_REQUIRED', 'payment_url' => PL_REG_FEE_PAGE, '_code' => 402], null, 402);
 if (!$def['public'] && !$user) {
     if ($redirect !== null) { flash('Please login to continue.', 'error'); header('Location: ' . DASHBOARD_URL . 'login.php?next=' . urlencode($redirect)); exit; }
     api_out(['error' => 'Please login to continue.', 'login' => true], null, 401);
@@ -60,7 +62,10 @@ if (!empty($GLOBALS['PL_COMMUNITY_MISMATCH']) && !in_array($action, ['session', 
 if (!$cid && empty($def['nocomm']) && !in_array($action, ['communities', 'profile', 'support_request', 'session', 'search', 'login', 'register', 'logout', 'forgot_password', 'reset_password', 'verify_otp', 'resend_otp', 'login_otp', 'save_device_token', 'remove_device_token'], true)) api_out(['error' => 'Select a community first.'], $redirect, 400);
 
 try {
-    api_out(($def['fn'])(['user' => $user, 'uid' => $uid, 'cid' => $cid, 'comm' => $comm]), $redirect);
+    $__in = $_POST;
+    $__res = ($def['fn'])(['user' => $user, 'uid' => $uid, 'cid' => $cid, 'comm' => $comm]);
+    if ($isPost && $def['write'] && $uid && empty($__res['error'])) pl_master_learn($__in, $cid, $uid); // enter once, reuse everywhere
+    api_out($__res, $redirect);
 } catch (Throwable $e) {
     error_log('PL API ' . $action . ': ' . $e->getMessage());
     api_out(['error' => 'Something went wrong. Please try again.'], $redirect, 500);

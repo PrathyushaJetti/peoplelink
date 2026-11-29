@@ -8642,3 +8642,6 @@ body.ms-modal-open {
         transition-duration: .01ms !important;
     }
 }
+
+/* page text in the site font (never the browser serif) */
+body { font-family: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif; }

@@ -2,6 +2,17 @@
 require_once __DIR__ . '/includes/bridge.php';
 require_once __DIR__ . '/includes/password_reset.php';
 $error = ''; $next = safe_next($_POST['next'] ?? $_GET['next'] ?? null);
+// Community + sub-community chosen at sign-up. Sub-communities have no master list yet, so the box suggests the ones members already use.
+$suComms = rows('SELECT id, name, slug FROM communities WHERE is_active=1 ORDER BY sort_order, name');
+$suSubs = [];
+foreach ([['members', 'sub_community'], ['matrimony_profiles', 'sub_community']] as [$tbl, $key]) {
+    try {
+        foreach (rows("SELECT community_id c, TRIM(JSON_UNQUOTE(JSON_EXTRACT(details, '$.$key'))) v FROM $tbl WHERE JSON_VALID(details) AND JSON_EXTRACT(details, '$.$key') IS NOT NULL") as $r)
+            if ($r['v'] !== '' && $r['v'] !== 'null') $suSubs[(int)$r['c']][strtolower($r['v'])] = $r['v'];
+    } catch (Throwable $e) { /* table missing on an older install: no suggestions */ }
+}
+$suSubs = array_map(fn($a) => array_values($a), $suSubs);
+$suPick = (int)($_POST['community_id'] ?? 0) ?: (int)(current_community()['id'] ?? 0);
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_check();
     $name = trim($_POST['name'] ?? ''); $email = strtolower(trim($_POST['email'] ?? ''));
@@ -10,34 +21,57 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (mb_strlen($name) < 2 || mb_strlen($name) > 100) $error = 'Please enter your full name.';
     elseif (!filter_var($email, FILTER_VALIDATE_EMAIL)) $error = 'Please enter a valid email address.';
     elseif (!preg_match('/^[6-9]\d{9}$/', $phone)) $error = 'Please enter a valid 10-digit mobile number.';
+    elseif (!($suComm = array_values(array_filter($suComms, fn($c) => (int)$c['id'] === (int)($_POST['community_id'] ?? 0)))[0] ?? null)) $error = 'Please select your community.';
+    elseif (mb_strlen($suSub = trim((string)($_POST['sub_community'] ?? ''))) > 120) $error = 'Sub-community is too long.';
     elseif ($p = pl_password_problem($pw, (string)($_POST['confirm'] ?? ''))) $error = $p;
     else {
         $chk = db()->prepare('SELECT id FROM users WHERE email = ?'); $chk->execute([$email]);
         if ($chk->fetch()) $error = 'This email is already registered. Please login, or use Forgot password.';
         else {
-            db()->prepare('INSERT INTO users (name,email,phone,password_hash,role) VALUES (?,?,?,?,?)')
-                ->execute([$name, $email, $phone, password_hash($pw, PASSWORD_DEFAULT), SIGNUP_ROLE]);
-            pl_session_login(['id' => (int)db()->lastInsertId(), 'role' => SIGNUP_ROLE]);
-            // a new member first chooses their community
-            header('Location: ' . ($next ?: (SIGNUP_ROLE === 'member' ? FRONTEND_URL . 'community-page.php?welcome=1' : 'select-community.php'))); exit;
+            // the account belongs to the chosen community; the sub-community is kept with the account until the member profile is saved
+            $isMember = SIGNUP_ROLE === 'member';
+            db()->prepare('INSERT INTO users (name,email,phone,password_hash,role,community_id,prefs) VALUES (?,?,?,?,?,?,?)')
+                ->execute([$name, $email, $phone, password_hash($pw, PASSWORD_DEFAULT), SIGNUP_ROLE, $isMember ? (int)$suComm['id'] : null, json_encode($suSub !== '' ? ['sub_community' => $suSub] : [], JSON_UNESCAPED_UNICODE)]);
+            $newId = (int)db()->lastInsertId();
+            if ($isMember) pl_reg_fee_mark_new($newId); // registration completes after the one-time fee
+            if ($suSub !== '') pl_master_learn(['sub_community' => $suSub], (int)$suComm['id'], $newId); // reused by the next member
+            pl_session_login(['id' => $newId, 'role' => SIGNUP_ROLE]);
+            if ($isMember) $_SESSION['community_slug'] = $suComm['slug'];
+            $go = $next ?: ($isMember ? FRONTEND_URL . 'community-home.php?c=' . urlencode($suComm['slug']) : 'select-community.php');
+            header('Location: ' . ($isMember && pl_reg_fee_on() ? PL_REG_FEE_PAGE . '?next=' . urlencode($go) : $go)); exit;
         }
     }
 }
 $pageTitle = 'Sign up'; include __DIR__ . '/includes/auth_top.php'; ?>
 <h2>Create your account</h2><div class="sub">Join PeopleLink in a minute.</div>
+<?php if (SIGNUP_ROLE === 'member'): ?>
+<div class="su-fee">
+  <div class="su-fee-top"><span class="su-fee-amt">₹<?= number_format(pl_reg_fee_amount()) ?></span><div><b>One-time registration fee</b><small>Paid once after sign-up · no renewal · no hidden charges</small></div></div>
+  <div class="su-fee-free"><span class="su-free-tag"><i class="fa-solid fa-circle-check"></i> FREE – No Additional Charges</span>
+    <ul><?php foreach (PL_FREE_SERVICES as [$fsName, $fsIcon]): ?><li><i class="fa-solid <?= $fsIcon ?>"></i> <?= e($fsName) ?></li><?php endforeach; ?></ul></div>
+</div>
+<?php endif; ?>
 <?php if ($error): ?><div class="alert error"><?= e($error) ?></div><?php endif; ?>
 <form method="post" id="signupForm"><input type="hidden" name="csrf" value="<?= csrf_token() ?>"><input type="hidden" name="next" value="<?= e($next) ?>">
-  <label>Full name</label><input name="name" required maxlength="100" autocomplete="name" value="<?= e($_POST['name'] ?? '') ?>">
-  <label>Email</label><input type="email" name="email" required autocomplete="email" value="<?= e($_POST['email'] ?? '') ?>">
-  <label>Mobile number</label><input type="tel" name="phone" required inputmode="numeric" maxlength="10" pattern="[6-9][0-9]{9}" placeholder="10-digit mobile number" title="10-digit mobile number" autocomplete="tel" value="<?= e($_POST['phone'] ?? '') ?>">
-  <label>Password</label><input type="password" name="password" required minlength="8" autocomplete="new-password">
-  <small class="auth-hint">At least 8 characters, with letters and numbers.</small>
-  <label>Confirm password</label><input type="password" name="confirm" required autocomplete="new-password">
-  <small class="auth-hint" id="pwMatch" hidden></small>
+  <div class="su-grid"><!-- two fields per row on large screens, one per row on tablets and phones -->
+  <div class="su-f"><label for="suName">Full name</label><input name="name" id="suName" required maxlength="100" autocomplete="name" value="<?= e($_POST['name'] ?? '') ?>"></div>
+  <div class="su-f"><label for="suPhone">Mobile number</label><input type="tel" name="phone" id="suPhone" required inputmode="numeric" maxlength="10" pattern="[6-9][0-9]{9}" placeholder="10-digit mobile number" title="10-digit mobile number" autocomplete="tel" value="<?= e($_POST['phone'] ?? '') ?>"></div>
+  <div class="su-f su-wide"><label for="suEmail">Email</label><input type="email" name="email" id="suEmail" required autocomplete="email" value="<?= e($_POST['email'] ?? '') ?>"></div>
+  <div class="su-f"><label for="suComm">Community</label><select name="community_id" id="suComm" required>
+    <option value="">Select your community</option>
+    <?php foreach ($suComms as $c): ?><option value="<?= (int)$c['id'] ?>"<?= (int)$c['id'] === $suPick ? ' selected' : '' ?>><?= e($c['name']) ?></option><?php endforeach; ?>
+  </select></div>
+  <div class="su-f"><label for="suSub">Sub-community <span class="auth-opt">(optional)</span></label><input name="sub_community" id="suSub" maxlength="120" list="suSubList" autocomplete="off" placeholder="Type or choose your sub-community" value="<?= e($_POST['sub_community'] ?? '') ?>">
+  <datalist id="suSubList"></datalist></div>
+  <div class="su-f"><label for="suPw">Password</label><input type="password" name="password" id="suPw" required minlength="8" autocomplete="new-password">
+  <small class="auth-hint">At least 8 characters, with letters and numbers.</small></div>
+  <div class="su-f"><label for="suPw2">Confirm password</label><input type="password" name="confirm" id="suPw2" required autocomplete="new-password">
+  <small class="auth-hint" id="pwMatch" hidden></small></div>
+  </div>
   <button class="btn btn-primary btn-block">Sign up</button>
 </form>
 <div class="alt">Already have an account? <a href="login.php<?= $next ? '?next=' . urlencode($next) : '' ?>">Login</a></div>
-<style>.auth-hint{display:block;margin:-6px 0 12px;color:#64748b;font-size:.82rem}.auth-hint.bad{color:#c0264f}.auth-hint.ok{color:#15803d}</style>
+<style>.su-fee{border:1px solid #d7e6f3;border-radius:14px;overflow:hidden;margin:0 0 18px}.su-fee-top{display:flex;align-items:center;gap:12px;padding:10px 14px;background:linear-gradient(120deg,#07579D,#1689CF);color:#fff}.su-fee-amt{font:800 1.6rem Manrope,Inter,sans-serif;line-height:1}.su-fee-top b{display:block;font-size:.92rem}.su-fee-top small{display:block;font-size:.76rem;opacity:.9}.su-fee-free{padding:10px 14px;background:#f2fbf6}.su-free-tag{display:inline-flex;align-items:center;gap:6px;background:#1fa37a;color:#fff;border-radius:20px;padding:3px 10px;font-size:.74rem;font-weight:700}.su-fee-free ul{list-style:none;margin:8px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:6px}.su-fee-free li{font-size:.78rem;color:#13563f;background:#fff;border:1px solid #cdeedd;border-radius:20px;padding:3px 9px}.su-fee-free li i{color:#1fa37a;margin-right:3px}@media (min-width:1180px){.auth-card:has(#signupForm){max-width:600px}.su-grid{display:grid;grid-template-columns:1fr 1fr;column-gap:16px;align-items:start}.su-wide{grid-column:1/-1}}.su-f select,.su-f input{width:100%}.auth-opt{font-weight:400;color:#64748b;font-size:.85em}select#suComm{width:100%}.auth-hint{display:block;margin:6px 0 12px;color:#64748b;font-size:.82rem}.auth-hint.bad{color:#c0264f}.auth-hint.ok{color:#15803d}</style>
 <script>
 (function () {
   var f = document.getElementById('signupForm'); if (!f) return;
@@ -51,6 +85,13 @@ $pageTitle = 'Sign up'; include __DIR__ . '/includes/auth_top.php'; ?>
   }
   pw.addEventListener('input', check); cf.addEventListener('input', check);
   f.phone.addEventListener('input', function () { this.value = this.value.replace(/\D/g, '').slice(0, 10); });
+  var subs = <?= json_encode($suSubs, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG) ?>, dl = document.getElementById('suSubList');
+  function fillSubs() {
+    var list = subs[f.community_id.value] || [];
+    dl.innerHTML = list.map(function (s) { var o = document.createElement('option'); o.value = s; return o.outerHTML; }).join('');
+    f.sub_community.placeholder = f.community_id.value ? (list.length ? 'Type or choose your sub-community' : 'Type your sub-community') : 'Select your community first';
+  }
+  f.community_id.addEventListener('change', fillSubs); fillSubs();
 })();
 </script>
 <?php include __DIR__ . '/includes/auth_bottom.php';

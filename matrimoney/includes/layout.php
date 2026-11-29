@@ -127,6 +127,7 @@ function menu_items(array $community = []): array {
         ]],
         'Settings' => ['fa-gear', [
             ['General Settings', 'admin/settings.php', 'fa-sliders'],
+            ['Master Data (Dropdown Values)', 'admin/master-data.php', 'fa-list-check'],
         ]],
     ];
 }

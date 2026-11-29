@@ -8,6 +8,8 @@ $plLoggedUser = current_user();
 $cm = $slug !== '' ? pl_community_page($slug) : null;
 // the member's own community (members are locked to one; admins and visitors are not)
 $plOwnComm = ($plLoggedUser && ($plLoggedUser['role'] ?? '') !== 'admin' && !empty($plLoggedUser['community_id'])) ? (rows('SELECT * FROM communities WHERE id=?', [(int)$plLoggedUser['community_id']])[0] ?? null) : null;
+// members are locked to their community: the list of all communities and other communities' pages open their own instead
+if ($plOwnComm && (!$cm || (int)$cm['id'] !== (int)$plOwnComm['id'])) { header('Location: community-page.php?c=' . urlencode($plOwnComm['slug'])); exit; }
 if ($cm && $plLoggedUser && $_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['choose'] ?? '') === '1') {
     if (hash_equals((string)($_SESSION['csrf'] ?? ''), (string)($_POST['csrf'] ?? '')) && !$plOwnComm && ($plLoggedUser['role'] ?? '') !== 'admin') {
         db()->prepare('UPDATE users SET community_id=? WHERE id=? AND community_id IS NULL')->execute([(int)$cm['id'], (int)$plLoggedUser['id']]);
@@ -20,7 +22,7 @@ $pageTitle = $cm ? $cm['name'] . ' Community | PeopleLink' : 'Communities | Peop
 if (!$cm && $slug !== '') http_response_code(404);
 include('header.php');
 if (!$cm):
-    $all = rows('SELECT name, slug, about FROM communities WHERE is_active=1 ORDER BY sort_order, name');
+    $all = rows('SELECT id, name, slug, about, icon, icon_image FROM communities WHERE is_active=1 ORDER BY sort_order, name');
     $accents = ['#1261a8', '#42b72a', '#f7941d', '#e72d55', '#7434c4', '#10a8a1'];
     ?>
 <style>
@@ -100,8 +102,8 @@ a.plc-card, a.plc-card:hover, a.plc-card:visited { text-decoration: none; color:
                 if ($snippet === '') $snippet = 'Read the introduction and history of the ' . $name . ' community.';
                 ?>
             <a class="plc-card" href="community-page.php?c=<?= urlencode($c['slug']) ?><?= $plNext ? '&amp;next=' . urlencode($plNext) : '' ?>"
-               data-name="<?= e(mb_strtolower($name)) ?>" style="--ac: <?= $accents[$i % count($accents)] ?>">
-                <div class="plc-avatar"><?= e($initial) ?></div>
+               data-name="<?= e(mb_strtolower($name)) ?>" style="--ac: <?= pl_comm_icon_data($c)[1] ?>">
+                <?= pl_comm_icon_css() ?><?= pl_comm_icon($c) /* the community's own icon (Admin -> Communities) */ ?>
                 <h3><?= e($name) ?></h3>
                 <p><?= e($snippet) ?></p>
                 <span class="plc-go">Explore community <i class="bi bi-arrow-right"></i></span>
@@ -197,7 +199,7 @@ a.plc-card, a.plc-card:hover, a.plc-card:visited { text-decoration: none; color:
                 <div class="pl-about-hero-content">
 
                     <span class="pl-eyebrow">
-                        <i class="bi bi-buildings-fill"></i>
+                        <?= pl_comm_icon($cm, 'inline') ?>
                         <?= e(strtoupper($cm['name'])) ?>
                     </span>
 

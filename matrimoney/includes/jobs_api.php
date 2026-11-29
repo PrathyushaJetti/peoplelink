@@ -122,7 +122,8 @@ function pl_jobs_save(array $x, ?array $old): array {
     $global = strtolower(trim((string)($_POST['visibility_type'] ?? $_POST['visibility'] ?? ($old['visibility_type'] ?? 'community')))) === 'global';
     $_POST['visibility_type'] = $global ? 'global' : 'community';
     // members pay for global reach with a Global Job Package post; a job that already used one keeps it
-    $needCredit = $global && !pl_jobs_is_admin($x['user']) && pl_setting('jobs_global_requires_package') && (!$old || ($old['visibility_type'] !== 'global' && !$old['user_package_id']));
+    // Global jobs are free with the one-time registration fee (no package needed); packages stay optional
+    $needCredit = false && $global && !pl_jobs_is_admin($x['user']) && pl_setting('jobs_global_requires_package') && (!$old || ($old['visibility_type'] !== 'global' && !$old['user_package_id']));
     if ($needCredit && pl_job_remaining($uid) < 1)
         return ['error' => 'Posting a global job needs an active Global Job Package with job posts left.', 'code' => 'PACKAGE_REQUIRED', '_code' => 402, 'packages_action' => 'jobs_packages'];
     if (!$old && trim((string)($_POST['closing_date'] ?? '')) === '') $_POST['closing_date'] = date('Y-m-d', strtotime('+' . max(1, pl_setting('jobs_default_validity_days')) . ' days'));
@@ -408,7 +409,7 @@ pl_action('jobs_active_package', function ($x) {
             'job_posts' => (int)$r['job_posts'], 'posts_used' => (int)$r['posts_used'], 'remaining' => $r['remaining'],
             'featured_listing' => (bool)$r['featured_listing'], 'priority_visibility' => (bool)$r['priority_visibility']], $c)];
 }, false, false);
-pl_action('jobs_remaining_posts', fn($x) => ['remaining_global_posts' => pl_job_remaining($x['uid']), 'package_required' => (bool)pl_setting('jobs_global_requires_package')], false, false);
+pl_action('jobs_remaining_posts', fn($x) => ['remaining_global_posts' => pl_job_remaining($x['uid']), 'package_required' => false], false, false);
 pl_action('jobs_package_history', fn($x) => [
     'transactions' => array_map('pl_txn_out', rows("SELECT * FROM transactions WHERE user_id=? AND module_key='jobs' ORDER BY id DESC LIMIT 100", [$x['uid']])),
     'packages' => array_map(fn($r) => ['id' => (int)$r['id'], 'name' => $r['name'], 'starts_at' => $r['starts_at'], 'expires_at' => $r['expires_at'], 'status' => $r['status'],

@@ -7,6 +7,7 @@ pl_ensure_schema();
 
 $user = current_user();
 $uid  = $user ? (int)$user['id'] : null;
+pl_registration_gate($user); // one-time registration fee
 $comm = pl_resolve_community($uid);
 $cid  = $comm ? (int)$comm['id'] : 0;
 $me   = ($uid && $cid) ? pl_my_profile($uid, $cid) : null;
@@ -19,7 +20,7 @@ function mat_login_url(): string { return DASHBOARD_URL . 'login.php?next=' . ur
 /* Page guards */
 function mat_need_login(): void {
     global $user;
-    if (!$user) { header('Location: ' . mat_login_url()); exit; }
+    if (!$user) { header('Location: ' . DASHBOARD_URL . 'signup.php?next=' . urlencode($_SERVER['REQUEST_URI'] ?? '')); exit; } // not registered: registration page (links to Login)
 }
 function mat_need_profile(): void {
     global $me, $cid;

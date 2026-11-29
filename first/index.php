@@ -1,4 +1,8 @@
-<?php include('header.php'); ?>
+<?php
+require_once __DIR__ . '/../matrimoney/config.php';
+require_once __DIR__ . '/_member_comm.php';
+if ($plIdxComm = pl_member_comm()) { header('Location: community-home.php?c=' . urlencode($plIdxComm['slug'])); exit; } // members land on their community dashboard
+include('header.php'); ?>
 
  
 
@@ -64,7 +68,8 @@
             <!-- Trust / Feature Points -->
             <div class="pl-hero-features">
 
-                <div class="pl-feature-item">
+                <style>a.pl-feature-item{text-decoration:none!important;color:inherit;cursor:pointer;transition:transform .2s,box-shadow .2s}a.pl-feature-item:hover{transform:translateY(-3px)}a.pl-feature-item:focus-visible{outline:3px solid #1689CF;outline-offset:3px}</style>
+<a href="/peoplelink/module-4/Frontend/pages/index.php" class="pl-feature-item">
                     <div class="pl-feature-icon feature-red">
                         <i class="fa-solid fa-heart"></i>
                     </div>
@@ -75,9 +80,9 @@
                             Find meaningful connections within your community.
                         </span>
                     </div>
-                </div>
+                </a>
 
-                <div class="pl-feature-item">
+                <a href="/peoplelink/first/m-f-registration/member-family-registration.php" class="pl-feature-item">
                     <div class="pl-feature-icon feature-green">
                         <i class="fa-solid fa-people-roof"></i>
                     </div>
@@ -88,9 +93,9 @@
                             Stay connected with family and community members.
                         </span>
                     </div>
-                </div>
+                </a>
 
-                <div class="pl-feature-item">
+                <a href="/peoplelink/first/job/jobs-home.php" class="pl-feature-item">
                     <div class="pl-feature-icon feature-orange">
                         <i class="fa-solid fa-briefcase"></i>
                     </div>
@@ -101,7 +106,7 @@
                             Discover careers, businesses and new opportunities.
                         </span>
                     </div>
-                </div>
+                </a>
 
             </div>
 
@@ -146,7 +151,8 @@
             ====================== -->
 
             <!-- Matrimony -->
-            <div class="pl-social-card card-matrimony">
+            <style>a.pl-social-card{text-decoration:none!important;color:inherit;cursor:pointer;transition:transform .2s,box-shadow .2s}a.pl-social-card:focus-visible{outline:3px solid #1689CF;outline-offset:3px}</style>
+<a href="/peoplelink/module-4/Frontend/pages/index.php" class="pl-social-card card-matrimony">
 
                 <div class="pl-social-icon">
                     <i class="fa-solid fa-heart"></i>
@@ -157,11 +163,11 @@
                     <span>Relationships</span>
                 </div>
 
-            </div>
+            </a>
 
 
             <!-- Family -->
-            <div class="pl-social-card card-family">
+            <a href="/peoplelink/first/m-f-registration/member-family-registration.php" class="pl-social-card card-family">
 
                 <div class="pl-social-icon">
                     <i class="fa-solid fa-people-roof"></i>
@@ -172,11 +178,11 @@
                     <span>Stay Connected</span>
                 </div>
 
-            </div>
+            </a>
 
 
             <!-- Jobs -->
-            <div class="pl-social-card card-jobs">
+            <a href="/peoplelink/first/job/jobs-home.php" class="pl-social-card card-jobs">
 
                 <div class="pl-social-icon">
                     <i class="fa-solid fa-briefcase"></i>
@@ -187,11 +193,11 @@
                     <span>Opportunities</span>
                 </div>
 
-            </div>
+            </a>
 
 
             <!-- Business -->
-            <div class="pl-social-card card-business">
+            <a href="/peoplelink/first/professional-and-business-directory.php" class="pl-social-card card-business">
 
                 <div class="pl-social-icon">
                     <i class="fa-solid fa-store"></i>
@@ -202,11 +208,11 @@
                     <span>Trusted Services</span>
                 </div>
 
-            </div>
+            </a>
 
 
             <!-- Marketplace -->
-            <div class="pl-social-card card-market">
+            <a href="/peoplelink/first/marketplace/marketplace-home.php" class="pl-social-card card-market">
 
                 <div class="pl-social-icon">
                     <i class="fa-solid fa-bag-shopping"></i>
@@ -217,11 +223,11 @@
                     <span>Buy & Sell</span>
                 </div>
 
-            </div>
+            </a>
 
 
             <!-- Events -->
-            <div class="pl-social-card card-events">
+            <a href="/peoplelink/first/events-ads/events-ads-home.php" class="pl-social-card card-events">
 
                 <div class="pl-social-icon">
                     <i class="fa-solid fa-calendar-days"></i>
@@ -232,7 +238,7 @@
                     <span>Community Life</span>
                 </div>
 
-            </div>
+            </a>
 
 
             <!-- Small floating notification -->
@@ -366,7 +372,7 @@
                     <div class="selected-community-name">
 
                         <span class="selected-icon">
-                            <i class="fa-solid fa-users"></i>
+                            <?= pl_comm_icon(['slug' => 'aryavysya', 'name' => 'Arya Vysya'], 'inline') ?>
                         </span>
 
                         <strong id="selectedCommunity">
@@ -473,7 +479,7 @@
                         data-community="Arya Vysya"
                     >
                         <span class="community-card-icon blue">
-                            <i class="fa-solid fa-people-group"></i>
+                            <?= pl_comm_icon(['slug' => 'aryavysya', 'name' => 'Arya Vysya'], 'inline') ?>
                         </span>
 
                         <span class="community-card-content">
@@ -491,7 +497,7 @@
                         data-community="Reddy"
                     >
                         <span class="community-card-icon green">
-                            <i class="fa-solid fa-users"></i>
+                            <?= pl_comm_icon(['slug' => 'reddy', 'name' => 'Reddy'], 'inline') ?>
                         </span>
 
                         <span class="community-card-content">
@@ -509,7 +515,7 @@
                         data-community="Kamma"
                     >
                         <span class="community-card-icon orange">
-                            <i class="fa-solid fa-people-roof"></i>
+                            <?= pl_comm_icon(['slug' => 'kamma', 'name' => 'Kamma'], 'inline') ?>
                         </span>
 
                         <span class="community-card-content">
@@ -527,7 +533,7 @@
                         data-community="Kapu"
                     >
                         <span class="community-card-icon red">
-                            <i class="fa-solid fa-user-group"></i>
+                            <?= pl_comm_icon(['slug' => 'kapu', 'name' => 'Kapu'], 'inline') ?>
                         </span>
 
                         <span class="community-card-content">
@@ -545,7 +551,7 @@
                         data-community="Banjara"
                     >
                         <span class="community-card-icon purple">
-                            <i class="fa-solid fa-people-arrows"></i>
+                            <?= pl_comm_icon(['slug' => 'banjara', 'name' => 'Banjara'], 'inline') ?>
                         </span>
 
                         <span class="community-card-content">
@@ -563,7 +569,7 @@
                         data-community="Yadava"
                     >
                         <span class="community-card-icon blue">
-                            <i class="fa-solid fa-people-line"></i>
+                            <?= pl_comm_icon(['slug' => 'yadava', 'name' => 'Yadava'], 'inline') ?>
                         </span>
 
                         <span class="community-card-content">
@@ -581,7 +587,7 @@
                         data-community="Padmashali"
                     >
                         <span class="community-card-icon orange">
-                            <i class="fa-solid fa-people-group"></i>
+                            <?= pl_comm_icon(['slug' => 'padmashali', 'name' => 'Padmashali'], 'inline') ?>
                         </span>
 
                         <span class="community-card-content">
@@ -599,7 +605,7 @@
                         data-community="Goud"
                     >
                         <span class="community-card-icon green">
-                            <i class="fa-solid fa-users"></i>
+                            <?= pl_comm_icon(['slug' => 'goud', 'name' => 'Goud'], 'inline') ?>
                         </span>
 
                         <span class="community-card-content">
@@ -614,14 +620,14 @@
                     <button
                         type="button"
                         class="pl-community-card"
-                        data-community="Chakali"
+                        data-community="Chakali/Rajaka"
                     >
                         <span class="community-card-icon red">
-                            <i class="fa-solid fa-people-roof"></i>
+                            <?= pl_comm_icon(['slug' => 'chakali', 'name' => 'Chakali/Rajaka'], 'inline') ?>
                         </span>
 
                         <span class="community-card-content">
-                            <strong>Chakali</strong>
+                            <strong>Chakali/Rajaka</strong>
                             <small>Community</small>
                         </span>
 
@@ -635,7 +641,7 @@
                         data-community="Mudiraj"
                     >
                         <span class="community-card-icon purple">
-                            <i class="fa-solid fa-user-group"></i>
+                            <?= pl_comm_icon(['slug' => 'mudiraj', 'name' => 'Mudiraj'], 'inline') ?>
                         </span>
 
                         <span class="community-card-content">
@@ -653,7 +659,7 @@
                         data-community="Viswakarma"
                     >
                         <span class="community-card-icon blue">
-                            <i class="fa-solid fa-people-group"></i>
+                            <?= pl_comm_icon(['slug' => 'viswakarma', 'name' => 'Viswakarma'], 'inline') ?>
                         </span>
 
                         <span class="community-card-content">
@@ -1072,3 +1078,6 @@ document.querySelectorAll('.pl-community-card[data-community]').forEach(function
 });
 </script>
 <?php include('footer.php'); ?>
+<script>/* plSelIcon: the selected-community box shows the icon of the community the visitor picks */
+document.addEventListener('click', function (e) { var c = e.target.closest('[data-community]'); if (!c) return; var i = c.querySelector('i'), box = document.querySelector('.selected-icon'); if (i && box) box.innerHTML = i.outerHTML; });
+</script>

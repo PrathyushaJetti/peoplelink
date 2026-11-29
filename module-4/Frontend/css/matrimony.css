@@ -686,3 +686,8 @@
 @media (max-width: 1024px) { .mat-grid2:has(#filterPanel) { grid-template-columns: 1fr; } .mat-grid2 .mat-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media (max-width: 860px) { .mat-grid2 .mat-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; } }
 @media (max-width: 420px) { .mat-grid2 .mat-cards { grid-template-columns: 1fr; } }
+.ms-fee { margin-top: 4px; padding: 10px 12px; border-radius: 10px; background: #f2fbf6; border: 1px solid #cdeedd; font-size: 12.5px; color: #13563f; line-height: 1.5; }
+.ms-fee b { display: block; color: #092B4C; font-size: 13.5px; }
+.ms-fee em { font-style: normal; font-weight: 700; color: #1a8a67; }
+/* community icon on the dark banner: white so it stays visible */
+.mx-hero-tag i { color: #fff !important; margin-right: 4px; }

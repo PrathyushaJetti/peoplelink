@@ -12,7 +12,7 @@
     --plj-muted: #6b7d90;
     --plj-border: #e3ebf3;
     color: var(--plj-text);
-    font-family: inherit;
+    font-family: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
     font-size: 15px;
     line-height: 1.65;
     background: #fff;
@@ -1559,3 +1559,6 @@
         animation-duration: .01ms !important;
     }
 }
+
+/* headings in the site theme font (same as the other PeopleLink pages) */
+.pl-jobs-page h1, .pl-jobs-page h2, .pl-jobs-page h3, .pl-jobs-page h4 { font-family: "Manrope", "Inter", sans-serif; letter-spacing: -.01em; }
