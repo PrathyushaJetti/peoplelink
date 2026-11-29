@@ -8,4 +8,5 @@ document.querySelectorAll('input[type="password"]').forEach(function (inp) {
   w.appendChild(b);
 });
 </script>
+<script src="/peoplelink/first/js/pl-master.js?v=1" defer></script>
 <script src="assets/app.js"></script></body></html>

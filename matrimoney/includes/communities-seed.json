@@ -174,12 +174,6 @@
   "history": "Pottery has been an important traditional occupation for generations, supplying household and agricultural needs. Industrial production and urbanisation encouraged many families to pursue additional occupations."
  },
  {
-  "title": "Rajaka",
-  "about": "Rajaka is a community found widely across Andhra Pradesh and Telangana.",
-  "intro": "Members today participate in service businesses, agriculture, employment, education and a broad range of professional careers.",
-  "history": "The community historically performed specialised service occupations in villages and towns. Economic modernisation and education have significantly broadened occupational opportunities."
- },
- {
   "title": "Nai Brahmin / Mangali",
   "about": "Nai Brahmin and Mangali communities are found across the Telugu states and have longstanding regional traditions.",
   "intro": "Members today are active in personal services, business, government, education and numerous modern professions.",
@@ -252,9 +246,27 @@
   "history": "Madiga communities have long-standing roots in the Deccan and Telugu-speaking regions. Their modern history has been shaped significantly by education, urbanisation, social movements and expanding professional opportunities."
  },
  {
-  "title": "Chakali",
-  "about": "Chakali is a Telugu community with a longstanding presence in villages and towns across Andhra Pradesh and Telangana.",
+  "title": "Chakali/Rajaka",
+  "about": "Chakali/Rajaka is a Telugu community with a longstanding presence in villages and towns across Andhra Pradesh and Telangana. Chakali and Rajaka are names used for the same community in different regions.",
   "intro": "Members today are engaged in service businesses, agriculture, employment, education, entrepreneurship and a wide variety of modern professions.",
   "history": "The community historically performed specialised service occupations within local economies. Over generations, education, technology, migration and urbanisation have led to considerable occupational diversification."
+ },
+ {
+  "title": "Koya",
+  "about": "Koya is an Adivasi (tribal) community with a strong presence in the forest and Godavari river regions of Telangana, Andhra Pradesh, Chhattisgarh and Odisha.",
+  "intro": "Members today are active in agriculture, education, government service, business and a growing range of professional careers, while preserving their language, festivals and traditions.",
+  "history": "The Koya people have a long history in the Godavari valley, with rich oral traditions, community festivals such as the Sammakka Saralamma Jatara, and close ties to the land and forests of the region."
+ },
+ {
+  "title": "Christian",
+  "about": "The Christian community of the Telugu states includes families from many backgrounds and denominations across Andhra Pradesh, Telangana and beyond.",
+  "intro": "Members are active in education, healthcare, social service, business, technology and many other professions, and churches and community institutions play an important role in community life.",
+  "history": "Christian communities in the region have a long history in education, healthcare and social service, with schools, colleges and hospitals that continue to serve people across the Telugu states."
+ },
+ {
+  "title": "Muslim",
+  "about": "The Muslim community has a long-established presence across Telangana, Andhra Pradesh and the rest of India, with a rich cultural, linguistic and culinary heritage.",
+  "intro": "Members are active in business, trade, education, technology, healthcare, government service and many other fields, with strong family and community networks.",
+  "history": "Muslim communities in the Deccan have contributed for centuries to the region’s architecture, language, food, crafts and trade, and continue to be an important part of community life in the Telugu states."
  }
 ]

@@ -53,6 +53,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $cols['status'] = 'pending';
             }
         }
+        pl_master_learn($_POST, (int)$acCid, (int)$acUid); // enter once, reuse everywhere
         $_SESSION['ep_flash'] = ($cols['status'] ?? '') === 'pending' ? 'Profile saved. Your name/photo change is waiting for admin approval.' : 'Profile saved successfully.';
         header('Location: edit-profile.php'); exit;
     }
@@ -78,7 +79,7 @@ $profile = [
     'company' => $v('company', $d('company')),
     'designation' => $v('designation', $d('designation')),
     'community' => $acComm['name'] ?? '',
-    'sub_community' => $v('sub_community', $d('sub_community')),
+    'sub_community' => $v('sub_community', $d('sub_community') ?: (string)($acPrefs['sub_community'] ?? '')), // from sign-up until saved here
     'gotram' => $v('gotram', $d('gotram')),
     'surname' => $v('surname', $d('surname')),
     'address' => $v('address', $acMember['address'] ?? ''),
@@ -92,7 +93,8 @@ $profile = [
     'show_professional' => $post !== null ? !empty($post['show_professional']) : ($acPrefs['show_professional'] ?? true),
 ];
 
-$communities = array_column(rows('SELECT name FROM communities WHERE is_active=1 ORDER BY sort_order, name'), 'name');
+// a member belongs to one community: the list shows only that one (admins and members without a community see all)
+$communities = !empty($acComm['name']) && ($acUser['role'] ?? '') !== 'admin' ? [$acComm['name']] : array_column(rows('SELECT name FROM communities WHERE is_active=1 ORDER BY sort_order, name'), 'name');
 
 // members are locked to one community (see pl_resolve_community); only an admin can move them
 $communityLocked = ($acUser['role'] ?? '') !== 'admin' && !empty($acUser['community_id']);

@@ -8,7 +8,7 @@ $isEvent = !$isAd;
 $edRes = $listingId ? web_call($isAd ? 'ads_details' : 'events_details', ['id' => $listingId]) : ['error' => 'missing'];
 if (!empty($edRes['error'])) {
     flash($webUser ? 'This listing is not available. It may have been removed or belong to another community.' : 'Please login to view this listing.', 'error');
-    header('Location: ' . ($webUser ? 'events-ads-listings.php' : DASHBOARD_URL . 'login.php?next=' . urlencode($_SERVER['REQUEST_URI'] ?? ''))); exit;
+    header('Location: ' . ($webUser ? 'events-ads-listings.php' : DASHBOARD_URL . 'signup.php?next=' . urlencode($_SERVER['REQUEST_URI'] ?? ''))); exit;
 }
 $c = $isAd ? web_ad_card($edRes['item']) : web_event_card($edRes['item']);
 $edOwn = !empty($c['is_own']);

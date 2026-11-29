@@ -43,6 +43,7 @@ include __DIR__ . '/../components/header.php';
   /* ---------- extra home sections (real counts where available) ---------- */
   $mhProfiles = $cid ? (int)scalar("SELECT COUNT(*) FROM matrimony_profiles WHERE community_id=? AND status='approved' AND is_active=1", [$cid]) : (int)scalar("SELECT COUNT(*) FROM matrimony_profiles WHERE status='approved' AND is_active=1");
   $mhComms = rows('SELECT name, slug FROM communities WHERE is_active=1 ORDER BY sort_order, name');
+  if ($user && ($user['role'] ?? '') !== 'admin' && $comm) $mhComms = array_values(array_filter($mhComms, fn($c) => $c['slug'] === $comm['slug'])); // members: own community only
   $mhCities = $cid ? rows("SELECT city, COUNT(*) n FROM matrimony_profiles WHERE community_id=? AND status='approved' AND is_active=1 AND city<>'' GROUP BY city ORDER BY n DESC LIMIT 12", [$cid]) : [];
   $mhPlan = $cid ? (rows('SELECT name, price, validity_days FROM matrimony_packages WHERE community_id=? AND is_active=1 ORDER BY price LIMIT 1', [$cid])[0] ?? null) : null;
   $mhCommName = $comm['name'] ?? 'your community';

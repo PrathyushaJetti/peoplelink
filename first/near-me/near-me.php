@@ -3,6 +3,7 @@
 require_once dirname(__DIR__) . '/_web.php';
 include 'header.php';
 ?>
+<?php $plFreeWhat = 'Near Me'; include dirname(__DIR__) . '/_free_note.php'; ?>
 
 <main class="near-page">
     <div class="container">

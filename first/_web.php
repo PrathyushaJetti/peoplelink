@@ -8,6 +8,7 @@ pl_ensure_schema();
 
 $webUser = current_user();
 $webUid  = $webUser ? (int)$webUser['id'] : null;
+pl_registration_gate($webUser ?? null); // one-time registration fee
 $webComm = pl_resolve_community($webUid);
 $webCid  = $webComm ? (int)$webComm['id'] : 0;
 
@@ -24,6 +25,7 @@ function web_call(string $action, array $params = [], bool $post = false): array
     $_REQUEST = $params + ($post ? $_POST : $_GET);
     try {
         $r = ($def['fn'])(['user' => $webUser, 'uid' => $webUid, 'cid' => $webCid, 'comm' => $webComm]);
+        if ($post && $def['write'] && $webUid && empty($r['error'])) pl_master_learn($_POST + $params, (int)$webCid, (int)$webUid); // enter once, reuse everywhere
     } catch (Throwable $e) {
         error_log('PL WEB ' . $action . ': ' . $e->getMessage());
         $r = ['error' => 'Something went wrong. Please try again.'];
@@ -37,7 +39,8 @@ function web_call(string $action, array $params = [], bool $post = false): array
 function web_require_login(): void {
     global $webUser;
     if ($webUser) return;
-    header('Location: ' . DASHBOARD_URL . 'login.php?next=' . urlencode($_SERVER['REQUEST_URI'] ?? '/peoplelink/first/'));
+    // not registered yet: the registration page (it links to Login for existing members)
+    header('Location: ' . DASHBOARD_URL . 'signup.php?next=' . urlencode($_SERVER['REQUEST_URI'] ?? '/peoplelink/first/'));
     exit;
 }
 

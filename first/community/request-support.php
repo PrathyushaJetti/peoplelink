@@ -30,6 +30,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 $rsOld = $_SESSION['rs_old'] ?? []; unset($_SESSION['rs_old']);
 $rsVal = fn($k, $d = '') => h($rsOld[$k] ?? $d);
 include 'header.php'; ?>
+<?php $plFreeWhat = 'Emergency Help and Education Help'; include dirname(__DIR__) . '/_free_note.php'; ?>
 <?= web_flash_html() ?>
  
 

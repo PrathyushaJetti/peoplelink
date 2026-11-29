@@ -23,7 +23,7 @@ $mhRegister = !$user ? DASHBOARD_URL . 'signup.php?next=' . urlencode(MAT_URL . 
 <!-- ================= HERO ================= -->
 <section class="mx-hero">
   <div class="mx-hero-in">
-    <span class="mx-hero-tag"><?= e($comm['name'] ?? 'PeopleLink') ?> Matrimony</span>
+    <span class="mx-hero-tag"><?= $comm ? pl_comm_icon($comm, 'inline') . ' ' : '' ?><?= e($comm['name'] ?? 'PeopleLink') ?> Matrimony</span>
     <h1>Find Your Life Partner</h1>
     <p>Within your own community, with verified profiles and families you can trust</p>
     <form class="mx-search" action="search.php" method="get" aria-label="Quick search"<?= $mhGo ? ' data-go="' . e($mhGo) . '"' : '' ?>>

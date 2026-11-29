@@ -78,12 +78,12 @@ $logoColors = ['plj-logo-blue', 'plj-logo-green', 'plj-logo-orange', 'plj-logo-p
 
     <link
         rel="stylesheet"
-        href="header.css"
+        href="header.css?v=2"
     >
 
      <link
         rel="stylesheet"
-        href="jobs-home.css"
+        href="jobs-home.css?v=2"
     >
 
         <link
@@ -102,6 +102,7 @@ $logoColors = ['plj-logo-blue', 'plj-logo-green', 'plj-logo-orange', 'plj-logo-p
 ========================================================= -->
 
 <?php include __DIR__ . '/../_site_header.php'; ?>
+<?php $plFreeWhat = 'Community Jobs, Global Jobs and Career Opportunities'; include __DIR__ . '/../_free_note.php'; ?>
 
 <main class="pl-jobs-page">
 

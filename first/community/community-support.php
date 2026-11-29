@@ -8,6 +8,7 @@ $csStyle = ['education' => ['pl-cat-blue', '✦', 'Learning resources, fees, boo
     'medical' => ['pl-cat-orange', '♥', 'Surgery, treatment and medicine support.'], 'financial-assistance' => ['pl-cat-green', '₹', 'Livelihood, housing and other verified financial needs.'],
     'general-assistance' => ['pl-cat-purple', '◎', 'Guidance, volunteers and everyday needs.']];
 include 'header.php'; ?>
+<?php $plFreeWhat = 'Emergency Help and Education Help'; include dirname(__DIR__) . '/_free_note.php'; ?>
 <?= web_flash_html() ?>
 
  

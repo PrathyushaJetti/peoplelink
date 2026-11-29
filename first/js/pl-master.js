@@ -1,0 +1,152 @@
+/* PeopleLink master data: suggestions while typing for common fields on every form
+   (state, district, mandal, village, city, sub-community, gothram, native place, qualification, occupation, designation, company).
+   Values come from the central list (matrimoney/api.php?action=master_values); new values are saved by the server when a form is saved.
+   District follows the chosen State, Mandal the District, Village the Mandal, Sub-community the Community.
+   Opt out on a field with data-master="off"; force a field with data-master="district" etc. */
+(function () {
+  if (window.PLMaster) return;
+  var me = document.currentScript && document.currentScript.src;
+  var API = me ? me.replace(/\/first\/js\/pl-master\.js.*$/, "/matrimoney/api.php") : "/peoplelink/matrimoney/api.php";
+  var ALIAS = { state: "state", address_state: "state", district: "district", address_district: "district", mandal: "mandal", address_mandal: "mandal",
+    village: "village", address_village: "village", city: "city", address_city: "city", current_city: "city", event_city: "city", ad_city: "city", work_location: "city",
+    sub_community: "sub_community", subcommunity: "sub_community", gothram: "gothram", gotram: "gothram", community_gotram: "gothram",
+    native_place: "native_place", family_location: "native_place", birth_place: "native_place",
+    qualification: "qualification", education: "qualification", education_detail: "qualification", primary_education: "qualification",
+    occupation: "occupation", profession: "occupation", primary_occupation: "occupation", designation: "designation", company: "company", company_name: "company" };
+  var PARENT = { district: "state", mandal: "district", village: "mandal" };
+  var cache = {};
+
+  function fieldOf(el) {
+    if (el.dataset.master) return el.dataset.master === "off" ? null : el.dataset.master;
+    var n = (el.getAttribute("name") || "").toLowerCase(), m = n.match(/\[([a-z_]+)\]$/);
+    return ALIAS[m ? m[1] : n] || null;
+  }
+  function scope(el) { return el.form || el.closest("form, section, .modal, body"); }
+  function parentValue(el, field) {
+    var pf = PARENT[field]; if (!pf) return "";
+    var found = Array.prototype.find.call(scope(el).querySelectorAll("input, select"), function (x) { return x !== el && fieldOf(x) === pf && !x.disabled; });
+    return found ? String(found.value || "").trim() : "";
+  }
+  function communityId(el) {
+    var c = scope(el).querySelector("[name='community_id'], [name='community']");
+    if (c && /^\d+$/.test(c.value)) return c.value;
+    return (window.MAT && MAT.community && MAT.community.id) || "";
+  }
+  function fetchValues(field, parent, cid, q) {
+    var key = [field, parent, cid, q].join("|");
+    if (cache[key]) return cache[key];
+    var u = API + "?action=master_values&field=" + encodeURIComponent(field) + "&parent=" + encodeURIComponent(parent) + "&q=" + encodeURIComponent(q) + "&limit=40" + (cid ? "&community_id=" + cid : "");
+    return (cache[key] = fetch(u, { credentials: "same-origin", headers: { Accept: "application/json" } })
+      .then(function (r) { return r.json(); }).then(function (r) { return (r && r.values) || []; }).catch(function () { delete cache[key]; return []; }));
+  }
+
+  /* one shared suggestion box */
+  var box = null, cur = null, items = [], hi = -1;
+  function ensureBox() {
+    if (box) return box;
+    box = document.createElement("ul"); box.className = "plm-list"; box.setAttribute("role", "listbox"); box.hidden = true;
+    document.body.appendChild(box);
+    box.addEventListener("mousedown", function (e) { var li = e.target.closest("li[data-v]"); if (li) { e.preventDefault(); pick(li.dataset.v); } });
+    var st = document.createElement("style");
+    st.textContent = ".plm-list{position:fixed;z-index:30000;margin:0;padding:6px;list-style:none;background:#fff;border:1px solid #d7e3ec;border-radius:12px;box-shadow:0 16px 40px rgba(9,43,76,.16);max-height:260px;overflow:auto;font:14px Inter,system-ui,sans-serif}" +
+      ".plm-list[hidden]{display:none}.plm-list li{padding:8px 10px;border-radius:8px;cursor:pointer;color:#092B4C}.plm-list li.on,.plm-list li:hover{background:#eef5fc;color:#07579D}" +
+      ".plm-list li b{font-weight:700}.plm-list .plm-new{color:#6b8293;cursor:default;font-size:12.5px}.plm-list .plm-new:hover{background:none;color:#6b8293}";
+    document.head.appendChild(st);
+    window.addEventListener("scroll", place, true); window.addEventListener("resize", place);
+    return box;
+  }
+  function place() {
+    if (!box || box.hidden || !cur) return;
+    var r = cur.getBoundingClientRect();
+    if (!r.width) { close(); return; }
+    box.style.left = r.left + "px"; box.style.width = r.width + "px";
+    var below = window.innerHeight - r.bottom;
+    if (below < 200 && r.top > below) { box.style.top = ""; box.style.bottom = (window.innerHeight - r.top + 4) + "px"; }
+    else { box.style.bottom = ""; box.style.top = (r.bottom + 4) + "px"; }
+  }
+  function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+  function show(el, list, q) {
+    ensureBox(); cur = el; items = list.slice(0, 40); hi = -1;
+    var qn = q.trim().toLowerCase();
+    if (!items.length) { close(); return; }
+    var exact = items.some(function (v) { return v.toLowerCase() === qn; });
+    box.innerHTML = items.map(function (v, i) {
+      var s = esc(v), k = qn ? v.toLowerCase().indexOf(qn) : -1;
+      if (k > -1) s = esc(v.slice(0, k)) + "<b>" + esc(v.slice(k, k + qn.length)) + "</b>" + esc(v.slice(k + qn.length));
+      return "<li role='option' data-v='" + esc(v) + "' data-i='" + i + "'>" + s + "</li>";
+    }).join("") + (qn && !exact ? "<li class='plm-new'>New? Keep typing — it will be saved for everyone.</li>" : "");
+    box.hidden = false; place();
+  }
+  function close() { if (box) box.hidden = true; cur = null; items = []; hi = -1; }
+  function pick(v) {
+    if (!cur) return;
+    var el = cur; el.value = v; close();
+    el.dispatchEvent(new Event("input", { bubbles: true })); el.dispatchEvent(new Event("change", { bubbles: true }));
+  }
+  function move(d) {
+    if (!box || box.hidden || !items.length) return;
+    hi = (hi + d + items.length) % items.length;
+    box.querySelectorAll("li[data-v]").forEach(function (li, i) { li.classList.toggle("on", i === hi); if (i === hi) li.scrollIntoView({ block: "nearest" }); });
+  }
+
+  function attach(el) {
+    if (el.__plm) return;
+    var field = fieldOf(el); if (!field) return;
+    if (el.tagName === "SELECT") { if (el.dataset.master) attachSelect(el, field); return; }
+    if (el.type && !/^(text|search)$/.test(el.type)) return;
+    if (el.readOnly || el.disabled) return;
+    el.__plm = true;
+    var listId = el.getAttribute("list");
+    if (listId) { // the form already has its own suggestion list: add the central values to it
+      el.addEventListener("focus", function () {
+        var dl = document.getElementById(listId); if (!dl) return;
+        fetchValues(field, parentValue(el, field), communityId(el), "").then(function (vals) {
+          var have = {}; dl.querySelectorAll("option").forEach(function (o) { have[(o.value || "").toLowerCase()] = 1; });
+          vals.forEach(function (v) { if (!have[v.toLowerCase()]) { var o = document.createElement("option"); o.value = v; dl.appendChild(o); } });
+        });
+      });
+      return;
+    }
+    el.setAttribute("autocomplete", "off");
+    var timer = null;
+    function run() {
+      var q = el.value.trim();
+      fetchValues(field, parentValue(el, field), communityId(el), q).then(function (vals) {
+        if (document.activeElement !== el) return;
+        show(el, vals.filter(function (v) { return v.toLowerCase() !== q.toLowerCase() || vals.length > 1; }), q);
+      });
+    }
+    el.addEventListener("focus", run);
+    el.addEventListener("input", function () { clearTimeout(timer); timer = setTimeout(run, 180); });
+    el.addEventListener("blur", function () { setTimeout(function () { if (cur === el) close(); }, 150); });
+    el.addEventListener("keydown", function (e) {
+      if (cur !== el || !box || box.hidden) return;
+      if (e.key === "ArrowDown") { e.preventDefault(); move(1); }
+      else if (e.key === "ArrowUp") { e.preventDefault(); move(-1); }
+      else if (e.key === "Enter" && hi > -1) { e.preventDefault(); pick(items[hi]); }
+      else if (e.key === "Escape") close();
+    });
+  }
+  /* a select marked data-master gets the central values added as options */
+  function attachSelect(sel, field) {
+    sel.__plm = true;
+    function fill() {
+      fetchValues(field, parentValue(sel, field), communityId(sel), "").then(function (vals) {
+        var have = {}; Array.prototype.forEach.call(sel.options, function (o) { have[(o.value || o.text).toLowerCase()] = 1; });
+        var other = Array.prototype.find.call(sel.options, function (o) { return /^other/i.test(o.text) || o.value === "__other"; });
+        vals.forEach(function (v) { if (!have[v.toLowerCase()]) { var o = new Option(v, v); sel.insertBefore(o, other || null); } });
+      });
+    }
+    sel.addEventListener("focus", fill); sel.addEventListener("mousedown", fill);
+  }
+
+  function scan(root) { (root || document).querySelectorAll("input, select").forEach(attach); }
+  function start() {
+    scan(document);
+    // fields added later (e.g. "Add family member") get suggestions too
+    new MutationObserver(function (ms) { ms.forEach(function (m) { m.addedNodes.forEach(function (n) { if (n.nodeType === 1) { if (/^(INPUT|SELECT)$/.test(n.tagName)) attach(n); else scan(n); } }); }); })
+      .observe(document.body, { childList: true, subtree: true });
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start); else start();
+  window.PLMaster = { attach: attach, scan: scan, values: fetchValues };
+})();

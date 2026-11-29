@@ -5,6 +5,7 @@ require_once dirname(__DIR__, 2) . '/matrimoney/includes/bridge.php';
 pl_ensure_schema();
 
 $acUser = current_user();
+pl_registration_gate($acUser); // one-time registration fee (change password stays open)
 if (!$acUser) {
     header('Location: ' . DASHBOARD_URL . 'login.php?next=' . urlencode($_SERVER['REQUEST_URI'] ?? '/peoplelink/first/profile/my-profile.php'));
     exit;

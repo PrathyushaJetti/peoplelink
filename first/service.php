@@ -64,6 +64,7 @@
          SELECT COMMUNITY
     ====================================================== -->
 
+    <?php require_once __DIR__ . '/_member_comm.php'; if (!pl_member_comm()): /* members already belong to a community */ ?>
     <section class="pl-community-selection">
 
         <div class="pl-about-container">
@@ -164,7 +165,7 @@
                     >
 
                         <span class="pl-community-option-icon blue">
-                            <i class="fa-solid fa-users"></i>
+                            <?= pl_comm_icon(['slug' => 'aryavysya', 'name' => 'Arya Vysya'], 'inline') ?>
                         </span>
 
                         <span class="pl-community-option-text">
@@ -184,7 +185,7 @@
                     >
 
                         <span class="pl-community-option-icon green">
-                            <i class="fa-solid fa-people-group"></i>
+                            <?= pl_comm_icon(['slug' => 'reddy', 'name' => 'Reddy'], 'inline') ?>
                         </span>
 
                         <span class="pl-community-option-text">
@@ -204,7 +205,7 @@
                     >
 
                         <span class="pl-community-option-icon orange">
-                            <i class="fa-solid fa-users"></i>
+                            <?= pl_comm_icon(['slug' => 'kamma', 'name' => 'Kamma'], 'inline') ?>
                         </span>
 
                         <span class="pl-community-option-text">
@@ -224,7 +225,7 @@
                     >
 
                         <span class="pl-community-option-icon purple">
-                            <i class="fa-solid fa-people-group"></i>
+                            <?= pl_comm_icon(['slug' => 'kapu', 'name' => 'Kapu'], 'inline') ?>
                         </span>
 
                         <span class="pl-community-option-text">
@@ -244,7 +245,7 @@
                     >
 
                         <span class="pl-community-option-icon red">
-                            <i class="fa-solid fa-users"></i>
+                            <?= pl_comm_icon(['slug' => 'banjara', 'name' => 'Banjara / Lambadi'], 'inline') ?>
                         </span>
 
                         <span class="pl-community-option-text">
@@ -264,7 +265,7 @@
                     >
 
                         <span class="pl-community-option-icon green">
-                            <i class="fa-solid fa-people-group"></i>
+                            <?= pl_comm_icon(['slug' => 'yadava', 'name' => 'Yadava / Golla'], 'inline') ?>
                         </span>
 
                         <span class="pl-community-option-text">
@@ -284,7 +285,7 @@
                     >
 
                         <span class="pl-community-option-icon blue">
-                            <i class="fa-solid fa-users"></i>
+                            <?= pl_comm_icon(['slug' => 'padmashali', 'name' => 'Padmashali'], 'inline') ?>
                         </span>
 
                         <span class="pl-community-option-text">
@@ -304,7 +305,7 @@
                     >
 
                         <span class="pl-community-option-icon orange">
-                            <i class="fa-solid fa-people-group"></i>
+                            <?= pl_comm_icon(['slug' => 'goud', 'name' => 'Goud'], 'inline') ?>
                         </span>
 
                         <span class="pl-community-option-text">
@@ -320,15 +321,15 @@
                     <button
                         type="button"
                         class="pl-community-option"
-                        data-community="Chakali"
+                        data-community="Chakali/Rajaka"
                     >
 
                         <span class="pl-community-option-icon purple">
-                            <i class="fa-solid fa-users"></i>
+                            <?= pl_comm_icon(['slug' => 'chakali', 'name' => 'Chakali/Rajaka'], 'inline') ?>
                         </span>
 
                         <span class="pl-community-option-text">
-                            <strong>Chakali</strong>
+                            <strong>Chakali/Rajaka</strong>
                             <small>Community Network</small>
                         </span>
 
@@ -344,7 +345,7 @@
                     >
 
                         <span class="pl-community-option-icon red">
-                            <i class="fa-solid fa-people-group"></i>
+                            <?= pl_comm_icon(['slug' => 'mudiraj', 'name' => 'Mudiraj'], 'inline') ?>
                         </span>
 
                         <span class="pl-community-option-text">
@@ -364,7 +365,7 @@
                     >
 
                         <span class="pl-community-option-icon blue">
-                            <i class="fa-solid fa-users"></i>
+                            <?= pl_comm_icon(['slug' => 'viswakarma', 'name' => 'Viswakarma'], 'inline') ?>
                         </span>
 
                         <span class="pl-community-option-text">
@@ -417,6 +418,7 @@
     </section>
 
 
+    <?php endif; ?>
 
     <!-- =====================================================
          YOUR COMMUNITY DIGITAL SPACE
@@ -448,95 +450,96 @@
             <div class="pl-community-services-grid">
 
 
-                <div class="pl-community-service-card blue">
+                <style>a.pl-community-service-card{text-decoration:none!important;color:inherit;cursor:pointer;transition:transform .2s,box-shadow .2s}a.pl-community-service-card:hover{transform:translateY(-3px)}a.pl-community-service-card:focus-visible{outline:3px solid #1689CF;outline-offset:3px}</style>
+<a href="/peoplelink/module-4/Frontend/pages/index.php" class="pl-community-service-card blue">
                     <i class="fa-solid fa-heart"></i>
                     <strong>Matrimony</strong>
                     <span>Relationships & Matches</span>
-                </div>
+                </a>
 
 
-                <div class="pl-community-service-card green">
+                <a href="/peoplelink/first/m-f-registration/member-family-registration.php" class="pl-community-service-card green">
                     <i class="fa-solid fa-people-group"></i>
                     <strong>Family Registration</strong>
                     <span>Family Tree & Members</span>
-                </div>
+                </a>
 
 
-                <div class="pl-community-service-card orange">
+                <a href="/peoplelink/first/job/job-search-results.php?scope=community" class="pl-community-service-card orange">
                     <i class="fa-solid fa-briefcase"></i>
                     <strong>Community Jobs</strong>
                     <span>Jobs & Career Opportunities</span>
-                </div>
+                </a>
 
 
-                <div class="pl-community-service-card purple">
+                <a href="/peoplelink/first/professional-and-business-directory.php" class="pl-community-service-card purple">
                     <i class="fa-solid fa-store"></i>
                     <strong>Professionals & Businesses</strong>
                     <span>Community Directory</span>
-                </div>
+                </a>
 
 
-                <div class="pl-community-service-card red">
+                <a href="/peoplelink/first/community-leadership.php" class="pl-community-service-card red">
                     <i class="fa-solid fa-user-tie"></i>
                     <strong>Leadership Directory</strong>
                     <span>Leaders & Representatives</span>
-                </div>
+                </a>
 
 
-                <div class="pl-community-service-card blue">
+                <a href="/peoplelink/first/events-ads/events-ads-home.php" class="pl-community-service-card blue">
                     <i class="fa-solid fa-calendar-days"></i>
                     <strong>Events</strong>
                     <span>Programs & Celebrations</span>
-                </div>
+                </a>
 
 
-                <div class="pl-community-service-card orange">
+                <a href="/peoplelink/first/events-ads/events-ads-listings.php?type=ad" class="pl-community-service-card orange">
                     <i class="fa-solid fa-bullhorn"></i>
                     <strong>Advertisements</strong>
                     <span>Community Promotions</span>
-                </div>
+                </a>
 
 
-                <div class="pl-community-service-card green">
+                <a href="/peoplelink/first/marketplace/marketplace-home.php" class="pl-community-service-card green">
                     <i class="fa-solid fa-house"></i>
                     <strong>Property & Marketplace</strong>
                     <span>Listings & Opportunities</span>
-                </div>
+                </a>
 
 
-                <div class="pl-community-service-card purple">
+                <a href="/peoplelink/first/community/support-requests.php?category=education" class="pl-community-service-card purple">
                     <i class="fa-solid fa-graduation-cap"></i>
                     <strong>Education Support</strong>
                     <span>Education Opportunities</span>
-                </div>
+                </a>
 
 
-                <div class="pl-community-service-card red">
+                <a href="/peoplelink/first/community/support-requests.php?category=emergency" class="pl-community-service-card red">
                     <i class="fa-solid fa-kit-medical"></i>
                     <strong>Emergency Support</strong>
                     <span>Approved Support Requests</span>
-                </div>
+                </a>
 
 
-                <div class="pl-community-service-card blue">
+                <a href="/peoplelink/first/near-me/near-me.php" class="pl-community-service-card blue">
                     <i class="fa-solid fa-location-dot"></i>
                     <strong>Near Me</strong>
                     <span>Useful Nearby Services</span>
-                </div>
+                </a>
 
 
-                <div class="pl-community-service-card green">
+                <a href="/peoplelink/first/events-ads/events-ads-home.php" class="pl-community-service-card green">
                     <i class="fa-solid fa-video"></i>
                     <strong>Live Streaming</strong>
                     <span>Community Live Events</span>
-                </div>
+                </a>
 
 
-                <div class="pl-community-service-card orange">
+                <a href="/peoplelink/first/profile/notifications.php" class="pl-community-service-card orange">
                     <i class="fa-solid fa-bell"></i>
                     <strong>Notifications</strong>
                     <span>Important Community Updates</span>
-                </div>
+                </a>
 
             </div>
 
@@ -925,3 +928,6 @@
 
 
 <?php include('footer.php'); ?>
+<script>/* plSelIcon: the selected-community box shows the icon of the community the visitor picks */
+document.addEventListener('click', function (e) { var c = e.target.closest('[data-community]'); if (!c) return; var i = c.querySelector('i'), box = document.querySelector('.selected-icon'); if (i && box) box.innerHTML = i.outerHTML; });
+</script>

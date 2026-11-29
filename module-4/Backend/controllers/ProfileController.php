@@ -138,5 +138,7 @@ pl_action('mat_register', function ($x) {
     }
     $_SESSION['mat_signup'] = ['profile_created_by' => $forMap[$for], 'gender' => $gender, 'full_name' => $name, 'date_of_birth' => $dob,
         'religion' => $in('religion'), 'mother_tongue' => $in('mother_tongue')];
-    return ['message' => 'Account created.', 'next' => MAT_URL . 'profile-form.php?first=1'];
+    $next = MAT_URL . 'profile-form.php?first=1';
+    if (!empty($r['registration_fee_due'])) $next = PL_REG_FEE_PAGE . '?next=' . urlencode($next); // pay the one-time fee first
+    return ['message' => 'Account created.', 'next' => $next];
 }, true, true);

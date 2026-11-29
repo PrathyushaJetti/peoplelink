@@ -42,7 +42,8 @@
         "<b class='ms-q'>Email</b><div class='ml-row'><input name='email' type='email' autocomplete='email' placeholder='Email address'></div>" +
         "<b class='ms-q'>Create password</b><div class='ml-row ml-pw'><input name='password' type='password' autocomplete='new-password' placeholder='At least 8 characters, letters and numbers'><button type='button' class='ml-eye' aria-label='Show password'><i class='fa-regular fa-eye'></i></button></div>" +
         "<div class='ml-row'><input name='confirm' type='password' autocomplete='new-password' placeholder='Confirm password'></div>" +
-        "<small class='ms-note'><i class='fa-solid fa-lock'></i> Your mobile number is shown only to members you choose to connect with.</small></div>" +
+        "<small class='ms-note'><i class='fa-solid fa-lock'></i> Your mobile number is shown only to members you choose to connect with.</small>" +
+        (M.regFee ? "<div class='ms-fee'><b>One-time registration fee ₹" + esc(M.regFee) + "</b><span>Paid once after sign-up. <em>FREE – No Additional Charges:</em> " + esc((M.freeServices || []).join(", ")) + ".</span></div>" : "") + "</div>" +
       "<p class='ml-err' role='alert' hidden></p>" +
       "<div class='ms-btns'><button type='button' class='ml-alt ms-back-btn' hidden><i class='fa-solid fa-arrow-left'></i> Back</button><button class='ml-go ms-next' type='submit'>Continue</button></div>" +
       "</form>" +

@@ -2703,3 +2703,6 @@ i:last-child {
     .pl-header-actions .pl-download-button { display: none !important; }
     .pl-logo-image { width: 170px !important; }
 }
+
+/* job pages: the site text font for anything a page does not style itself (never the browser serif) */
+body { font-family: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif; }

@@ -51,7 +51,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $r = web_call($editJob ? 'jobs_update' : 'jobs_create', array_map(fn($v) => is_string($v) ? trim($v) : $v, $map) + ['csrf' => $_POST['csrf']] + ($editJob ? ['id' => $editId] : []), true);
         if (!empty($r['error'])) {
             $errors[] = $r['error'];
-            if (($r['code'] ?? '') === 'PACKAGE_REQUIRED') $errors[] = 'Buy a Global Job Package, or post it as a Community Job.';
+            if (($r['code'] ?? '') === 'PACKAGE_REQUIRED') $errors[] = 'This global job could not be posted. Please try again or post it as a Community Job.';
         } else {
             $success = true;
             $it = $r['item'] ?? [];
@@ -214,7 +214,7 @@ if ($editJob && $_SERVER['REQUEST_METHOD'] !== 'POST') {
                         <div class="pj-field"><label for="community_id">Selected Community <span>*</span></label><select id="community_id" name="community_id" disabled><option selected><?= h($webComm['name']) ?></option></select><small>Community jobs are posted to your selected community. <a href="/peoplelink/first/community-page.php">Change community</a></small></div>
                         <div class="pj-community-preview"><i class="fa-solid fa-users"></i><span>Community label preview<strong id="communityNamePreview"><?= h($webComm['name']) ?></strong></span></div>
                     </div>
-                    <div class="pj-global-notice" id="globalNotice" hidden><i class="fa-solid fa-earth-asia"></i><div><strong>Global visibility selected</strong><p>This job can appear across PeopleLink. Posting a global job uses one post from your Global Job Package. <a href="global-job-packages.php">View packages</a></p></div></div>
+                    <div class="pj-global-notice" id="globalNotice" hidden><i class="fa-solid fa-earth-asia"></i><div><strong>Global visibility selected</strong><p>This job can appear across PeopleLink. Global jobs are <strong>FREE – No Additional Charges</strong> for registered members.</p></div></div>
                 </section>
 
                 <section class="pj-form-card">

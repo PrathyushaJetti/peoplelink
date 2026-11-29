@@ -39,7 +39,7 @@ function pl_need_column(string $table, string $col, string $type): void { $GLOBA
 function pl_need_table(string $name, string $sql): void { $GLOBALS['PL_TABLES'][$name] = $sql; }
 
 function pl_ensure_schema(): void {
-    $sig = md5(json_encode([$GLOBALS['PL_SCHEMA'], array_keys($GLOBALS['PL_TABLES'])]));
+    $sig = md5(json_encode([$GLOBALS['PL_SCHEMA'], array_keys($GLOBALS['PL_TABLES']), PL_MIGRATIONS_VERSION]));
     if (($_SESSION['pl_schema'] ?? '') === $sig) return;
     // one marker file per schema version, so new visitors do not re-check every table
     $mark = __DIR__ . '/../uploads/.schema-' . $sig;
@@ -49,6 +49,7 @@ function pl_ensure_schema(): void {
         $have = array_column(rows("SHOW COLUMNS FROM $table"), 'Field');
         foreach ($cols as $col => $type) if (!in_array($col, $have, true)) db()->exec("ALTER TABLE $table ADD COLUMN $col $type");
     }
+    pl_run_migrations(); // one-time data changes (includes/migrations.php)
     $_SESSION['pl_schema'] = $sig;
     @touch($mark);
 }
@@ -58,7 +59,9 @@ function pl_community_by(string $v): ?array {
     if ($v === '') return null;
     $slug = strtolower(trim(preg_replace('/[^a-z0-9]+/i', '-', $v), '-'));
     $flat = str_replace('-', '', $slug); // "arya-vysya" and "aryavysya" are the same community
-    return rows("SELECT * FROM communities WHERE is_active=1 AND (slug=? OR slug=? OR REPLACE(slug,'-','')=? OR LOWER(name)=LOWER(?)) LIMIT 1", [$v, $slug, $flat, $v])[0] ?? null;
+    $c = rows("SELECT * FROM communities WHERE is_active=1 AND (slug=? OR slug=? OR REPLACE(slug,'-','')=? OR LOWER(name)=LOWER(?)) LIMIT 1", [$v, $slug, $flat, $v])[0] ?? null;
+    if (!$c && isset(PL_COMMUNITY_ALIASES[$flat])) $c = pl_community_by(PL_COMMUNITY_ALIASES[$flat]); // merged communities (?c=rajaka)
+    return $c;
 }
 
 function pl_resolve_community(?int $uid = null): ?array {
@@ -636,3 +639,7 @@ function pl_remove_device_token(int $uid, string $token): array {
 }
 
 require_once __DIR__ . '/modules.php';
+require_once __DIR__ . '/registration_fee.php';
+require_once __DIR__ . '/master_data.php';
+require_once __DIR__ . '/migrations.php';
+require_once __DIR__ . '/community_icons.php';

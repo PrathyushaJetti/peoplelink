@@ -3,6 +3,7 @@
 require_once dirname(__DIR__) . '/matrimoney/includes/bridge.php';
 pl_ensure_schema();
 $chUser = current_user();
+pl_registration_gate($chUser); // one-time registration fee
 $chComm = pl_resolve_community($chUser ? (int)$chUser['id'] : null);
 if (!$chComm) { header('Location: community-page.php?next=' . urlencode('/peoplelink/first/community-home.php')); exit; } // no community chosen yet: pick one first
 $chCid = (int)$chComm['id']; $chSlug = $chComm['slug']; $chName = $chComm['name'];
@@ -12,7 +13,7 @@ $chE = fn($v) => htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8');
 $U = [
     'about' => 'community-page.php' . $chQ, 'matrimony' => '/peoplelink/module-4/Frontend/pages/index.php' . $chQ,
     'family' => 'family-tree.php' . $chQ, 'jobs' => 'job/jobs-home.php' . $chQ, 'directory' => 'professional-and-business-directory.php' . $chQ,
-    'marketplace' => 'marketplace/marketplace-home.php' . $chQ, 'events' => 'events-ads.php' . $chQ, 'support' => 'community/community-support.php' . $chQ,
+    'marketplace' => 'marketplace/marketplace-home.php' . $chQ, 'events' => 'events-ads/events-ads-home.php' . $chQ, 'support' => 'community/community-support.php' . $chQ,
     'leaders' => 'community-leadership.php' . $chQ, 'register' => '/peoplelink/matrimoney/signup.php?next=' . urlencode('/peoplelink/first/community-home.php' . $chQ),
     'profile' => $chUser ? 'profile/edit-profile.php' : '/peoplelink/matrimoney/login.php?next=' . urlencode('/peoplelink/first/profile/edit-profile.php'),
     'family_reg' => 'm-f-registration/member-family-registration.php' . $chQ,
@@ -60,7 +61,7 @@ include('header.php');
                 <div class="pl-hero-text">
 
                     <div class="pl-small-label">
-                        <span></span>
+                        <?= pl_comm_icon($chComm, 'inline') ?>
                         <?= $chE(strtoupper($chName)) ?> COMMUNITY
                     </div>
 
@@ -240,7 +241,7 @@ include('header.php');
 
             <div class="pl-quick-wrapper">
 
-                <a href="#matrimony" class="pl-quick-item">
+                <a href="<?= $chE($U['matrimony']) ?>" class="pl-quick-item">
 
                     <div class="quick-icon red">
                         <i class="bi bi-heart-fill"></i>
@@ -251,7 +252,7 @@ include('header.php');
                 </a>
 
 
-                <a href="#family" class="pl-quick-item">
+                <a href="<?= $chE($U['family']) ?>" class="pl-quick-item">
 
                     <div class="quick-icon green">
                         <i class="bi bi-diagram-3-fill"></i>
@@ -262,7 +263,7 @@ include('header.php');
                 </a>
 
 
-                <a href="#jobs" class="pl-quick-item">
+                <a href="<?= $chE($U['jobs']) ?>" class="pl-quick-item">
 
                     <div class="quick-icon blue">
                         <i class="bi bi-briefcase-fill"></i>
@@ -273,7 +274,7 @@ include('header.php');
                 </a>
 
 
-                <a href="#professionals" class="pl-quick-item">
+                <a href="<?= $chE($U['directory']) ?>" class="pl-quick-item">
 
                     <div class="quick-icon purple">
                         <i class="bi bi-person-badge-fill"></i>
@@ -284,7 +285,7 @@ include('header.php');
                 </a>
 
 
-                <a href="#marketplace" class="pl-quick-item">
+                <a href="<?= $chE($U['marketplace']) ?>" class="pl-quick-item">
 
                     <div class="quick-icon orange">
                         <i class="bi bi-shop-window"></i>
@@ -295,7 +296,7 @@ include('header.php');
                 </a>
 
 
-                <a href="#events" class="pl-quick-item">
+                <a href="<?= $chE($U['events']) ?>" class="pl-quick-item">
 
                     <div class="quick-icon pink">
                         <i class="bi bi-calendar-heart-fill"></i>
@@ -306,7 +307,7 @@ include('header.php');
                 </a>
 
 
-                <a href="#support" class="pl-quick-item">
+                <a href="<?= $chE($U['support']) ?>" class="pl-quick-item">
 
                     <div class="quick-icon teal">
                         <i class="bi bi-life-preserver"></i>
@@ -1169,4 +1170,12 @@ include('header.php');
 </div>
 
 
+<script>
+/* every service card opens its service: a click anywhere on the card follows the card's own link */
+document.querySelectorAll(".pl-service-card").forEach(function (card) {
+    var link = card.querySelector("a[href]:not([href^='#'])"); if (!link) return;
+    card.style.cursor = "pointer";
+    card.addEventListener("click", function (e) { if (e.target.closest("a, button, input, select, textarea")) return; window.location.href = link.href; });
+});
+</script>
 <?php include('footer.php'); ?>

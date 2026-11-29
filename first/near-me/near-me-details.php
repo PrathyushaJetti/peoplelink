@@ -7,7 +7,7 @@ $ndLng = is_numeric($_GET['lng'] ?? null) ? (float)$_GET['lng'] : null;
 $ndRes = $ndId ? web_call('nearme_details', array_filter(['id' => $ndId, 'lat' => $ndLat, 'lng' => $ndLng], fn($v) => $v !== null)) : ['error' => 'missing'];
 if (!empty($ndRes['error'])) {
     flash($webUser ? 'This listing is not available.' : 'Please login to view this listing.', 'error');
-    header('Location: ' . ($webUser ? 'near-me.php' : DASHBOARD_URL . 'login.php?next=' . urlencode($_SERVER['REQUEST_URI'] ?? ''))); exit;
+    header('Location: ' . ($webUser ? 'near-me.php' : DASHBOARD_URL . 'signup.php?next=' . urlencode($_SERVER['REQUEST_URI'] ?? ''))); exit;
 }
 $nd = web_dir_card($ndRes['item']);
 $ndX = is_array($nd['details'] ?? null) ? $nd['details'] : [];

@@ -5,7 +5,7 @@ $mdId = (int)($_GET['id'] ?? 0);
 $mdRes = $mdId ? web_call('marketplace_details', ['id' => $mdId]) : ['error' => 'missing'];
 if (!empty($mdRes['error'])) {
     flash($webUser ? 'This listing is not available. It may have been removed or belong to another community.' : 'Please login to view this listing.', 'error');
-    header('Location: ' . ($webUser ? 'marketplace-search-results.php' : DASHBOARD_URL . 'login.php?next=' . urlencode($_SERVER['REQUEST_URI'] ?? ''))); exit;
+    header('Location: ' . ($webUser ? 'marketplace-search-results.php' : DASHBOARD_URL . 'signup.php?next=' . urlencode($_SERVER['REQUEST_URI'] ?? ''))); exit;
 }
 $m = web_mp_card($mdRes['item']);
 $mdImages = array_values(array_filter(array_map(fn($i) => is_array($i) ? ($i['url'] ?? null) : $i, (array)($m['images'] ?? []))));

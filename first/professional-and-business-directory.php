@@ -332,26 +332,7 @@ include 'header.php'; ?>
                             Community
                         </label>
 
-                        <select id="communityFilter">
-
-                            <option value="">
-                                All Communities
-                            </option>
-
-                            <option>Arya Vysya</option>
-                            <option>Reddy</option>
-                            <option>Kamma</option>
-                            <option>Kapu</option>
-                            <option>Banjara</option>
-                            <option>Yadava</option>
-                            <option>Padmashali</option>
-                            <option>Goud</option>
-                            <option>Chakali</option>
-                            <option>Mudiraj</option>
-                            <option>Viswakarma</option>
-                            <option>Other Communities</option>
-
-                        </select>
+                        <select id="communityFilter" disabled><option value="" selected><?= h($webComm['name'] ?? 'Your community') ?></option></select>
 
                     </div>
 
@@ -912,7 +893,7 @@ include 'header.php'; ?>
                             <i class="bi bi-people-fill"></i>
 
                             <span>
-                                Arya Vysya Directory
+                                <?= h($webComm['name'] ?? 'Community') ?> Directory
                             </span>
 
                             <small>
