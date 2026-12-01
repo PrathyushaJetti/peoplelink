@@ -332,10 +332,10 @@ function pl_admin_manage(string $key, array $user, array $comm): void {
 function pl_admin_row_actions(array $E, array $r, bool $compact = true): string {
     $id = (int)$r['id']; $k = $E['key']; $st = $r[$E['status_col']] ?? '';
     // list rows (compact): icon buttons with a hover label so the table fits on laptop screens; the View page shows full buttons
-    $lb = fn(string $ic, string $text) => $compact ? icon($ic) : icon($ic) . ' ' . $text;
+    $lb = fn(string $ic, string $text) => icon($ic) . ' ' . $text;
     $tip = fn(string $html, string $text) => $compact ? preg_replace('/<(button|a) class="/', '<$1 title="' . e($text) . '" aria-label="' . e($text) . '" class="', $html, 1) : $html;
     $h = '<div class="actions' . ($compact ? ' compact' : '') . '">';
-    if ($compact) $h .= $tip('<a class="btn btn-sm btn-line" href="' . e(pl_url(['e' => $k, 'view' => $id])) . '">' . icon('fa-eye') . '</a>', 'View');
+    if ($compact) $h .= $tip('<a class="btn btn-sm btn-line" href="' . e(pl_url(['e' => $k, 'view' => $id])) . '">' . icon('fa-eye') . ' View</a>', 'View');
     if (array_slice($E['statuses'], 0, 3) === ['pending', 'approved', 'rejected']) {
         if ($st !== 'approved' && $st !== 'closed' && $st !== 'draft') $h .= $tip(pl_btn($k, $id, 'approve', $lb('fa-check', $st === 'suspended' ? 'Reactivate' : 'Approve'), 'btn-blue'), $st === 'suspended' ? 'Reactivate' : 'Approve');
         if ($st !== 'rejected' && $st !== 'closed' && $st !== 'draft') $h .= $tip(!empty($E['reject_reason'])
@@ -350,10 +350,10 @@ function pl_admin_row_actions(array $E, array $r, bool $compact = true): string 
         $h .= '</select></form>';
     }
     $h .= $r[$E['active_col']]
-        ? $tip(pl_btn($k, $id, 'deactivate', $compact ? icon('fa-power-off') : 'Deactivate', 'btn-orange', 'Deactivate this ' . strtolower($E['label']) . '?'), 'Deactivate')
-        : $tip(pl_btn($k, $id, 'activate', $compact ? icon('fa-toggle-on') : 'Activate', 'btn-line'), 'Activate');
+        ? $tip(pl_btn($k, $id, 'deactivate', $compact ? icon('fa-power-off') . ' Deactivate' : 'Deactivate', 'btn-orange', 'Deactivate this ' . strtolower($E['label']) . '?'), 'Deactivate')
+        : $tip(pl_btn($k, $id, 'activate', $compact ? icon('fa-toggle-on') . ' Activate' : 'Activate', 'btn-line'), 'Activate');
     if ($E['featured'] && !$compact) $h .= $r['is_featured'] ? pl_btn($k, $id, 'unfeature', icon('fa-star') . ' Unfeature', 'btn-line') : pl_btn($k, $id, 'feature', icon('fa-star') . ' Feature', 'btn-line');
-    $h .= $tip('<a class="btn btn-sm btn-line" href="' . e(pl_url(['e' => $k, 'edit' => $id])) . '">' . icon('fa-pen') . ($compact ? '' : ' Edit') . '</a>', 'Edit');
+    $h .= $tip('<a class="btn btn-sm btn-line" href="' . e(pl_url(['e' => $k, 'edit' => $id])) . '">' . icon('fa-pen') . ' Edit</a>', 'Edit');
     if (!$compact) $h .= pl_btn($k, $id, 'delete', icon('fa-trash') . ' Delete', 'btn-red', 'Delete this ' . strtolower($E['label']) . ' permanently? This cannot be undone.');
     return $h . '</div>';
 }
@@ -362,7 +362,8 @@ function pl_admin_table(array $E, array $list, bool $showComm, bool $actions = t
     if (!$list) return '<div class="empty">' . icon($E['icon'], 'big') . 'No ' . e(strtolower($E['plural'])) . ' found.' . (!empty($E['empty_hint']) ? '<br><small style="display:block;margin-top:6px;opacity:.75">' . e($E['empty_hint']) . '</small>' : '') . '</div>';
     $ctx = ['parents' => pl_parent_titles($E, $list)];
     $covers = pl_ent_covers($E, array_column($list, 'id'));
-    $h = '<div class="tw"><table class="rt"><thead><tr><th>' . e($E['label']) . '</th>';
+    $cols = 3 + count($E['list']) + ($showComm ? 1 : 0) + ($E['statuses'] ? 1 : 0) + ($actions ? 1 : 0);
+    $h = '<div class="tw"><table class="rt' . ($cols >= 9 ? ' many' : '') . '"><thead><tr><th>' . e($E['label']) . '</th>';
     foreach ($E['list'] as $c) $h .= '<th>' . e($E['fields'][$c]['label'] ?? pl_status_label($c)) . '</th>';
     if ($showComm) $h .= '<th>Community</th>';
     $h .= ($E['statuses'] ? '<th>Status</th>' : '') . '<th class="col-opt">Visibility</th><th class="col-opt">Created</th>' . ($actions ? '<th>Actions</th>' : '') . '</tr></thead><tbody>';

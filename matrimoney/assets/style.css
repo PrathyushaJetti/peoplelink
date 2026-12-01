@@ -187,20 +187,19 @@ body.receipt{display:grid;place-items:center;padding:30px 16px}.rc{background:#f
 @media print{body.receipt{background:#fff;padding:0}.rc{box-shadow:none}.rc .btn{display:none}}
 @media(max-width:640px){.kv{grid-template-columns:1fr}.hrow{grid-template-columns:1fr auto}.hrow .hb{grid-column:1/-1;order:3}}
 
-/* admin lists: icon-only row actions in one line (labels on hover) and fewer columns on laptop screens */
-.actions.compact{flex-wrap:nowrap;gap:5px}
-.actions.compact .btn{padding:7px 9px;min-width:32px;justify-content:center}
-.actions.compact form.inline{display:inline-flex}
-@media(min-width:769px) and (max-width:1440px){.rt .col-opt{display:none}}
-@media(max-width:768px){.actions.compact{flex-wrap:wrap;justify-content:flex-end}}
-/* admin lists switch to cards whenever the list area is narrow (laptop with sidebar, tablet, phone) */
-.actions.compact{flex-wrap:wrap;max-width:118px}
+/* admin lists: small buttons with icon + name, two per row; fewer columns when space is tight;
+   cards on tablets / phones and for wide tables (9+ columns) on laptops */
+.actions.compact{display:grid;grid-template-columns:repeat(2,max-content);gap:6px;justify-content:start}
+.actions.compact .btn{padding:6px 10px;font-size:.76rem;white-space:nowrap;justify-content:flex-start;gap:6px}
+.actions.compact form.inline{display:block}
+.actions.compact form.inline .btn{width:100%}
 .tw{container-type:inline-size}
+@container (max-width: 1600px){.rt .col-opt{display:none}}
 @container (max-width: 1000px){
   .rt thead{display:none}
   .rt,.rt tbody,.rt td{display:block;width:100%}
   .rt tbody{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:14px}
-  .rt tr{display:block;border:1px solid var(--line);border-radius:14px;padding:6px 14px 8px;background:#fff;box-shadow:0 6px 18px rgba(9,43,76,.05)}
+  .rt tr{display:block;border:1px solid var(--line);border-radius:14px;padding:6px 14px 10px;background:#fff;box-shadow:0 6px 18px rgba(9,43,76,.05)}
   .rt td{display:flex;justify-content:space-between;align-items:center;gap:12px;text-align:right;border:0;padding:8px 0;border-bottom:1px dashed var(--line)}
   .rt td:last-child{border-bottom:0}
   .rt td:before{content:attr(data-label);color:var(--muted);font-size:.7rem;text-transform:uppercase;letter-spacing:.06em;font-weight:700;text-align:left;flex:none}
@@ -208,5 +207,24 @@ body.receipt{display:grid;place-items:center;padding:30px 16px}.rc{background:#f
   .rt td:first-child:before{display:none}
   .rt td.col-opt{display:flex}
   .rt .person{min-width:0}
-  .actions.compact{max-width:none;justify-content:flex-end}
+  .rt td[data-label="Actions"]{display:block}
+  .rt td[data-label="Actions"]:before{display:block;margin-bottom:8px}
+  .actions.compact{grid-template-columns:repeat(2,1fr)}
+  .actions.compact .btn{justify-content:center}
+}
+@container (min-width: 1001px) and (max-width: 1350px){
+  .rt.many thead{display:none}
+  .rt.many,.rt.many tbody,.rt.many td{display:block;width:100%}
+  .rt.many tbody{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:14px}
+  .rt.many tr{display:block;border:1px solid var(--line);border-radius:14px;padding:6px 14px 10px;background:#fff;box-shadow:0 6px 18px rgba(9,43,76,.05)}
+  .rt.many td{display:flex;justify-content:space-between;align-items:center;gap:12px;text-align:right;border:0;padding:8px 0;border-bottom:1px dashed var(--line)}
+  .rt.many td:last-child{border-bottom:0}
+  .rt.many td:before{content:attr(data-label);color:var(--muted);font-size:.7rem;text-transform:uppercase;letter-spacing:.06em;font-weight:700;text-align:left;flex:none}
+  .rt.many td:first-child{display:block;text-align:left;padding:10px 0}
+  .rt.many td:first-child:before{display:none}
+  .rt.many td.col-opt{display:flex}
+  .rt.many td[data-label="Actions"]{display:block}
+  .rt.many td[data-label="Actions"]:before{display:block;margin-bottom:8px}
+  .rt.many .actions.compact{grid-template-columns:repeat(2,1fr)}
+  .rt.many .actions.compact .btn{justify-content:center}
 }
