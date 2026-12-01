@@ -19,8 +19,38 @@ $sales = rows("SELECT package_name, COUNT(*) n, SUM(amount) s FROM transactions 
 $revenue = array_sum(array_column($sales, 's'));
 $smax = max(1, $byStatus ? max($byStatus) : 1); $cmax = max(1, $byCat ? max($byCat) : 1);
 
+// Jobs dashboard (specification 44): jobs by status, community vs global, active packages
+$jobs = rows("SELECT j.status, j.is_active, j.closing_date, j.visibility_type, j.deleted_at FROM jobs j WHERE $jw", $ja);
+$jc = ['total' => 0, 'active' => 0, 'community' => 0, 'global' => 0, 'pending' => 0, 'rejected' => 0, 'closed' => 0, 'expired' => 0, 'suspended' => 0, 'draft' => 0];
+foreach ($jobs as $r) {
+    if ($r['deleted_at']) continue;
+    $jc['total']++; $jc[$r['visibility_type'] === 'global' ? 'global' : 'community']++;
+    $ps = pl_job_public_status($r + ['id' => 0]);
+    $key = ['pending_approval' => 'pending', 'inactive' => 'suspended'][$ps] ?? $ps;
+    if (isset($jc[$key])) $jc[$key]++;
+}
+$activePk = (int)scalar("SELECT COUNT(*) FROM user_packages WHERE $tw AND status='active' AND expires_at > NOW()", $ta);
+
 render_header('Jobs Reports', 'auto', $user, $comm); ?>
 <div class="tabs anim"><a class="<?= $all ? '' : 'on' ?>" href="jobs-reports.php"><?= e($comm['name']) ?> + global jobs</a><a class="<?= $all ? 'on' : '' ?>" href="jobs-reports.php?cf=all">All communities</a></div>
+<?= pl_stat_cards([
+    ['Total jobs', $jc['total'], 'fa-briefcase'],
+    ['Active jobs', $jc['active'], 'fa-circle-check'],
+    ['Community jobs', $jc['community'], 'fa-users'],
+    ['Global jobs', $jc['global'], 'fa-earth-asia'],
+]) ?>
+<?= pl_stat_cards([
+    ['Pending approval', $jc['pending'], 'fa-hourglass-half'],
+    ['Rejected', $jc['rejected'], 'fa-xmark'],
+    ['Closed', $jc['closed'], 'fa-lock'],
+    ['Expired', $jc['expired'], 'fa-calendar-xmark'],
+]) ?>
+<?= pl_stat_cards([
+    ['Suspended', $jc['suspended'], 'fa-ban'],
+    ['Drafts', $jc['draft'], 'fa-floppy-disk'],
+    ['Active job packages', $activePk, 'fa-gift'],
+    ['Selected candidates', (int)($byStatus['selected'] ?? 0), 'fa-user-check'],
+]) ?>
 <?= pl_stat_cards([
     ['Applications', array_sum($byStatus), 'fa-inbox'],
     ['Shortlisted', (int)($byStatus['shortlisted'] ?? 0), 'fa-user-check'],

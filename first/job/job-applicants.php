@@ -16,7 +16,7 @@ if (!empty($res['error'])) { flash($res['error'], 'error'); header('Location: my
 $apps = $res['items'] ?? [];
 $counts = $res['counts'] ?? [];
 $curJob = null; foreach ($myJobs as $j) if ((int)$j['id'] === $jobId) $curJob = $j;
-$stClass = ['applied' => 'pending', 'viewed' => 'draft', 'shortlisted' => 'active', 'rejected' => 'rejected', 'closed' => 'closed'];
+$stClass = ['applied' => 'pending', 'viewed' => 'draft', 'shortlisted' => 'active', 'selected' => 'selected', 'rejected' => 'rejected', 'closed' => 'closed'];
 $methodLabel = ['in_app' => 'PeopleLink', 'email' => 'Email', 'whatsapp' => 'WhatsApp'];
 ?>
 <!DOCTYPE html>
@@ -88,7 +88,7 @@ $methodLabel = ['in_app' => 'PeopleLink', 'email' => 'Email', 'whatsapp' => 'Wha
 
      <link
         rel="stylesheet"
-        href="my-posted-jobs.css"
+        href="my-posted-jobs.css?v=2"
     >
 
         <link
@@ -143,8 +143,8 @@ $methodLabel = ['in_app' => 'PeopleLink', 'email' => 'Email', 'whatsapp' => 'Wha
                 <?php if (trim((string)$a['cover_letter']) !== ''): ?><p style="margin:12px 0 0;white-space:pre-line;color:#475569"><?= h($a['cover_letter']) ?></p><?php endif; ?>
                 <div class="mpj-card-actions">
                     <?php if (!empty($a['has_resume'])): ?><a class="mpj-btn small outline" href="<?= h(DASHBOARD_URL . 'api.php?action=jobs_resume_download&application_id=' . (int)$a['id']) ?>"><i class="fa-solid fa-download"></i> Resume<?= $a['resume_name'] ? ' (' . h($a['resume_name']) . ')' : '' ?></a><?php else: ?><span class="mpj-btn small outline" aria-disabled="true">No resume attached</span><?php endif; ?>
-                    <?php foreach (['shortlisted' => ['fa-star', 'Shortlist', 'package'], 'rejected' => ['fa-xmark', 'Reject', 'soft'], 'viewed' => ['fa-eye', 'Mark viewed', 'outline']] as $to => [$ic, $lbl, $cls]): if ($to === $st || ($to === 'viewed' && $st !== 'applied')) continue; ?>
-                    <form method="post"<?= $to === 'rejected' ? ' data-confirm="Reject this applicant? They will be notified."' : '' ?>><?= web_csrf_field() ?><input type="hidden" name="do" value="status"><input type="hidden" name="id" value="<?= (int)$a['id'] ?>"><input type="hidden" name="status" value="<?= $to ?>"><button class="mpj-btn small <?= $cls ?>" type="submit"><i class="fa-solid <?= $ic ?>"></i> <?= $lbl ?></button></form>
+                    <?php foreach (['shortlisted' => ['fa-star', 'Shortlist', 'package'], 'selected' => ['fa-circle-check', 'Select', 'primary'], 'rejected' => ['fa-xmark', 'Reject', 'soft'], 'viewed' => ['fa-eye', 'Mark viewed', 'outline']] as $to => [$ic, $lbl, $cls]): if ($to === $st || ($to === 'viewed' && $st !== 'applied') || ($to === 'shortlisted' && $st === 'selected')) continue; ?>
+                    <form method="post"<?= $to === 'rejected' ? ' data-confirm="Reject this applicant? They will be notified."' : ($to === 'selected' ? ' data-confirm="Mark this applicant as selected? They will be notified."' : '') ?>><?= web_csrf_field() ?><input type="hidden" name="do" value="status"><input type="hidden" name="id" value="<?= (int)$a['id'] ?>"><input type="hidden" name="status" value="<?= $to ?>"><button class="mpj-btn small <?= $cls ?>" type="submit"><i class="fa-solid <?= $ic ?>"></i> <?= $lbl ?></button></form>
                     <?php endforeach; ?>
                 </div>
             </article>

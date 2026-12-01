@@ -5,7 +5,7 @@ web_require_login();
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $act = (string)($_POST['do'] ?? '');
-    $allowed = ['close' => 'jobs_close', 'delete' => 'jobs_delete', 'renew' => 'jobs_renew'];
+    $allowed = ['close' => 'jobs_close', 'delete' => 'jobs_delete', 'renew' => 'jobs_renew', 'submit' => 'jobs_submit'];
     if (isset($allowed[$act])) web_post($allowed[$act], 'my-posted-jobs.php' . (isset($_GET['tab']) ? '?tab=' . urlencode($_GET['tab']) : ''));
 }
 
@@ -19,16 +19,16 @@ if ($items) {
     foreach (rows("SELECT job_id, apply_method, COUNT(*) n FROM jobs_applications WHERE job_id IN ($ids) GROUP BY job_id, apply_method") as $r)
         $counts[(int)$r['job_id']][$r['apply_method']] = (int)$r['n'];
 }
+/* tab key + label from the backend status (draft, pending_approval, active, rejected, closed, expired, suspended, inactive) */
 function mpj_state(array $j): array {
-    $st = $j['status'] ?? 'pending';
-    if ($st === 'approved' && !empty($j['expired'])) return ['expired', 'Expired'];
-    return [['approved' => 'active', 'pending' => 'pending', 'rejected' => 'rejected', 'closed' => 'closed'][$st] ?? 'draft',
-            ['approved' => 'Active', 'pending' => 'Pending Approval', 'rejected' => 'Rejected', 'closed' => 'Closed'][$st] ?? ucfirst($st)];
+    $p = $j['status_public'] ?? 'pending_approval';
+    $key = ['pending_approval' => 'pending', 'inactive' => 'suspended'][$p] ?? $p;
+    return [$key, ['draft' => 'Draft', 'pending' => 'Pending Approval', 'active' => 'Active', 'rejected' => 'Rejected', 'closed' => 'Closed', 'expired' => 'Expired', 'suspended' => $p === 'inactive' ? 'Inactive' : 'Suspended'][$key] ?? ucfirst($key)];
 }
 $tab = (string)($_GET['tab'] ?? 'all');
 $q = trim((string)($_GET['q'] ?? ''));
 $type = (string)($_GET['type'] ?? 'all');
-$stats = ['all' => 0, 'active' => 0, 'pending' => 0, 'closed' => 0, 'expired' => 0, 'rejected' => 0];
+$stats = ['all' => 0, 'active' => 0, 'pending' => 0, 'draft' => 0, 'closed' => 0, 'expired' => 0, 'rejected' => 0, 'suspended' => 0];
 foreach ($items as $j) { $stats['all']++; $stats[mpj_state($j)[0]] = ($stats[mpj_state($j)[0]] ?? 0) + 1; }
 $appsTotal = array_sum(array_map('array_sum', $counts));
 $shown = array_values(array_filter($items, function ($j) use ($tab, $q, $type) {
@@ -109,7 +109,7 @@ $shown = array_values(array_filter($items, function ($j) use ($tab, $q, $type) {
 
      <link
         rel="stylesheet"
-        href="my-posted-jobs.css"
+        href="my-posted-jobs.css?v=2"
     >
 
         <link
@@ -143,7 +143,7 @@ $shown = array_values(array_filter($items, function ($j) use ($tab, $q, $type) {
             <div class="mpj-stat"><span class="mpj-stat-icon purple"><i class="fa-solid fa-user-group"></i></span><div><small>Applications Received</small><strong><?= $appsTotal ?></strong></div></div>
         </section>
         <nav class="mpj-tabs" aria-label="Job status tabs">
-            <?php foreach (['all' => 'All Jobs', 'active' => 'Active Jobs', 'pending' => 'Pending Approval', 'expired' => 'Expired', 'closed' => 'Closed Jobs', 'rejected' => 'Rejected'] as $k => $label): ?>
+            <?php foreach (['all' => 'All Jobs', 'active' => 'Active Jobs', 'pending' => 'Pending Approval', 'draft' => 'Drafts', 'expired' => 'Expired', 'closed' => 'Closed Jobs', 'rejected' => 'Rejected', 'suspended' => 'Suspended'] as $k => $label): if ($k === 'suspended' && !$stats[$k]) continue; ?>
             <a class="<?= $tab === $k ? 'selected' : '' ?>" href="<?= h(web_qs(['tab' => $k])) ?>"><?= h($label) ?> <span><?= (int)$stats[$k] ?></span></a>
             <?php endforeach; ?>
         </nav>
@@ -162,7 +162,10 @@ $shown = array_values(array_filter($items, function ($j) use ($tab, $q, $type) {
         <?php foreach ($shown as $j): [$sk, $sl] = mpj_state($j); $c = $counts[(int)$j['id']] ?? []; $g = !empty($j['is_global']); $loc = trim(implode(', ', array_filter([$j['location'], $j['city'], $j['state']])), ', ') ?: ($j['work_mode'] ?? ''); ?>
             <article class="mpj-job-card" data-job-card>
                 <div class="mpj-job-top"><div class="mpj-company-mark<?= $g ? ' global' : '' ?>"><i class="fa-solid <?= $g ? 'fa-earth-asia' : 'fa-building' ?>"></i></div><div class="mpj-job-title-wrap"><div class="mpj-badges"><span class="mpj-type-badge<?= $g ? ' global' : '' ?>"><?= $g ? 'Global Job' : 'Community Job' ?></span><?php if (!$g && !empty($j['community_name'])): ?><span class="mpj-community-badge"><i class="fa-solid fa-users"></i> <?= h($j['community_name']) ?></span><?php endif; ?></div><h3><?= h($j['job_title']) ?></h3><p class="mpj-company-name"><?= h($j['company_name']) ?></p></div><span class="mpj-status <?= h($sk) ?>"><span></span><?= h($sl) ?></span></div>
-                <div class="mpj-job-meta"><span><i class="fa-solid fa-location-dot"></i><?= h($loc) ?></span><span><i class="fa-regular fa-calendar"></i>Posted <?= h(date('d M Y', strtotime($j['created_at']))) ?></span><?php if (!empty($j['closing_date'])): ?><span><i class="fa-regular fa-calendar-xmark"></i>Closes <?= h(date('d M Y', strtotime($j['closing_date']))) ?></span><?php endif; ?><span><i class="fa-solid fa-user-plus"></i><?= (int)$j['openings'] ?> opening<?= (int)$j['openings'] === 1 ? '' : 's' ?></span></div>
+                <div class="mpj-job-meta"><span><i class="fa-solid fa-location-dot"></i><?= h($loc) ?></span><span><i class="fa-regular fa-calendar"></i>Posted <?= h(date('d M Y', strtotime($j['created_at']))) ?></span><?php if (!empty($j['closing_date'])): ?><span><i class="fa-regular fa-calendar-xmark"></i>Closes <?= h(date('d M Y', strtotime($j['closing_date']))) ?></span><?php endif; ?><span><i class="fa-solid fa-user-plus"></i><?= (int)$j['openings'] ?> opening<?= (int)$j['openings'] === 1 ? '' : 's' ?></span><span><i class="fa-solid fa-hashtag"></i><?= h($j['job_code'] ?? '') ?></span><?php if (isset($j['views'])): ?><span><i class="fa-regular fa-eye"></i><?= (int)$j['views'] ?> view<?= (int)$j['views'] === 1 ? '' : 's' ?></span><?php endif; ?></div>
+                <?php if ($sk === 'rejected' && !empty($j['rejection_reason'])): ?><div class="mpj-reason"><i class="fa-solid fa-circle-exclamation"></i><span><strong>Reason from the admin:</strong> <?= h($j['rejection_reason']) ?> — edit the job and it will be sent for approval again.</span></div><?php endif; ?>
+                <?php if ($sk === 'draft'): ?><div class="mpj-reason draft"><i class="fa-regular fa-floppy-disk"></i><span>This job is a draft. Only you can see it. Submit it when it is ready for approval.</span></div><?php endif; ?>
+                <?php if ($sk === 'suspended'): ?><div class="mpj-reason"><i class="fa-solid fa-ban"></i><span>This job has been suspended by the admin and is hidden. Please contact PeopleLink support.</span></div><?php endif; ?>
                 <div class="mpj-application-stats"><div><span class="mpj-mini-icon blue"><i class="fa-solid fa-users"></i></span><span><small>In-app Applications</small><strong><?= (int)($c['in_app'] ?? 0) ?></strong></span></div><div><span class="mpj-mini-icon green"><i class="fa-brands fa-whatsapp"></i></span><span><small>WhatsApp Enquiries</small><strong><?= (int)($c['whatsapp'] ?? 0) ?></strong></span></div><div><span class="mpj-mini-icon orange"><i class="fa-regular fa-envelope"></i></span><span><small>Email Applications</small><strong><?= (int)($c['email'] ?? 0) ?></strong></span></div></div>
                 <div class="mpj-card-actions">
                     <a class="mpj-btn small outline" href="job-details.php?id=<?= (int)$j['id'] ?>"><i class="fa-regular fa-eye"></i> View</a>
@@ -171,10 +174,13 @@ $shown = array_values(array_filter($items, function ($j) use ($tab, $q, $type) {
                     <?php if (in_array($sk, ['active', 'expired', 'closed'], true)): ?>
                     <form method="post" data-confirm="<?= $sk === 'active' ? 'Extend the closing date of this job?' : 'Renew this job?' ?>"><?= web_csrf_field() ?><input type="hidden" name="do" value="renew"><input type="hidden" name="id" value="<?= (int)$j['id'] ?>"><button class="mpj-btn small package" type="submit"><i class="fa-solid fa-rotate"></i> <?= $sk === 'active' ? 'Extend' : 'Renew' ?></button></form>
                     <?php endif; ?>
+                    <?php if ($sk === 'draft'): ?>
+                    <form method="post" data-confirm="Submit this job for approval?"><?= web_csrf_field() ?><input type="hidden" name="do" value="submit"><input type="hidden" name="id" value="<?= (int)$j['id'] ?>"><button class="mpj-btn small primary" type="submit"><i class="fa-solid fa-paper-plane"></i> Submit for Approval</button></form>
+                    <?php endif; ?>
                     <?php if ($sk === 'active' || $sk === 'pending'): ?>
                     <form method="post" data-confirm="Close this job? It will stop accepting applications."><?= web_csrf_field() ?><input type="hidden" name="do" value="close"><input type="hidden" name="id" value="<?= (int)$j['id'] ?>"><button class="mpj-btn small soft" type="submit"><i class="fa-solid fa-lock"></i> Close Job</button></form>
                     <?php endif; ?>
-                    <form method="post" data-confirm="Delete this job permanently?"><?= web_csrf_field() ?><input type="hidden" name="do" value="delete"><input type="hidden" name="id" value="<?= (int)$j['id'] ?>"><button class="mpj-icon-btn" type="submit" aria-label="Delete job" title="Delete job"><i class="fa-regular fa-trash-can"></i></button></form>
+                    <form method="post" data-confirm="Delete this job? It will be removed from your list and stop taking applications."><?= web_csrf_field() ?><input type="hidden" name="do" value="delete"><input type="hidden" name="id" value="<?= (int)$j['id'] ?>"><button class="mpj-icon-btn" type="submit" aria-label="Delete job" title="Delete job"><i class="fa-regular fa-trash-can"></i></button></form>
                 </div>
             </article>
         <?php endforeach; ?>

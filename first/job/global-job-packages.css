@@ -1412,3 +1412,5 @@ body {
         scroll-behavior: auto !important;
     }
 }
+/* the "Active Package" badge shows only when the member really has an active package */
+.gjp-active-badge[hidden] { display: none !important; }

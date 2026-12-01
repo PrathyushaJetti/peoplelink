@@ -35,7 +35,7 @@ $methodLabel = ['in_app' => 'PeopleLink', 'email' => 'Email', 'whatsapp' => 'Wha
     <link rel="stylesheet" href="footer.css">
 
     <!-- PAGE 43 CSS -->
-    <link rel="stylesheet" href="my-applications.css">
+    <link rel="stylesheet" href="my-applications.css?v=2">
 </head>
 
 <body>
@@ -229,7 +229,7 @@ $methodLabel = ['in_app' => 'PeopleLink', 'email' => 'Email', 'whatsapp' => 'Wha
                 $jb = $appJobs[(int)$a['job_id']] ?? [];
                 $g = !empty($a['is_global']);
                 $jobActive = ($a['job_status'] ?? '') === 'approved' && (empty($a['closing_date']) || $a['closing_date'] >= date('Y-m-d'));
-                $st = in_array($a['status'], ['applied', 'viewed', 'shortlisted', 'rejected'], true) ? $a['status'] : 'closed';
+                $st = in_array($a['status'], ['applied', 'viewed', 'shortlisted', 'selected', 'rejected'], true) ? $a['status'] : 'closed';
                 $stLabel = ucwords(str_replace('_', ' ', (string)$a['status']));
                 $contact = $jb ? pl_job_contact(pl_entity_row(pl_entity('job'), (int)$a['job_id']) ?: [], $webUser) : [];
                 $methods = $jb['apply_methods'] ?? []; ?>
@@ -294,14 +294,13 @@ $methodLabel = ['in_app' => 'PeopleLink', 'email' => 'Email', 'whatsapp' => 'Wha
         </section>
 
 
-        <!-- DEMO NOTE -->
+        <!-- how status updates work -->
         <div class="ma-demo-note">
-            <i class="fa-solid fa-circle-info"></i>
+            <i class="fa-solid fa-bell"></i>
             <p>
-                <strong>Sample data:</strong>
-                These applications demonstrate the page layout.
-                Connect the page to your database to show the logged-in
-                user's actual applications and employer updates.
+                <strong>Stay updated:</strong>
+                you get a notification when an employer views, shortlists or selects you.
+                Keep your <a href="my-resume.php">resume and job profile</a> up to date for better matches.
             </p>
         </div>
 

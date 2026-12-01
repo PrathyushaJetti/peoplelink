@@ -10,7 +10,8 @@
 .auth-points{list-style:none;padding:0;margin:22px 0 0;display:grid;gap:10px}.auth-points li{display:flex;gap:10px;align-items:center;opacity:.95}
 .auth-points i{width:30px;height:30px;border-radius:50%;background:rgba(255,255,255,.16);display:grid;place-items:center;font-size:.85rem}
 .auth-form{position:relative;flex-direction:column;justify-content:flex-start;padding-top:76px;padding-bottom:40px}.auth-form .auth-card{margin:auto 0}/* centred when there is room, never under the Back link */
-@media (min-width:901px){.auth-art{position:sticky;top:0;height:100vh;align-self:start}}/* the picture side stays while a long form scrolls */
+@media (min-width:901px){.auth-art{position:sticky;top:0;height:100vh;align-self:start}
+  .auth{background:linear-gradient(90deg,#1478c4 52.38%,#fff 52.38%)}}/* the picture side stays while a long form scrolls; below it the column stays blue (1.1fr of 2.1fr = 52.38%) */
 .auth-back{position:absolute;top:26px;left:32px;color:var(--muted);font-weight:600;font-size:.92rem;text-decoration:none;display:inline-flex;gap:8px;align-items:center}.auth-back:hover{color:var(--blue)}
 .auth-mobile-logo{display:none;margin:0 0 22px}.auth-mobile-logo img{height:56px}
 .pw-wrap{position:relative}.pw-wrap input{padding-right:46px}

@@ -163,7 +163,7 @@ $jsColors = ['blue', 'purple', 'green', 'orange', 'teal'];
             </div>
             <div class="pl-js-filter-group">
               <label class="pl-js-filter-label" for="plJobType">Job type</label>
-              <div class="pl-js-input"><i class="bi bi-clock"></i><select id="plJobType" name="job_type"><option value="">All job types</option><option>Full Time</option><option>Part Time</option><option>Contract</option><option>Internship</option><option>Freelance</option></select></div>
+              <div class="pl-js-input"><i class="bi bi-clock"></i><select id="plJobType" name="job_type"><option value="">All job types</option><?php foreach (pl_opts(pl_entity('job')['fields']['employment_type']) as $jt): ?><option><?= h($jt) ?></option><?php endforeach; ?></select></div>
             </div>
             <div class="pl-js-filter-group">
               <label class="pl-js-filter-label" for="plJobWorkMode">Work mode</label>
@@ -172,6 +172,10 @@ $jsColors = ['blue', 'purple', 'green', 'orange', 'teal'];
             <div class="pl-js-filter-group">
               <label class="pl-js-filter-label">Annual salary (₹)</label>
               <div class="pl-js-salary-row"><input id="plJobSalaryMin" name="salary_min" type="number" min="0" step="1000" placeholder="Min"><input id="plJobSalaryMax" name="salary_max" type="number" min="0" step="1000" placeholder="Max"></div>
+            </div>
+            <div class="pl-js-filter-group">
+              <label class="pl-js-filter-label" for="plJobPosted">Date posted</label>
+              <div class="pl-js-input"><i class="bi bi-calendar3"></i><select id="plJobPosted" name="posted_within"><option value="">Any time</option><option value="1">Last 24 hours</option><option value="3">Last 3 days</option><option value="7">Last 7 days</option><option value="15">Last 15 days</option><option value="30">Last 30 days</option></select></div>
             </div>
             <button class="pl-js-btn primary pl-js-apply-btn" type="submit"><i class="bi bi-search"></i> Apply Filters</button>
             <p class="pl-js-hint"><i class="bi bi-shield-check"></i> Update filters to narrow the jobs shown here.</p>
@@ -182,13 +186,13 @@ $jsColors = ['blue', 'purple', 'green', 'orange', 'teal'];
           <div class="pl-js-results-toolbar">
             <div><span class="pl-js-results-eyebrow">OPPORTUNITIES FOR YOU</span><h3>Job Search Results</h3><p id="plJobResultCount">Showing 6 sample opportunities</p></div>
             <label class="pl-js-sort-label">Sort by
-              <select id="plJobSort" name="sort"><option value="latest">Latest Jobs</option><option value="relevant">Most Relevant</option><option value="salary_desc">Salary: High to Low</option><option value="salary_asc">Salary: Low to High</option></select>
+              <select id="plJobSort" name="sort"><option value="latest">Latest Jobs</option><option value="relevant">Most Relevant</option><option value="salary_desc">Salary: High to Low</option><option value="salary_asc">Salary: Low to High</option><option value="closing_soon">Closing Soon</option></select>
             </label>
           </div>
           <div class="pl-js-active-filters" id="plJobActiveFilters"><span>Suggested opportunities</span></div>
           <div class="pl-js-job-list" id="plJobResults">
             <?php foreach ($searchJobs as $i => $j): $g = $j['scope'] === 'global'; ?>
-            <article class="pl-js-job-card" data-id="<?= (int)$j['id'] ?>" data-title="<?= h($j['title']) ?>" data-keyword="<?= h(strtolower($j['required_skills'] . ' ' . $j['company'] . ' ' . $j['category_name'])) ?>" data-location="<?= h(strtolower($j['location'])) ?>" data-category="<?= h($j['category_name']) ?>" data-qualification="<?= h($j['qualification']) ?>" data-experience="<?= h($jsExp($j['experience'])) ?>" data-type="<?= h($j['job_type']) ?>" data-mode="<?= h($jsMode($j['work_mode'])) ?>" data-salary="<?= $jsYear($j) ?>" data-visibility="<?= $g ? 'global' : 'community' ?>" data-date="<?= strtotime($j['created_at']) ?>">
+            <article class="pl-js-job-card" data-id="<?= (int)$j['id'] ?>" data-title="<?= h($j['title']) ?>" data-keyword="<?= h(strtolower($j['required_skills'] . ' ' . $j['company'] . ' ' . $j['category_name'])) ?>" data-location="<?= h(strtolower($j['location'])) ?>" data-category="<?= h($j['category_name']) ?>" data-qualification="<?= h($j['qualification']) ?>" data-experience="<?= h($jsExp($j['experience'])) ?>" data-type="<?= h($j['job_type']) ?>" data-mode="<?= h($jsMode($j['work_mode'])) ?>" data-salary="<?= $jsYear($j) ?>" data-visibility="<?= $g ? 'global' : 'community' ?>" data-date="<?= strtotime($j['created_at']) ?>" data-closing="<?= $j['closing_date'] ? strtotime($j['closing_date']) : 9999999999 ?>">
               <div class="pl-js-company-logo <?= $jsColors[$i % 5] ?>"><i class="bi bi-briefcase"></i></div><div class="pl-js-job-content"><div class="pl-js-job-top"><span class="pl-js-job-tag <?= $g ? 'global-tag' : 'community-tag' ?>"><?= $g ? 'Global Job' : 'Community Job' ?></span><span class="pl-js-posted"><i class="bi bi-clock"></i> <?= h(web_ago($j['created_at'])) ?></span></div><h4><?= h($j['title']) ?></h4><p class="pl-js-company"><?= h($j['company']) ?></p><div class="pl-js-job-meta"><span><i class="bi bi-geo-alt"></i> <?= h($j['location']) ?></span><span><i class="bi bi-briefcase"></i> <?= h($j['experience'] ?: 'Any experience') ?></span><span><i class="bi bi-laptop"></i> <?= h($j['work_mode']) ?></span></div><div class="pl-js-job-bottom"><strong class="pl-js-salary"><?= h($j['salary_text'] ?: 'Not disclosed') ?></strong><span class="pl-js-category"><?= h($j['category_name']) ?></span><a href="job-details.php?id=<?= (int)$j['id'] ?>" class="pl-js-view-job">View Details <i class="bi bi-arrow-up-right"></i></a></div></div>
             </article>
             <?php endforeach; ?>
@@ -662,7 +666,7 @@ $jsColors = ['blue', 'purple', 'green', 'orange', 'teal'];
 </footer>
 
 <script src="header.js"></script>
-<script src="job-search.js"></script>
+<script src="job-search.js?v=2"></script>
 <script src="js/jobs-global.js"></script>
 </body>
 </html>

@@ -77,5 +77,5 @@ function pl_registration_gate(?array $u): void {
 /* API: what an unpaid new member may still call (account, session and paying the fee) */
 const PL_REG_FEE_API_OPEN = ['session', 'logout', 'login', 'register', 'communities', 'community_select', 'community_selected', 'community_details',
     'payment_create_order', 'payment_verify', 'payment_status', 'payment_receipt', 'payment_history', 'registration_fee', 'save_device_token', 'remove_device_token',
-    'change_password', 'forgot_password', 'reset_password'];
+    'change_password', 'forgot_password', 'reset_password', 'login_otp', 'resend_otp', 'verify_otp'];
 

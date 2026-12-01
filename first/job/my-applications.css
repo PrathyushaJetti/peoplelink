@@ -961,3 +961,6 @@
         transition: none !important;
     }
 }
+/* Jobs specification: Selected status */
+.ma-status.selected { color: #0b6b3a; background: #dff7e9; }
+.ma-status.selected > span { background: #0b6b3a; }

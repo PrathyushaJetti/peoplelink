@@ -643,3 +643,4 @@ require_once __DIR__ . '/registration_fee.php';
 require_once __DIR__ . '/master_data.php';
 require_once __DIR__ . '/migrations.php';
 require_once __DIR__ . '/community_icons.php';
+require_once __DIR__ . '/login_otp.php'; // OTP login by email / mobile

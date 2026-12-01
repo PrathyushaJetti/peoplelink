@@ -36,6 +36,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             'location' => $in['job_location'] ?? '', 'city' => $place[0] ?? '', 'state' => $place[1] ?? '',
             'salary_min' => $in['salary_min'] ?? '', 'salary_max' => $in['salary_max'] ?? '', 'salary_period' => 'month',
             'experience' => $in['experience'] ?? '', 'qualification' => $in['qualification'] ?? '',
+            'experience_min' => $in['experience_min'] ?? '', 'experience_max' => $in['experience_max'] ?? '', 'country' => ($in['country'] ?? '') ?: 'India',
+            'save_as_draft' => !empty($in['save_draft']) ? '1' : '',
             'required_skills' => $in['skills_required'] ?? '', 'description' => $in['job_summary'] ?? '',
             'responsibilities' => $in['responsibilities'] ?? '', 'joining' => $in['joining_availability'] ?? '',
             'application_email' => $in['application_email'] ?? '', 'whatsapp' => $in['application_whatsapp'] ?? '', 'apply_via' => $via,
@@ -49,9 +51,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         ];
         $saveFiles = $_FILES;
         $r = web_call($editJob ? 'jobs_update' : 'jobs_create', array_map(fn($v) => is_string($v) ? trim($v) : $v, $map) + ['csrf' => $_POST['csrf']] + ($editJob ? ['id' => $editId] : []), true);
+        if (empty($r['error']) && !empty($in['save_draft'])) { flash($r['message'] ?? 'Job saved as draft.'); header('Location: my-posted-jobs.php?tab=draft'); exit; }
         if (!empty($r['error'])) {
             $errors[] = $r['error'];
-            if (($r['code'] ?? '') === 'PACKAGE_REQUIRED') $errors[] = 'This global job could not be posted. Please try again or post it as a Community Job.';
+            if (in_array($r['code'] ?? '', ['PACKAGE_REQUIRED', 'PACKAGE_EXPIRED', 'PACKAGE_LIMIT_REACHED'], true)) $errors[] = 'This global job could not be posted. Please try again or post it as a Community Job.';
         } else {
             $success = true;
             $it = $r['item'] ?? [];
@@ -70,7 +73,8 @@ if ($editJob && $_SERVER['REQUEST_METHOD'] !== 'POST') {
         'job_category' => (string)$editJob['category_id'], 'openings' => (string)$editJob['openings'], 'employment_type' => $editJob['employment_type'],
         'work_mode' => $editJob['work_mode'], 'job_location' => $editJob['location'] ?: trim($editJob['city'] . ', ' . $editJob['state'], ', '),
         'salary_min' => $editJob['salary_min'] !== null ? (string)(int)$editJob['salary_min'] : '', 'salary_max' => $editJob['salary_max'] !== null ? (string)(int)$editJob['salary_max'] : '',
-        'experience' => $editJob['experience'], 'qualification' => $editJob['qualification'], 'skills_required' => $editJob['required_skills'],
+        'experience' => $editJob['experience'], 'qualification' => $editJob['qualification'],
+        'experience_min' => $editJob['experience_min'] !== null ? (string)$editJob['experience_min'] : '', 'experience_max' => $editJob['experience_max'] !== null ? (string)$editJob['experience_max'] : '', 'country' => $editJob['country'] ?: 'India', 'skills_required' => $editJob['required_skills'],
         'job_summary' => $editJob['description'], 'responsibilities' => $editJob['responsibilities'], 'joining_availability' => $editJob['joining'],
         'application_email' => $editJob['application_email'], 'application_whatsapp' => $editJob['whatsapp'], 'contact_name' => $editJob['contact_person'],
         'application_start' => $editJob['application_start_date'], 'application_end' => $editJob['closing_date'],
@@ -230,6 +234,9 @@ if ($editJob && $_SERVER['REQUEST_METHOD'] !== 'POST') {
                         <div class="pj-field"><label for="salary_min">Minimum Salary (₹ / month)</label><input id="salary_min" name="salary_min" type="number" min="0" placeholder="e.g. 18000"></div>
                         <div class="pj-field"><label for="salary_max">Maximum Salary (₹ / month)</label><input id="salary_max" name="salary_max" type="number" min="0" placeholder="e.g. 35000"></div>
                         <div class="pj-field"><label for="experience">Experience Required <span>*</span></label><select id="experience" name="experience" required><?= pj_options($optList('experience'), 'Select experience') ?></select></div>
+                        <div class="pj-field"><label for="experience_min">Minimum Experience (years)</label><input id="experience_min" name="experience_min" type="number" min="0" max="50" placeholder="e.g. 1"></div>
+                        <div class="pj-field"><label for="experience_max">Maximum Experience (years)</label><input id="experience_max" name="experience_max" type="number" min="0" max="50" placeholder="e.g. 3"></div>
+                        <div class="pj-field"><label for="country">Country</label><input id="country" name="country" value="India" maxlength="80" placeholder="e.g. India"></div>
                         <div class="pj-field"><label for="qualification">Qualification Required <span>*</span></label><input id="qualification" name="qualification" required placeholder="e.g. BCA / Any Graduate"></div>
                         <div class="pj-field span-2"><label for="skills_required">Skills Required <span>*</span></label><input id="skills_required" name="skills_required" required placeholder="Enter skills separated by commas"><small>Example: PHP, MySQL, HTML, CSS, JavaScript</small></div>
                     </div>
@@ -291,6 +298,7 @@ if ($editJob && $_SERVER['REQUEST_METHOD'] !== 'POST') {
                     <div class="pj-submit-note"><i class="fa-solid fa-circle-info"></i><span>Preview your listing before submitting. Jobs may require approval before publication.</span></div>
                     <div class="pj-submit-actions">
                         <button type="button" class="pj-btn pj-btn-outline" id="previewJob"><i class="fa-regular fa-eye"></i> Preview Job</button>
+                        <?php if (!$editJob || $editJob['status'] === 'draft'): ?><button type="submit" class="pj-btn pj-btn-outline" name="save_draft" value="1" formnovalidate><i class="fa-regular fa-floppy-disk"></i> Save as Draft</button><?php endif; ?>
                         
                         <button type="submit" class="pj-btn pj-btn-primary" name="submit_job" value="1"><i class="fa-solid fa-paper-plane"></i> Submit Job</button>
                     </div>

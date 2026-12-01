@@ -11,6 +11,37 @@ $catById = [];
 foreach (pl_categories('jobs') as $c) $catById[(int)$c['id']] = $catSlug[$c['slug'] ?? ''] ?? 'other';
 $expBucket = fn($e) => ['fresher' => 'fresher', '0-1 years' => '0-2', '1-3 years' => '0-2', '3-5 years' => '2-5', '5-10 years' => '5+', '10+ years' => '5+'][strtolower(trim((string)$e))] ?? '';
 $logoColors = ['plj-logo-blue', 'plj-logo-green', 'plj-logo-orange', 'plj-logo-purple'];
+/* one job card (Latest Jobs, Recommended for you, Recently viewed) */
+$pljCard = function (array $j, int $i) use ($expBucket, $catById, $logoColors): string {
+    ob_start(); $g = $j['scope'] === 'global';
+    $ini = strtoupper(implode('', array_map(fn($w) => mb_substr($w, 0, 1), array_slice(preg_split('/\s+/', trim($j['company'])), 0, 2)))); ?>
+            <article class="plj-job-card" data-scope="<?= $g ? 'global' : 'community' ?>" data-id="<?= (int)$j['id'] ?>" data-title="<?= h($j['title']) ?>" data-company="<?= h($j['company']) ?>"
+                     data-location="<?= h($j['location']) ?>" data-experience="<?= h($expBucket($j['experience'])) ?>" data-category="<?= h($catById[(int)$j['category_id']] ?? 'other') ?>"
+                     data-skills="<?= h(strtolower((string)$j['required_skills'])) ?>" data-qualification="<?= h($j['qualification']) ?>" data-salary="<?= h($j['salary_text'] ?: 'Not disclosed') ?>" data-date="<?= h(web_ago($j['created_at'])) ?>">
+                <div class="plj-job-top">
+                    <span class="plj-company-logo <?= $logoColors[$i % 4] ?>"><?= h($ini ?: 'J') ?></span>
+                    <button type="button" class="plj-save-btn<?= !empty($j['saved']) ? ' is-saved' : '' ?>" data-job-id="<?= (int)$j['id'] ?>" aria-label="Save <?= h($j['title']) ?> job" aria-pressed="<?= !empty($j['saved']) ? 'true' : 'false' ?>"><i class="<?= !empty($j['saved']) ? 'fa-solid' : 'fa-regular' ?> fa-bookmark"></i></button>
+                </div>
+                <span class="plj-job-tag <?= $g ? 'plj-global-tag' : 'plj-community-tag' ?>"><?= $g ? 'Global Job' : 'Community Job' ?></span>
+                <h3><?= h($j['title']) ?></h3>
+                <p class="plj-company"><i class="fa-solid fa-building"></i> <?= h($j['company']) ?></p>
+                <div class="plj-job-meta">
+                    <span><i class="fa-solid fa-location-dot"></i> <?= h($j['location']) ?></span>
+                    <span><i class="fa-solid fa-briefcase"></i> <?= h($j['experience'] ?: 'Any experience') ?></span>
+                    <?php if ($j['qualification']): ?><span><i class="fa-solid fa-graduation-cap"></i> <?= h($j['qualification']) ?></span><?php endif; ?>
+                </div>
+                <div class="plj-salary"><strong><?= h($j['salary_text'] ?: 'Not disclosed') ?></strong><small><?= h($j['job_type']) ?></small></div>
+                <div class="plj-job-footer">
+                    <small><i class="fa-regular fa-clock"></i> <?= h(web_ago($j['created_at'])) ?></small>
+                    <a class="plj-view-btn" href="job-details.php?id=<?= (int)$j['id'] ?>">View Details <i class="fa-solid fa-arrow-right"></i></a>
+                </div>
+            </article>
+<?php return (string)ob_get_clean();
+};
+$forYou = $webUid ? array_map('web_job_card', pl_jobs_recommend(web_ctx(), 3)['items']) : [];
+$candidate = $webUid ? pl_job_candidate($webUid) : null;
+$recentViewed = [];
+if ($webUid) { [$rv] = pl_jobs_pick(web_ctx(), 'job_recent_views v JOIN jobs t ON t.id=v.job_id', 'v.user_id=?', [$webUid], 'v.viewed_at DESC', 3); $recentViewed = array_map('web_job_card', $rv); }
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -83,7 +114,7 @@ $logoColors = ['plj-logo-blue', 'plj-logo-green', 'plj-logo-orange', 'plj-logo-p
 
      <link
         rel="stylesheet"
-        href="jobs-home.css?v=2"
+        href="jobs-home.css?v=5"
     >
 
         <link
@@ -111,7 +142,7 @@ $logoColors = ['plj-logo-blue', 'plj-logo-green', 'plj-logo-orange', 'plj-logo-p
         <div class="plj-container plj-hero-grid">
             <div class="plj-hero-content">
                 <span class="plj-eyebrow">
-                    <i class="bi bi-briefcase-fill"></i>
+                    <i class="fa-solid fa-briefcase"></i>
                     PEOPLELINK CAREER NETWORK
                 </span>
 
@@ -124,34 +155,34 @@ $logoColors = ['plj-logo-blue', 'plj-logo-green', 'plj-logo-orange', 'plj-logo-p
 
                 <div class="plj-hero-actions">
                     <a href="#plj-search" class="plj-btn plj-btn-primary">
-                        <i class="bi bi-search"></i> Explore Jobs
+                        <i class="fa-solid fa-magnifying-glass"></i> Explore Jobs
                     </a>
                     <a href="post-a-job.php" class="plj-btn plj-btn-outline">
-                        <i class="bi bi-plus-circle"></i> Post a Job
+                        <i class="fa-solid fa-circle-plus"></i> Post a Job
                     </a>
                 </div>
 
                 <div class="plj-hero-points">
-                    <span><i class="bi bi-check-circle-fill"></i> Community Opportunities</span>
-                    <span><i class="bi bi-check-circle-fill"></i> Global Career Network</span>
+                    <span><i class="fa-solid fa-circle-check"></i> Community Opportunities</span>
+                    <span><i class="fa-solid fa-circle-check"></i> Global Career Network</span>
                 </div>
             </div>
 
             <div class="plj-hero-visual">
                 <div class="plj-hero-visual-icon">
-                    <i class="bi bi-person-workspace"></i>
+                    <i class="fa-solid fa-user-tie"></i>
                 </div>
                 <span class="plj-visual-label">YOUR NEXT CHAPTER STARTS HERE</span>
                 <h2>Discover. Connect. Grow.</h2>
                 <p>Find opportunities that match your skills and ambitions.</p>
 
                 <div class="plj-float-card plj-float-one">
-                    <i class="bi bi-graph-up-arrow"></i>
+                    <i class="fa-solid fa-chart-line"></i>
                     <span><strong>Career Growth</strong><small>Explore new possibilities</small></span>
                 </div>
 
                 <div class="plj-float-card plj-float-two">
-                    <i class="bi bi-globe2"></i>
+                    <i class="fa-solid fa-earth-asia"></i>
                     <span><strong>Global Network</strong><small>Connect across communities</small></span>
                 </div>
             </div>
@@ -162,8 +193,8 @@ $logoColors = ['plj-logo-blue', 'plj-logo-green', 'plj-logo-orange', 'plj-logo-p
     <section class="plj-section">
         <div class="plj-container">
             <div class="plj-heading">
-                <span class="plj-kicker">CHOOSE YOUR NETWORK</span>
-                <h2>Explore Job Opportunities</h2>
+                <span class="plj-kicker"><i class="fa-solid fa-compass"></i> CHOOSE YOUR NETWORK</span>
+                <h2>Explore Job <span>Opportunities</span></h2>
                 <p>Choose the job network that works for you.</p>
             </div>
 
@@ -171,27 +202,27 @@ $logoColors = ['plj-logo-blue', 'plj-logo-green', 'plj-logo-orange', 'plj-logo-p
                 <button type="button" class="plj-type-card active"
                         data-job-scope="community" aria-pressed="true">
                     <span class="plj-type-icon plj-blue-icon">
-                        <i class="bi bi-people-fill"></i>
+                        <i class="fa-solid fa-users"></i>
                     </span>
                     <span class="plj-type-content">
                         <strong>Community Jobs</strong>
                         <small>Jobs posted specifically for members of your selected community.</small>
-                        <span class="plj-type-link">Explore Community Jobs <i class="bi bi-arrow-right"></i></span>
+                        <span class="plj-type-link">Explore Community Jobs <i class="fa-solid fa-arrow-right"></i></span>
                     </span>
-                    <i class="bi bi-check-circle-fill plj-type-check"></i>
+                    <i class="fa-solid fa-circle-check plj-type-check"></i>
                 </button>
 
                 <button type="button" class="plj-type-card"
                         data-job-scope="global" aria-pressed="false">
                     <span class="plj-type-icon plj-green-icon">
-                        <i class="bi bi-globe-asia-australia"></i>
+                        <i class="fa-solid fa-earth-asia"></i>
                     </span>
                     <span class="plj-type-content">
                         <strong>Global Jobs</strong>
                         <small>Jobs available to users across all PeopleLink communities.</small>
-                        <span class="plj-type-link">Explore Global Jobs <i class="bi bi-arrow-right"></i></span>
+                        <span class="plj-type-link">Explore Global Jobs <i class="fa-solid fa-arrow-right"></i></span>
                     </span>
-                    <i class="bi bi-check-circle-fill plj-type-check"></i>
+                    <i class="fa-solid fa-circle-check plj-type-check"></i>
                 </button>
             </div>
         </div>
@@ -202,8 +233,8 @@ $logoColors = ['plj-logo-blue', 'plj-logo-green', 'plj-logo-orange', 'plj-logo-p
         <div class="plj-container">
             <div class="plj-search-panel">
                 <div class="plj-heading">
-                    <span class="plj-kicker">YOUR NEXT OPPORTUNITY</span>
-                    <h2>Search Jobs</h2>
+                    <span class="plj-kicker"><i class="fa-solid fa-magnifying-glass"></i> YOUR NEXT OPPORTUNITY</span>
+                    <h2>Search <span>Jobs</span></h2>
                     <p>Find roles based on your skills, experience and location.</p>
                 </div>
 
@@ -211,7 +242,7 @@ $logoColors = ['plj-logo-blue', 'plj-logo-green', 'plj-logo-orange', 'plj-logo-p
                     <div class="plj-field">
                         <label for="pljKeyword">Job Title or Skills</label>
                         <div class="plj-input-wrap">
-                            <i class="bi bi-search"></i>
+                            <i class="fa-solid fa-magnifying-glass"></i>
                             <input type="text" id="pljKeyword"
                                    placeholder="e.g. PHP Developer">
                         </div>
@@ -220,7 +251,7 @@ $logoColors = ['plj-logo-blue', 'plj-logo-green', 'plj-logo-orange', 'plj-logo-p
                     <div class="plj-field">
                         <label for="pljCompany">Company</label>
                         <div class="plj-input-wrap">
-                            <i class="bi bi-building"></i>
+                            <i class="fa-solid fa-building"></i>
                             <input type="text" id="pljCompany"
                                    placeholder="Company name">
                         </div>
@@ -229,7 +260,7 @@ $logoColors = ['plj-logo-blue', 'plj-logo-green', 'plj-logo-orange', 'plj-logo-p
                     <div class="plj-field">
                         <label for="pljLocation">Location</label>
                         <div class="plj-input-wrap">
-                            <i class="bi bi-geo-alt"></i>
+                            <i class="fa-solid fa-location-dot"></i>
                             <input type="text" id="pljLocation"
                                    placeholder="City or remote">
                         </div>
@@ -268,7 +299,7 @@ $logoColors = ['plj-logo-blue', 'plj-logo-green', 'plj-logo-orange', 'plj-logo-p
 
                     <div class="plj-search-actions">
                         <button type="submit" class="plj-btn plj-btn-primary">
-                            <i class="bi bi-search"></i> Search Jobs
+                            <i class="fa-solid fa-magnifying-glass"></i> Search Jobs
                         </button>
                         <button type="reset" class="plj-reset-btn">Clear Filters</button>
                     </div>
@@ -282,58 +313,42 @@ $logoColors = ['plj-logo-blue', 'plj-logo-green', 'plj-logo-orange', 'plj-logo-p
         <div class="plj-container">
             <div class="plj-heading plj-heading-row">
                 <div>
-                    <span class="plj-kicker">NEW OPPORTUNITIES</span>
-                    <h2>Latest Jobs</h2>
+                    <span class="plj-kicker"><i class="fa-solid fa-bolt"></i> NEW OPPORTUNITIES</span>
+                    <h2>Latest <span>Jobs</span></h2>
                     <p>Explore recently listed career opportunities.</p>
                 </div>
                 <span class="plj-count" id="pljResultCount">6 opportunities</span>
             </div>
 
             <div class="plj-listing-label">
-                <span id="pljScopeLabel"><i class="bi bi-people-fill"></i> Community Jobs</span>
+                <span id="pljScopeLabel"><i class="fa-solid fa-users"></i> Community Jobs</span>
                 <small>Newest approved jobs</small>
             </div>
 
             <div class="plj-job-grid" id="pljJobGrid">
 
-            <?php foreach ($homeJobs as $i => $j): $g = $j['scope'] === 'global';
-                $ini = strtoupper(implode('', array_map(fn($w) => mb_substr($w, 0, 1), array_slice(preg_split('/\s+/', trim($j['company'])), 0, 2)))); ?>
-            <article class="plj-job-card" data-scope="<?= $g ? 'global' : 'community' ?>" data-id="<?= (int)$j['id'] ?>" data-title="<?= h($j['title']) ?>" data-company="<?= h($j['company']) ?>"
-                     data-location="<?= h($j['location']) ?>" data-experience="<?= h($expBucket($j['experience'])) ?>" data-category="<?= h($catById[(int)$j['category_id']] ?? 'other') ?>"
-                     data-skills="<?= h(strtolower((string)$j['required_skills'])) ?>" data-qualification="<?= h($j['qualification']) ?>" data-salary="<?= h($j['salary_text'] ?: 'Not disclosed') ?>" data-date="<?= h(web_ago($j['created_at'])) ?>">
-                <div class="plj-job-top">
-                    <span class="plj-company-logo <?= $logoColors[$i % 4] ?>"><?= h($ini ?: 'J') ?></span>
-                    <button type="button" class="plj-save-btn<?= !empty($j['saved']) ? ' is-saved' : '' ?>" data-job-id="<?= (int)$j['id'] ?>" aria-label="Save <?= h($j['title']) ?> job" aria-pressed="<?= !empty($j['saved']) ? 'true' : 'false' ?>"><i class="bi <?= !empty($j['saved']) ? 'bi-bookmark-fill' : 'bi-bookmark' ?>"></i></button>
-                </div>
-                <span class="plj-job-tag <?= $g ? 'plj-global-tag' : 'plj-community-tag' ?>"><?= $g ? 'Global Job' : 'Community Job' ?></span>
-                <h3><?= h($j['title']) ?></h3>
-                <p class="plj-company"><i class="bi bi-building"></i> <?= h($j['company']) ?></p>
-                <div class="plj-job-meta">
-                    <span><i class="bi bi-geo-alt"></i> <?= h($j['location']) ?></span>
-                    <span><i class="bi bi-briefcase"></i> <?= h($j['experience'] ?: 'Any experience') ?></span>
-                    <?php if ($j['qualification']): ?><span><i class="bi bi-mortarboard"></i> <?= h($j['qualification']) ?></span><?php endif; ?>
-                </div>
-                <div class="plj-salary"><strong><?= h($j['salary_text'] ?: 'Not disclosed') ?></strong><small><?= h($j['job_type']) ?></small></div>
-                <div class="plj-job-footer">
-                    <small><i class="bi bi-clock"></i> <?= h(web_ago($j['created_at'])) ?></small>
-                    <a class="plj-view-btn" href="job-details.php?id=<?= (int)$j['id'] ?>">View Details <i class="bi bi-arrow-up-right"></i></a>
-                </div>
-            </article>
-            <?php endforeach; ?>
+            <?php foreach ($homeJobs as $i => $j) echo $pljCard($j, $i); ?>
 
                 <div class="plj-empty" id="pljEmpty" hidden>
-                    <i class="bi bi-search"></i>
+                    <?php if (!$homeJobs): /* nothing posted yet (or visitor: community jobs need login) */ ?>
+                    <i class="fa-solid fa-briefcase"></i>
+                    <h3><?= $webUid ? 'No jobs posted yet' : 'Login to see community jobs' ?></h3>
+                    <p><?= $webUid ? 'New opportunities will appear here as soon as they are approved.' : 'Community jobs are visible to members of that community. Global jobs appear here once they are posted.' ?></p>
+                    <a class="plj-btn plj-btn-primary" href="<?= $webUid ? 'post-a-job.php' : h(DASHBOARD_URL . 'login.php?next=' . urlencode($_SERVER['REQUEST_URI'] ?? '/peoplelink/first/job/jobs-home.php')) ?>"><?= $webUid ? '<i class="fa-solid fa-plus"></i> Post a Job' : '<i class="fa-solid fa-right-to-bracket"></i> Login' ?></a>
+                    <?php else: ?>
+                    <i class="fa-solid fa-magnifying-glass"></i>
                     <h3>No matching jobs found</h3>
                     <p>Try changing your search terms or filters.</p>
                     <button type="button" class="plj-btn plj-btn-primary" id="pljEmptyReset">
                         Clear Filters
                     </button>
+                    <?php endif; ?>
                 </div>
             </div>
 
             <div class="plj-center-action">
                 <button type="button" id="pljViewAll" class="plj-btn plj-btn-light">
-                    View All Jobs <i class="bi bi-arrow-right"></i>
+                    View All Jobs <i class="fa-solid fa-arrow-right"></i>
                 </button>
             </div>
         </div>
@@ -343,76 +358,76 @@ $logoColors = ['plj-logo-blue', 'plj-logo-green', 'plj-logo-orange', 'plj-logo-p
     <section class="plj-category-section">
         <div class="plj-container">
             <div class="plj-heading">
-                <span class="plj-kicker">EXPLORE CAREER PATHS</span>
-                <h2>Browse by Category</h2>
+                <span class="plj-kicker"><i class="fa-solid fa-layer-group"></i> EXPLORE CAREER PATHS</span>
+                <h2>Browse by <span>Category</span></h2>
                 <p>Explore opportunities across popular professional fields.</p>
             </div>
 
             <div class="plj-category-grid">
                 <button type="button" class="plj-category-card" data-category="it">
-                    <span class="plj-category-icon cat-blue"><i class="bi bi-code-slash"></i></span>
+                    <span class="plj-category-icon cat-blue"><i class="fa-solid fa-code"></i></span>
                     <strong>IT & Software</strong><small>Technology careers</small>
-                    <i class="bi bi-arrow-up-right plj-category-arrow"></i>
+                    <i class="fa-solid fa-arrow-right plj-category-arrow"></i>
                 </button>
                 <button type="button" class="plj-category-card" data-category="sales">
-                    <span class="plj-category-icon cat-orange"><i class="bi bi-megaphone"></i></span>
+                    <span class="plj-category-icon cat-orange"><i class="fa-solid fa-bullhorn"></i></span>
                     <strong>Sales & Marketing</strong><small>Grow brands and revenue</small>
-                    <i class="bi bi-arrow-up-right plj-category-arrow"></i>
+                    <i class="fa-solid fa-arrow-right plj-category-arrow"></i>
                 </button>
                 <button type="button" class="plj-category-card" data-category="finance">
-                    <span class="plj-category-icon cat-green"><i class="bi bi-cash-stack"></i></span>
+                    <span class="plj-category-icon cat-green"><i class="fa-solid fa-money-bill-wave"></i></span>
                     <strong>Banking & Finance</strong><small>Finance opportunities</small>
-                    <i class="bi bi-arrow-up-right plj-category-arrow"></i>
+                    <i class="fa-solid fa-arrow-right plj-category-arrow"></i>
                 </button>
                 <button type="button" class="plj-category-card" data-category="healthcare">
-                    <span class="plj-category-icon cat-red"><i class="bi bi-heart-pulse"></i></span>
+                    <span class="plj-category-icon cat-red"><i class="fa-solid fa-heart-pulse"></i></span>
                     <strong>Healthcare</strong><small>Care and medical roles</small>
-                    <i class="bi bi-arrow-up-right plj-category-arrow"></i>
+                    <i class="fa-solid fa-arrow-right plj-category-arrow"></i>
                 </button>
                 <button type="button" class="plj-category-card" data-category="education">
-                    <span class="plj-category-icon cat-purple"><i class="bi bi-mortarboard"></i></span>
+                    <span class="plj-category-icon cat-purple"><i class="fa-solid fa-graduation-cap"></i></span>
                     <strong>Education</strong><small>Teaching and training</small>
-                    <i class="bi bi-arrow-up-right plj-category-arrow"></i>
+                    <i class="fa-solid fa-arrow-right plj-category-arrow"></i>
                 </button>
                 <button type="button" class="plj-category-card" data-category="engineering">
-                    <span class="plj-category-icon cat-teal"><i class="bi bi-gear"></i></span>
+                    <span class="plj-category-icon cat-teal"><i class="fa-solid fa-gears"></i></span>
                     <strong>Engineering</strong><small>Technical careers</small>
-                    <i class="bi bi-arrow-up-right plj-category-arrow"></i>
+                    <i class="fa-solid fa-arrow-right plj-category-arrow"></i>
                 </button>
                 <button type="button" class="plj-category-card" data-category="administration">
-                    <span class="plj-category-icon cat-blue"><i class="bi bi-clipboard-check"></i></span>
+                    <span class="plj-category-icon cat-blue"><i class="fa-solid fa-clipboard-check"></i></span>
                     <strong>Administration</strong><small>Office and operations</small>
-                    <i class="bi bi-arrow-up-right plj-category-arrow"></i>
+                    <i class="fa-solid fa-arrow-right plj-category-arrow"></i>
                 </button>
                 <button type="button" class="plj-category-card" data-category="hr">
-                    <span class="plj-category-icon cat-orange"><i class="bi bi-people"></i></span>
+                    <span class="plj-category-icon cat-orange"><i class="fa-solid fa-user-group"></i></span>
                     <strong>HR</strong><small>People and recruitment</small>
-                    <i class="bi bi-arrow-up-right plj-category-arrow"></i>
+                    <i class="fa-solid fa-arrow-right plj-category-arrow"></i>
                 </button>
                 <button type="button" class="plj-category-card" data-category="hospitality">
-                    <span class="plj-category-icon cat-green"><i class="bi bi-cup-hot"></i></span>
+                    <span class="plj-category-icon cat-green"><i class="fa-solid fa-mug-hot"></i></span>
                     <strong>Hospitality</strong><small>Service and tourism</small>
-                    <i class="bi bi-arrow-up-right plj-category-arrow"></i>
+                    <i class="fa-solid fa-arrow-right plj-category-arrow"></i>
                 </button>
                 <button type="button" class="plj-category-card" data-category="government">
-                    <span class="plj-category-icon cat-red"><i class="bi bi-bank"></i></span>
+                    <span class="plj-category-icon cat-red"><i class="fa-solid fa-landmark"></i></span>
                     <strong>Government Jobs</strong><small>Public sector roles</small>
-                    <i class="bi bi-arrow-up-right plj-category-arrow"></i>
+                    <i class="fa-solid fa-arrow-right plj-category-arrow"></i>
                 </button>
                 <button type="button" class="plj-category-card" data-category="remote">
-                    <span class="plj-category-icon cat-purple"><i class="bi bi-house-laptop"></i></span>
+                    <span class="plj-category-icon cat-purple"><i class="fa-solid fa-laptop-house"></i></span>
                     <strong>Work From Home</strong><small>Remote opportunities</small>
-                    <i class="bi bi-arrow-up-right plj-category-arrow"></i>
+                    <i class="fa-solid fa-arrow-right plj-category-arrow"></i>
                 </button>
                 <button type="button" class="plj-category-card" data-category="internship">
-                    <span class="plj-category-icon cat-teal"><i class="bi bi-lightning-charge"></i></span>
+                    <span class="plj-category-icon cat-teal"><i class="fa-solid fa-bolt"></i></span>
                     <strong>Internships</strong><small>Start your career</small>
-                    <i class="bi bi-arrow-up-right plj-category-arrow"></i>
+                    <i class="fa-solid fa-arrow-right plj-category-arrow"></i>
                 </button>
                 <button type="button" class="plj-category-card" data-category="other">
-                    <span class="plj-category-icon cat-blue"><i class="bi bi-grid"></i></span>
+                    <span class="plj-category-icon cat-blue"><i class="fa-solid fa-table-cells-large"></i></span>
                     <strong>Other Jobs</strong><small>Explore more roles</small>
-                    <i class="bi bi-arrow-up-right plj-category-arrow"></i>
+                    <i class="fa-solid fa-arrow-right plj-category-arrow"></i>
                 </button>
             </div>
         </div>
@@ -423,51 +438,94 @@ $logoColors = ['plj-logo-blue', 'plj-logo-green', 'plj-logo-orange', 'plj-logo-p
         <div class="plj-container">
             <div class="plj-recommended">
                 <div class="plj-recommended-content">
-                    <span class="plj-kicker">YOUR NEXT CAREER MOVE</span>
-                    <h2>Find Opportunities That Match Your Potential</h2>
+                    <span class="plj-kicker"><i class="fa-solid fa-rocket"></i> YOUR NEXT CAREER MOVE</span>
+                    <h2>Find Opportunities That <span>Match Your Potential</span></h2>
                     <p>
                         Discover relevant jobs based on your skills, experience,
                         profession, location and selected community.
                     </p>
+                    <?php if (!$webUid): ?>
                     <button type="button" class="plj-btn plj-btn-primary" id="pljRecommended">
-                        <i class="bi bi-stars"></i> View Recommended Jobs
+                        <i class="fa-solid fa-wand-magic-sparkles"></i> View Recommended Jobs
                     </button>
+                    <?php elseif ($candidate && !$candidate['is_complete']): ?>
+                    <a class="plj-btn plj-btn-primary" href="my-resume.php"><i class="fa-solid fa-address-card"></i> Complete Your Job Profile</a>
+                    <?php else: ?>
+                    <a class="plj-btn plj-btn-primary" href="#plj-for-you"><i class="fa-solid fa-wand-magic-sparkles"></i> View Recommended Jobs</a>
+                    <?php endif; ?>
                 </div>
                 <div class="plj-recommended-visual">
                     <div class="plj-recommend-circle"></div>
-                    <div class="plj-recommend-center"><i class="bi bi-person-check-fill"></i></div>
-                    <span class="plj-chip plj-chip-one"><i class="bi bi-check-circle-fill"></i> Skills</span>
-                    <span class="plj-chip plj-chip-two"><i class="bi bi-check-circle-fill"></i> Experience</span>
-                    <span class="plj-chip plj-chip-three"><i class="bi bi-check-circle-fill"></i> Location</span>
+                    <div class="plj-recommend-center"><i class="fa-solid fa-user-check"></i></div>
+                    <span class="plj-chip plj-chip-one"><i class="fa-solid fa-circle-check"></i> Skills</span>
+                    <span class="plj-chip plj-chip-two"><i class="fa-solid fa-circle-check"></i> Experience</span>
+                    <span class="plj-chip plj-chip-three"><i class="fa-solid fa-circle-check"></i> Location</span>
                 </div>
             </div>
         </div>
     </section>
 
+    <?php if ($forYou): ?>
+    <!-- Recommended for you (rules on the member's job profile) -->
+    <section class="plj-section" id="plj-for-you">
+        <div class="plj-container">
+            <div class="plj-heading plj-heading-row">
+                <div>
+                    <span class="plj-kicker"><i class="fa-solid fa-wand-magic-sparkles"></i> PICKED FOR YOU</span>
+                    <h2>Recommended <span>for You</span></h2>
+                    <p>Based on your skills, profession and preferred location. <a href="my-resume.php" class="plj-inline-link">Update your job profile</a></p>
+                </div>
+            </div>
+            <div class="plj-job-grid"><?php foreach ($forYou as $i => $j) echo $pljCard($j, $i); ?></div>
+        </div>
+    </section>
+    <?php endif; ?>
+
+    <?php if ($recentViewed): ?>
+    <!-- Recently viewed -->
+    <section class="plj-section plj-recent-section">
+        <div class="plj-container">
+            <div class="plj-heading plj-heading-row">
+                <div>
+                    <span class="plj-kicker"><i class="fa-solid fa-clock-rotate-left"></i> PICK UP WHERE YOU LEFT OFF</span>
+                    <h2>Recently Viewed <span>Jobs</span></h2>
+                    <p>Jobs you opened recently.</p>
+                </div>
+            </div>
+            <div class="plj-job-grid"><?php foreach ($recentViewed as $i => $j) echo $pljCard($j, $i + 1); ?></div>
+        </div>
+    </section>
+    <?php endif; ?>
+
     <!-- Quick Access -->
     <section class="plj-section plj-quick-section">
         <div class="plj-container">
             <div class="plj-heading">
-                <span class="plj-kicker">YOUR JOB ACTIVITY</span>
-                <h2>Quick Access</h2>
+                <span class="plj-kicker"><i class="fa-solid fa-user-clock"></i> YOUR JOB ACTIVITY</span>
+                <h2>Quick <span>Access</span></h2>
                 <p>Manage your job search from one convenient place.</p>
             </div>
 
             <div class="plj-quick-grid">
                 <a href="saved-jobs.php" class="plj-quick-card">
-                    <span class="plj-quick-icon plj-blue-icon"><i class="bi bi-bookmark-heart"></i></span>
+                    <span class="plj-quick-icon plj-blue-icon"><i class="fa-solid fa-bookmark"></i></span>
                     <span><strong>Saved Jobs</strong><small>Revisit bookmarked opportunities.</small></span>
-                    <i class="bi bi-arrow-right"></i>
+                    <i class="fa-solid fa-arrow-right"></i>
                 </a>
                 <a href="my-applications.php" class="plj-quick-card">
-                    <span class="plj-quick-icon plj-green-icon"><i class="bi bi-file-earmark-person"></i></span>
+                    <span class="plj-quick-icon plj-green-icon"><i class="fa-solid fa-file-lines"></i></span>
                     <span><strong>My Applications</strong><small>Track your submitted applications.</small></span>
-                    <i class="bi bi-arrow-right"></i>
+                    <i class="fa-solid fa-arrow-right"></i>
                 </a>
                 <a href="my-posted-jobs.php" class="plj-quick-card">
-                    <span class="plj-quick-icon plj-orange-icon"><i class="bi bi-briefcase"></i></span>
+                    <span class="plj-quick-icon plj-orange-icon"><i class="fa-solid fa-briefcase"></i></span>
                     <span><strong>My Posted Jobs</strong><small>Manage your job listings.</small></span>
-                    <i class="bi bi-arrow-right"></i>
+                    <i class="fa-solid fa-arrow-right"></i>
+                </a>
+                <a href="my-resume.php" class="plj-quick-card">
+                    <span class="plj-quick-icon plj-blue-icon"><i class="fa-solid fa-id-card"></i></span>
+                    <span><strong>My Resume &amp; Job Profile</strong><small>Upload your resume, add your skills.</small></span>
+                    <i class="fa-solid fa-arrow-right"></i>
                 </a>
             </div>
         </div>
@@ -477,18 +535,18 @@ $logoColors = ['plj-logo-blue', 'plj-logo-green', 'plj-logo-orange', 'plj-logo-p
     <section class="plj-post-section" id="plj-post-job">
         <div class="plj-container">
             <div class="plj-post-panel">
-                <div class="plj-post-icon"><i class="bi bi-person-workspace"></i></div>
+                <div class="plj-post-icon"><i class="fa-solid fa-user-tie"></i></div>
                 <div class="plj-post-content">
-                    <span class="plj-kicker">FOR EMPLOYERS & ORGANISATIONS</span>
-                    <h2>Find the Right Talent for Your Team</h2>
+                    <span class="plj-kicker"><i class="fa-solid fa-building"></i> FOR EMPLOYERS & ORGANISATIONS</span>
+                    <h2>Find the Right Talent <span>for Your Team</span></h2>
                     <p>Publish opportunities and connect with suitable candidates.</p>
                     <div class="plj-post-options">
-                        <span><i class="bi bi-people-fill"></i> Community Job</span>
-                        <span><i class="bi bi-globe2"></i> Global Job</span>
+                        <span><i class="fa-solid fa-users"></i> Community Job</span>
+                        <span><i class="fa-solid fa-earth-asia"></i> Global Job</span>
                     </div>
                 </div>
                 <a href="post-a-job.php" class="plj-btn plj-btn-primary">
-                    <i class="bi bi-plus-lg"></i> Post a Job
+                    <i class="fa-solid fa-plus"></i> Post a Job
                 </a>
             </div>
         </div>
@@ -498,9 +556,9 @@ $logoColors = ['plj-logo-blue', 'plj-logo-green', 'plj-logo-orange', 'plj-logo-p
     <section class="plj-packages-section">
         <div class="plj-container">
             <div class="plj-packages-panel">
-                <div class="plj-package-icon"><i class="bi bi-globe2"></i></div>
+                <div class="plj-package-icon"><i class="fa-solid fa-earth-asia"></i></div>
                 <div class="plj-package-content">
-                    <span class="plj-kicker">REACH MORE CANDIDATES</span>
+                    <span class="plj-kicker"><i class="fa-solid fa-earth-asia"></i> REACH MORE CANDIDATES</span>
                     <h2>Promote Your Job Across Communities</h2>
                     <p>
                         Explore Global Job packages for broader visibility across
@@ -508,7 +566,7 @@ $logoColors = ['plj-logo-blue', 'plj-logo-green', 'plj-logo-orange', 'plj-logo-p
                     </p>
                 </div>
                 <a href="global-job-packages.php" class="plj-btn plj-btn-light">
-                    View Global Job Packages <i class="bi bi-arrow-right"></i>
+                    View Global Job Packages <i class="fa-solid fa-arrow-right"></i>
                 </a>
             </div>
         </div>
@@ -521,7 +579,7 @@ $logoColors = ['plj-logo-blue', 'plj-logo-green', 'plj-logo-orange', 'plj-logo-p
              aria-labelledby="pljModalTitle">
             <button type="button" class="plj-modal-close"
                     data-close-modal aria-label="Close job details">
-                <i class="bi bi-x-lg"></i>
+                <i class="fa-solid fa-xmark"></i>
             </button>
 
             <span class="plj-job-tag plj-global-tag" id="pljModalTag">Job Listing</span>
@@ -538,7 +596,7 @@ $logoColors = ['plj-logo-blue', 'plj-logo-green', 'plj-logo-orange', 'plj-logo-p
                 These are sample listings for the frontend preview.
             </p>
             <a href="job-details.php" class="plj-btn plj-btn-primary" id="pljModalContinue">
-                Continue to Job Details <i class="bi bi-arrow-right"></i>
+                Continue to Job Details <i class="fa-solid fa-arrow-right"></i>
             </a>
         </div>
     </div>
@@ -1010,7 +1068,7 @@ $logoColors = ['plj-logo-blue', 'plj-logo-green', 'plj-logo-orange', 'plj-logo-p
 </footer>
 
 <script src="header.js"></script>
-<?= web_js_boot() ?><script src="jobs-home.js?v=2"></script>
+<?= web_js_boot() ?><script src="jobs-home.js?v=5"></script>
 <script src="js/jobs-global.js"></script>
 </body>
 </html>

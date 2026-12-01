@@ -18,8 +18,8 @@ const PL_HOME_MODULES = ['matrimony' => 'Matrimony', 'jobs' => 'Jobs', 'director
 const PL_PACKAGE_MODULES = ['marketplace' => 'Marketplace', 'directory' => 'Directory', 'events' => 'Events', 'ads' => 'Advertisements',
     'support' => 'Community Support', 'matrimony' => 'Matrimony', 'jobs' => 'Jobs', 'registration' => 'Registration fee', 'general' => 'General'];
 const PL_JOB_EXPERIENCE = ['Fresher', '0-1 years', '1-3 years', '3-5 years', '5-10 years', '10+ years'];
-const PL_JOB_EMPLOYMENT = ['Full Time', 'Part Time', 'Contract', 'Internship', 'Freelance', 'Temporary'];
-const PL_JOB_APP_STATUSES = ['applied', 'viewed', 'shortlisted', 'rejected', 'closed'];
+const PL_JOB_EMPLOYMENT = ['Full Time', 'Part Time', 'Contract', 'Internship', 'Temporary', 'Freelance', 'Work From Home']; // default list; admin can change it in Settings (jobs_employment_types)
+const PL_JOB_APP_STATUSES = ['applied', 'viewed', 'shortlisted', 'selected', 'rejected', 'closed'];
 
 /* Field: col => [label, type, options]. Types: text textarea select money int bool date time datetime email phone url image lat lng
    category subcategory parent ref hidden. Options: req, filter, private (hidden from visitors), admin (only admin edits), opts, default, help. */
@@ -244,12 +244,15 @@ $GLOBALS['PL_ENTITIES'] = [
     'job' => [
         'table' => 'jobs', 'module' => 'jobs', 'label' => 'Job', 'plural' => 'Jobs', 'icon' => 'fa-briefcase',
         'scope' => 'mixed', 'approval' => true, 'featured' => true, 'closable' => true, 'expires' => 'closing_date',
+        // pending = Pending Approval, approved = Active (expired = approved + closing date passed); draft = saved by the poster, not sent yet
+        'statuses' => ['pending', 'approved', 'rejected', 'closed', 'suspended', 'draft'], 'code' => ['job_code', 'PLJ'], 'reject_reason' => true,
         'cat' => 'jobs', 'api' => 'jobs', 'user_post' => true, 'save' => true, 'report' => true, 'contact_rule' => ['show_contact', 1], 'extras' => true,
         'title' => 'job_title', 'sub' => 'company_name', 'thumb' => 'company_logo', 'list' => ['category_id', 'employment_type', 'location', 'closing_date'],
         'search' => ['job_title', 'company_name', 'description', 'required_skills', 'qualification', 'location', 'city'], 'public_order' => 't.priority DESC, t.id DESC',
         'tabs' => ['closing_soon' => ['Closing in 7 days', "t.status='approved' AND t.closing_date BETWEEN CURDATE() AND CURDATE() + INTERVAL 7 DAY"]],
         'children' => [['job_application', 'job_id']],
         'fields' => [
+            'job_code' => ['Job ID', 'hidden'],
             'job_title' => ['Job title', 'text', ['req' => 1, 'filter' => 1]],
             'company_name' => ['Company / Organisation', 'text', ['req' => 1, 'filter' => 1]],
             'category_id' => ['Category', 'category', ['req' => 1, 'filter' => 1]],
@@ -258,15 +261,18 @@ $GLOBALS['PL_ENTITIES'] = [
             'required_skills' => ['Required skills', 'textarea'],
             'qualification' => ['Qualification', 'text', ['filter' => 1]],
             'experience' => ['Experience', 'select', ['opts' => PL_JOB_EXPERIENCE, 'filter' => 1]],
+            'experience_min' => ['Minimum experience (years)', 'int'],
+            'experience_max' => ['Maximum experience (years)', 'int'],
             'openings' => ['Number of openings', 'int', ['default' => 1]],
             'salary_min' => ['Salary from (₹)', 'money'],
             'salary_max' => ['Salary up to (₹)', 'money'],
             'salary_period' => ['Salary period', 'select', ['opts' => ['month' => 'Per month', 'year' => 'Per year (CTC)', 'day' => 'Per day', 'hour' => 'Per hour'], 'default' => 'month']],
-            'employment_type' => ['Employment type', 'select', ['opts' => PL_JOB_EMPLOYMENT, 'req' => 1, 'filter' => 1, 'default' => 'Full Time']],
+            'employment_type' => ['Employment type', 'select', ['opts' => PL_JOB_EMPLOYMENT, 'opts_setting' => 'jobs_employment_types', 'req' => 1, 'filter' => 1, 'default' => 'Full Time']],
             'work_mode' => ['Work mode', 'select', ['opts' => ['On-site', 'Remote', 'Hybrid'], 'filter' => 1, 'default' => 'On-site']],
             'location' => ['Location / Area', 'text'],
             'city' => ['City', 'text', ['filter' => 1]],
             'state' => ['State', 'text'],
+            'country' => ['Country', 'text', ['default' => 'India']],
             'joining' => ['Joining availability', 'select', ['opts' => ['Immediate', 'Within 15 days', 'Within 30 days', 'Within 60 days', 'Flexible']]],
             'application_start_date' => ['Applications open from', 'date'],
             'closing_date' => ['Closing date', 'date', ['help' => 'The job is hidden from the app after this date.']],
@@ -411,7 +417,8 @@ $GLOBALS['PL_SETTINGS'] = [
     'max_upload_mb' => ['Maximum upload size (MB)', 5, 'int'],
     'ads_require_payment' => ['Advertisements need a paid package before approval', 0, 'bool'],
     'sms_enabled' => ['Send SMS for major account / support changes', 0, 'bool'],
-    'jobs_global_requires_package' => ['Jobs: members need a Global Job Package to post a global job', 1, 'bool'],
+    'jobs_global_requires_package' => ['Jobs: members need a Global Job Package to post a global job (off = free with the registration fee)', 0, 'bool'],
+    'jobs_employment_types' => ['Jobs: employment types (comma separated; empty = Full Time, Part Time, Contract, Internship, Temporary, Freelance, Work From Home)', '', 'text'],
     'jobs_default_validity_days' => ['Jobs: validity when no closing date is given (days)', 30, 'int'],
     'jobs_max_validity_days' => ['Jobs: latest closing date a member can set (days from today)', 90, 'int'],
     'jobs_resume_required' => ['Jobs: resume is required for in-app applications', 1, 'bool'],
@@ -449,6 +456,8 @@ function pl_status_label(string $s): string { return ucwords(str_replace('_', ' 
 
 function pl_opts(array $f): array {
     $o = $f['opts'] ?? [];
+    // admin-editable list (Settings): comma or new-line separated; the built-in list is used when it is empty
+    if (!empty($f['opts_setting']) && ($s = trim((string)pl_setting($f['opts_setting']))) !== '') $o = array_values(array_unique(array_filter(array_map('trim', preg_split('/[,\n]+/', $s)))));
     return array_keys($o) === range(0, count($o) - 1) ? array_combine($o, $o) : $o;
 }
 
