@@ -170,7 +170,7 @@ function render_header(string $title, string $active, array $user, array $commun
 <title><?= e($title) ?> | PeopleLink</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
-<link rel="stylesheet" href="<?= $root ?>assets/style.css"></head><body>
+<link rel="stylesheet" href="<?= $root ?>assets/style.css?v=<?= @filemtime(__DIR__ . "/../assets/style.css") ?: 1 ?>"></head><body>
 <div class="overlay" id="overlay"></div>
 <div class="shell">
 <aside class="side" id="side">

@@ -331,14 +331,17 @@ function pl_admin_manage(string $key, array $user, array $comm): void {
 
 function pl_admin_row_actions(array $E, array $r, bool $compact = true): string {
     $id = (int)$r['id']; $k = $E['key']; $st = $r[$E['status_col']] ?? '';
-    $h = '<div class="actions">';
-    if ($compact) $h .= '<a class="btn btn-sm btn-line" href="' . e(pl_url(['e' => $k, 'view' => $id])) . '">' . icon('fa-eye') . ' View</a>';
+    // list rows (compact): icon buttons with a hover label so the table fits on laptop screens; the View page shows full buttons
+    $lb = fn(string $ic, string $text) => $compact ? icon($ic) : icon($ic) . ' ' . $text;
+    $tip = fn(string $html, string $text) => $compact ? preg_replace('/<(button|a) class="/', '<$1 title="' . e($text) . '" aria-label="' . e($text) . '" class="', $html, 1) : $html;
+    $h = '<div class="actions' . ($compact ? ' compact' : '') . '">';
+    if ($compact) $h .= $tip('<a class="btn btn-sm btn-line" href="' . e(pl_url(['e' => $k, 'view' => $id])) . '">' . icon('fa-eye') . '</a>', 'View');
     if (array_slice($E['statuses'], 0, 3) === ['pending', 'approved', 'rejected']) {
-        if ($st !== 'approved' && $st !== 'closed' && $st !== 'draft') $h .= pl_btn($k, $id, 'approve', icon('fa-check') . ($st === 'suspended' ? ' Reactivate' : ' Approve'), 'btn-blue');
-        if ($st !== 'rejected' && $st !== 'closed' && $st !== 'draft') $h .= !empty($E['reject_reason'])
-            ? str_replace('<form class="inline"', '<form class="inline" onsubmit="var r=prompt(&#39;Reason for rejection (it is sent to the poster):&#39;);if(r===null)return false;this.reason.value=r;"', pl_btn($k, $id, 'reject', icon('fa-xmark') . ' Reject', 'btn-red', '', ['reason' => '']))
-            : pl_btn($k, $id, 'reject', icon('fa-xmark') . ' Reject', 'btn-red', 'Reject this ' . strtolower($E['label']) . '?');
-        if (in_array('suspended', $E['statuses'], true) && $st === 'approved') $h .= pl_btn($k, $id, 'status', icon('fa-ban') . ' Suspend', 'btn-orange', 'Suspend this ' . strtolower($E['label']) . '? It will be hidden until reactivated.', ['value' => 'suspended']);
+        if ($st !== 'approved' && $st !== 'closed' && $st !== 'draft') $h .= $tip(pl_btn($k, $id, 'approve', $lb('fa-check', $st === 'suspended' ? 'Reactivate' : 'Approve'), 'btn-blue'), $st === 'suspended' ? 'Reactivate' : 'Approve');
+        if ($st !== 'rejected' && $st !== 'closed' && $st !== 'draft') $h .= $tip(!empty($E['reject_reason'])
+            ? str_replace('<form class="inline"', '<form class="inline" onsubmit="var r=prompt(&#39;Reason for rejection (it is sent to the poster):&#39;);if(r===null)return false;this.reason.value=r;"', pl_btn($k, $id, 'reject', $lb('fa-xmark', 'Reject'), 'btn-red', '', ['reason' => '']))
+            : pl_btn($k, $id, 'reject', $lb('fa-xmark', 'Reject'), 'btn-red', 'Reject this ' . strtolower($E['label']) . '?'), 'Reject');
+        if (in_array('suspended', $E['statuses'], true) && $st === 'approved' && !$compact) $h .= pl_btn($k, $id, 'status', icon('fa-ban') . ' Suspend', 'btn-orange', 'Suspend this ' . strtolower($E['label']) . '? It will be hidden until reactivated.', ['value' => 'suspended']);
         if ($E['closable'] && $st === 'approved' && !$compact) $h .= pl_btn($k, $id, 'close', 'Close', 'btn-line', 'Close this listing?');
     } elseif ($E['statuses']) {
         $h .= '<form class="inline" method="post" action="manage.php">' . pl_csrf_field() . '<input type="hidden" name="ent" value="' . e($k) . '"><input type="hidden" name="id" value="' . $id . '">'
@@ -346,9 +349,11 @@ function pl_admin_row_actions(array $E, array $r, bool $compact = true): string 
         foreach ($E['statuses'] as $s) $h .= '<option value="' . e($s) . '"' . ($s === $st ? ' selected' : '') . '>' . e(pl_status_label($s)) . '</option>';
         $h .= '</select></form>';
     }
-    $h .= $r[$E['active_col']] ? pl_btn($k, $id, 'deactivate', 'Deactivate', 'btn-orange', 'Deactivate this ' . strtolower($E['label']) . '?') : pl_btn($k, $id, 'activate', 'Activate', 'btn-line');
+    $h .= $r[$E['active_col']]
+        ? $tip(pl_btn($k, $id, 'deactivate', $compact ? icon('fa-power-off') : 'Deactivate', 'btn-orange', 'Deactivate this ' . strtolower($E['label']) . '?'), 'Deactivate')
+        : $tip(pl_btn($k, $id, 'activate', $compact ? icon('fa-toggle-on') : 'Activate', 'btn-line'), 'Activate');
     if ($E['featured'] && !$compact) $h .= $r['is_featured'] ? pl_btn($k, $id, 'unfeature', icon('fa-star') . ' Unfeature', 'btn-line') : pl_btn($k, $id, 'feature', icon('fa-star') . ' Feature', 'btn-line');
-    $h .= '<a class="btn btn-sm btn-line" href="' . e(pl_url(['e' => $k, 'edit' => $id])) . '">' . icon('fa-pen') . ($compact ? '' : ' Edit') . '</a>';
+    $h .= $tip('<a class="btn btn-sm btn-line" href="' . e(pl_url(['e' => $k, 'edit' => $id])) . '">' . icon('fa-pen') . ($compact ? '' : ' Edit') . '</a>', 'Edit');
     if (!$compact) $h .= pl_btn($k, $id, 'delete', icon('fa-trash') . ' Delete', 'btn-red', 'Delete this ' . strtolower($E['label']) . ' permanently? This cannot be undone.');
     return $h . '</div>';
 }
@@ -360,7 +365,7 @@ function pl_admin_table(array $E, array $list, bool $showComm, bool $actions = t
     $h = '<div class="tw"><table class="rt"><thead><tr><th>' . e($E['label']) . '</th>';
     foreach ($E['list'] as $c) $h .= '<th>' . e($E['fields'][$c]['label'] ?? pl_status_label($c)) . '</th>';
     if ($showComm) $h .= '<th>Community</th>';
-    $h .= ($E['statuses'] ? '<th>Status</th>' : '') . '<th>Visibility</th><th>Created</th>' . ($actions ? '<th>Actions</th>' : '') . '</tr></thead><tbody>';
+    $h .= ($E['statuses'] ? '<th>Status</th>' : '') . '<th class="col-opt">Visibility</th><th class="col-opt">Created</th>' . ($actions ? '<th>Actions</th>' : '') . '</tr></thead><tbody>';
     $names = pl_community_names();
     foreach ($list as $r) {
         $title = pl_entity_title($E, $r);
@@ -373,7 +378,7 @@ function pl_admin_table(array $E, array $list, bool $showComm, bool $actions = t
         foreach ($E['list'] as $c) $h .= '<td data-label="' . e($E['fields'][$c]['label'] ?? $c) . '">' . (isset($E['fields'][$c]) ? pl_fmt($E, $c, $r[$c] ?? null, $ctx) : pl_status_badge((string)($r[$c] ?? ''))) . '</td>';
         if ($showComm) $h .= '<td data-label="Community">' . ($r['visibility_type'] === 'global' ? badge('active', 'Global') : e($names[$r['community_id']] ?? '—')) . '</td>';
         if ($E['statuses']) $h .= '<td data-label="Status">' . pl_status_badge((string)$r[$E['status_col']]) . '</td>';
-        $h .= '<td data-label="Visibility">' . badge($r[$E['active_col']] ? 'active' : 'inactive') . '</td><td data-label="Created">' . dshort($r['created_at']) . '</td>';
+        $h .= '<td class="col-opt" data-label="Visibility">' . badge($r[$E['active_col']] ? 'active' : 'inactive') . '</td><td class="col-opt" data-label="Created">' . dshort($r['created_at']) . '</td>';
         if ($actions) $h .= '<td data-label="Actions">' . pl_admin_row_actions($E, $r) . '</td>';
         $h .= '</tr>';
     }
