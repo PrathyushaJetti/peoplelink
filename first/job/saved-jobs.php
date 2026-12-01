@@ -113,28 +113,238 @@ $savedJobs = array_map('web_job_card', $saved['items'] ?? []);
     </section>
   </main>
 
-  <!-- FOOTER -->
-  <footer class="pl-footer">
-    <div class="pl-footer-main">
-      <div class="pl-footer-container">
+<!-- =====================================================
+     PEOPLELINK FOOTER
+====================================================== -->
+
+<div class="pl-footer-main">
+
+    <div class="pl-footer-container">
+
         <div class="pl-footer-grid">
-          <div class="pl-footer-brand">
-            <a href="../index.php" class="pl-footer-logo"><img src="images/logo.jpeg" alt="PeopleLink"></a>
-            <p>PeopleLink brings communities together, helping people connect with family, discover opportunities, build relationships and access trusted services.</p>
-            <div class="pl-footer-social">
-              <a href="#" aria-label="Facebook"><i class="fa-brands fa-facebook-f"></i></a><a href="#" aria-label="Instagram"><i class="fa-brands fa-instagram"></i></a><a href="#" aria-label="LinkedIn"><i class="fa-brands fa-linkedin-in"></i></a><a href="#" aria-label="YouTube"><i class="fa-brands fa-youtube"></i></a><a href="#" aria-label="X"><i class="fa-brands fa-x-twitter"></i></a>
+
+            <!-- BRAND -->
+            <div class="pl-footer-brand">
+
+                <a href="index.php" class="pl-footer-logo">
+                    <img src="images/logo.jpeg" alt="PeopleLink">
+                </a>
+
+                <p>
+                    PeopleLink brings communities together,
+                    helping people connect with family,
+                    discover opportunities, build relationships
+                    and access trusted services.
+                </p>
+
+                <div class="pl-footer-social">
+
+                    <a href="#" aria-label="Facebook">
+                        <i class="fa-brands fa-facebook-f"></i>
+                    </a>
+
+                    <a href="#" aria-label="Instagram">
+                        <i class="fa-brands fa-instagram"></i>
+                    </a>
+
+                    <a href="#" aria-label="LinkedIn">
+                        <i class="fa-brands fa-linkedin-in"></i>
+                    </a>
+
+                    <a href="#" aria-label="YouTube">
+                        <i class="fa-brands fa-youtube"></i>
+                    </a>
+
+                    <a href="#" aria-label="X">
+                        <i class="fa-brands fa-x-twitter"></i>
+                    </a>
+
+                </div>
             </div>
-          </div>
-          <div class="pl-footer-column"><h3>PeopleLink</h3><ul><li><a href="../index.php">Home</a></li><li><a href="../about.php">About Us</a></li><li><a href="#communityList">Our Communities</a></li><li><a href="#platformServices">Our Services</a></li><li><a href="#events">Events</a></li><li><a href="#contact">Contact Us</a></li></ul></div>
-          <div class="pl-footer-column"><h3>Community</h3><ul><li><a href="#">Matrimony &amp; Relationships</a></li><li><a href="#">Family &amp; Community</a></li><li><a href="job-search-results.php">Jobs &amp; Career</a></li><li><a href="#">Professionals &amp; Businesses</a></li><li><a href="#">Marketplace</a></li><li><a href="#events">Community Events</a></li></ul></div>
-          <div class="pl-footer-column"><h3>Support</h3><ul><li><a href="#help">Help Center</a></li><li><a href="#contact">Contact Support</a></li><li><a href="#faq">FAQs</a></li><li><a href="#privacy">Privacy Policy</a></li><li><a href="#terms">Terms &amp; Conditions</a></li><li><a href="#safety">Community Guidelines</a></li></ul></div>
-          <div class="pl-footer-contact" id="contact"><h3>Get In Touch</h3><a href="#" class="pl-contact-item"><span class="pl-contact-icon"><i class="fa-solid fa-location-dot"></i></span><span><small>Location</small><strong>India</strong></span></a><a href="mailto:info@peoplelink.com" class="pl-contact-item"><span class="pl-contact-icon"><i class="fa-solid fa-envelope"></i></span><span><small>Email</small><strong>info@peoplelink.com</strong></span></a><a href="tel:+910000000000" class="pl-contact-item"><span class="pl-contact-icon"><i class="fa-solid fa-phone"></i></span><span><small>Phone</small><strong>+91 00000 00000</strong></span></a></div>
+
+
+            <!-- PEOPLELINK -->
+            <div class="pl-footer-column">
+
+                <h3>PeopleLink</h3>
+
+                <ul>
+                    <li><a href="index.php">Home</a></li>
+                    <li><a href="about.php">About Us</a></li>
+                    <li><a href="#communityList">Our Communities</a></li>
+                    <li><a href="service.php">Our Services</a></li>
+                    <li><a href="#events">Events</a></li>
+                    <li><a href="#contact">Contact Us</a></li>
+                </ul>
+
+            </div>
+
+
+            <!-- COMMUNITY -->
+            <div class="pl-footer-column">
+
+                <h3>Community</h3>
+
+                <ul>
+                    <li><a href="#communityList">Matrimony &amp; Relationships</a></li>
+                    <li><a href="#platformServices">Family &amp; Community</a></li>
+                    <li><a href="jobs-home.php">Jobs &amp; Career</a></li>
+                    <li><a href="#platformServices">Professionals &amp; Businesses</a></li>
+                    <li><a href="#platformServices">Marketplace</a></li>
+                    <li><a href="#events">Community Events</a></li>
+                </ul>
+
+            </div>
+
+
+            <!-- SUPPORT -->
+            <div class="pl-footer-column">
+
+                <h3>Support</h3>
+
+                <ul>
+                    <li><a href="#help">Help Center</a></li>
+                    <li><a href="#contact">Contact Support</a></li>
+                    <li><a href="#faq">FAQs</a></li>
+                    <li><a href="#privacy">Privacy Policy</a></li>
+                    <li><a href="#terms">Terms &amp; Conditions</a></li>
+                    <li><a href="#safety">Community Guidelines</a></li>
+                </ul>
+
+            </div>
+
+
+            <!-- CONTACT -->
+            <div class="pl-footer-contact">
+
+                <h3>Get In Touch</h3>
+
+                <a href="#contact" class="pl-contact-item">
+
+                    <div class="pl-contact-icon">
+                        <i class="fa-solid fa-location-dot"></i>
+                    </div>
+
+                    <div>
+                        <span>Location</span>
+                        <strong>India</strong>
+                    </div>
+
+                </a>
+
+                <a href="mailto:info@peoplelink.com"
+                   class="pl-contact-item">
+
+                    <div class="pl-contact-icon">
+                        <i class="fa-solid fa-envelope"></i>
+                    </div>
+
+                    <div>
+                        <span>Email</span>
+                        <strong>info@peoplelink.com</strong>
+                    </div>
+
+                </a>
+
+                <a href="tel:+910000000000"
+                   class="pl-contact-item">
+
+                    <div class="pl-contact-icon">
+                        <i class="fa-solid fa-phone"></i>
+                    </div>
+
+                    <div>
+                        <span>Phone</span>
+                        <strong>+91 00000 00000</strong>
+                    </div>
+
+                </a>
+
+            </div>
+
         </div>
-      </div>
     </div>
-    <div class="pl-footer-community-strip"><div class="pl-footer-container"><div class="pl-community-strip-content"><span class="pl-strip-icon"><i class="fa-solid fa-people-group"></i></span><div><strong>One Platform. Many Communities.</strong><span>Bringing people, families and opportunities closer together.</span></div></div><div class="pl-strip-items"><span><i class="fa-solid fa-heart"></i> Relationships</span><span><i class="fa-solid fa-briefcase"></i> Opportunities</span><span><i class="fa-solid fa-store"></i> Businesses</span><span><i class="fa-solid fa-calendar-days"></i> Events</span></div></div></div>
-    <div class="pl-footer-bottom"><div class="pl-footer-container"><div class="pl-copyright">© <span id="plCopyrightYear"></span> PeopleLink Technologies Private Limited. All Rights Reserved.</div><div class="pl-footer-bottom-links"><a href="#privacy">Privacy</a><a href="#terms">Terms</a><a href="#cookies">Cookies</a></div><button class="pl-back-top" type="button" id="plBackToTop" aria-label="Back to top"><i class="fa-solid fa-arrow-up"></i></button></div></div>
-  </footer>
+</div>
+
+
+<!-- COMMUNITY STRIP -->
+<div class="pl-footer-community-strip">
+
+    <div class="pl-footer-container">
+
+        <div class="pl-community-strip-content">
+
+            <div class="pl-strip-icon">
+                <i class="fa-solid fa-people-group"></i>
+            </div>
+
+            <div>
+                <strong>One Platform. Many Communities.</strong>
+
+                <span>
+                    Bringing people, families and opportunities
+                    closer together.
+                </span>
+            </div>
+
+        </div>
+
+        <div class="pl-strip-items">
+
+            <span>
+                <i class="fa-solid fa-heart"></i>
+                Relationships
+            </span>
+
+            <span>
+                <i class="fa-solid fa-briefcase"></i>
+                Opportunities
+            </span>
+
+            <span>
+                <i class="fa-solid fa-store"></i>
+                Businesses
+            </span>
+
+            <span>
+                <i class="fa-solid fa-calendar-days"></i>
+                Events
+            </span>
+
+        </div>
+
+    </div>
+</div>
+
+
+<!-- FOOTER BOTTOM -->
+<div class="pl-footer-bottom">
+
+    <div class="pl-footer-container">
+
+        <div class="pl-copyright">
+            &copy;
+            <span id="plCopyrightYear"></span>
+            PeopleLink Technologies Private Limited.
+            All Rights Reserved.
+        </div>
+
+        <div class="pl-footer-bottom-links">
+            <a href="#privacy">Privacy</a>
+            <a href="#terms">Terms</a>
+            <a href="#cookies">Cookies</a>
+        </div>
+
+        <div class="pl-back-top">
+            <button type="button"
+                    id="plBackToTop"
+                    aria-label="Back to top">
+                <i class="fa-solid fa-arrow-up"></i>
+            </button>
+        </div>
+
+    </div>
+
 
   <div class="sj-toast" id="sjToast" role="status" aria-live="polite"></div>
   <div class="sj-modal" id="jobModal" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="modalJobTitle">
@@ -148,6 +358,28 @@ $savedJobs = array_map('web_job_card', $saved['items'] ?? []);
 
   <script src="header.js"></script>
   <?= web_js_boot() ?><script src="saved-jobs.js?v=2"></script>
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+
+    const year = document.getElementById("plCopyrightYear");
+
+    if (year) {
+        year.textContent = new Date().getFullYear();
+    }
+
+    const backToTop = document.getElementById("plBackToTop");
+
+    if (backToTop) {
+        backToTop.addEventListener("click", function () {
+            window.scrollTo({
+                top: 0,
+                behavior: "smooth"
+            });
+        });
+    }
+
+});
+</script>
 <script src="js/jobs-global.js"></script>
 </body>
 </html>

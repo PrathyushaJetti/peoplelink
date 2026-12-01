@@ -6,7 +6,7 @@ document.addEventListener("DOMContentLoaded", function () {
     if (!page) return;
 
     const scopeButtons = page.querySelectorAll("[data-job-scope]");
-    const cards = Array.from(page.querySelectorAll(".plj-job-card"));
+    const cards = Array.from(page.querySelectorAll("#pljJobGrid .plj-job-card")); // only Latest Jobs is filtered
     const form = page.querySelector("#pljSearchForm");
 
     const keyword = page.querySelector("#pljKeyword");
@@ -69,6 +69,17 @@ document.addEventListener("DOMContentLoaded", function () {
         toastTimer = window.setTimeout(function () {
             toast.classList.remove("show");
         }, 2600);
+    }
+
+    // page category keys -> category slugs used by the jobs backend
+    const CATEGORY_SLUG = { it: "it-software", sales: "sales-marketing", finance: "banking-finance", healthcare: "healthcare", education: "education",
+        engineering: "engineering", administration: "administration", hr: "hr", hospitality: "hospitality", government: "government",
+        remote: "work-from-home", internship: "internship", other: "other" };
+
+    function goResults(params) {
+        const q = new URLSearchParams();
+        Object.keys(params).forEach(function (k) { if (params[k]) q.set(k, params[k]); });
+        window.location.href = "job-search-results.php?" + q.toString();
     }
 
     function getFilters() {
@@ -170,8 +181,8 @@ document.addEventListener("DOMContentLoaded", function () {
 
         if (scopeLabel) {
             scopeLabel.innerHTML = activeScope === "community"
-                ? '<i class="bi bi-people-fill"></i> Community Jobs'
-                : '<i class="bi bi-globe2"></i> Global Jobs';
+                ? '<i class="fa-solid fa-users"></i> Community Jobs'
+                : '<i class="fa-solid fa-earth-asia"></i> Global Jobs';
         }
 
         if (empty) {
@@ -225,7 +236,7 @@ document.addEventListener("DOMContentLoaded", function () {
         const span = document.createElement("span");
         const icon = document.createElement("i");
 
-        icon.className = "bi " + iconName;
+        icon.className = iconName;
         span.appendChild(icon);
         span.appendChild(document.createTextNode(" " + text));
 
@@ -257,9 +268,9 @@ document.addEventListener("DOMContentLoaded", function () {
 
         modalMeta.replaceChildren();
 
-        addModalMeta("bi-geo-alt", job.location);
-        addModalMeta("bi-briefcase", formatExperience(job.experience));
-        addModalMeta("bi-clock", job.date);
+        addModalMeta("fa-solid fa-location-dot", job.location);
+        addModalMeta("fa-solid fa-briefcase", formatExperience(job.experience));
+        addModalMeta("fa-regular fa-clock", job.date);
 
         modalOverview.textContent =
             "Explore the " + job.title + " opportunity at " + job.company +
@@ -294,9 +305,10 @@ document.addEventListener("DOMContentLoaded", function () {
     }
 
     // Switch between Community Jobs and Global Jobs.
+    // Community Jobs / Global Jobs cards open the matching job results page
     scopeButtons.forEach(function (button) {
         button.addEventListener("click", function () {
-            selectScope(button.dataset.jobScope, true);
+            goResults({ scope: button.dataset.jobScope });
         });
     });
 
@@ -304,19 +316,12 @@ document.addEventListener("DOMContentLoaded", function () {
     if (form) {
         form.addEventListener("submit", function (event) {
             event.preventDefault();
-            renderJobs();
-
-            const count = cards.filter(function (card) {
-                return !card.hidden;
-            }).length;
-
-            notify(count
-                ? count + " matching job(s) found."
-                : "No matching jobs found. Try other filters.");
-
-            page.querySelector("#plj-latest").scrollIntoView({
-                behavior: "smooth",
-                block: "start"
+            const f = getFilters();
+            goResults({
+                keyword: (f.keyword + " " + f.company).trim(),
+                location: f.location,
+                category: CATEGORY_SLUG[f.category] || "",
+                scope: "all"
             });
         });
 
@@ -333,23 +338,9 @@ document.addEventListener("DOMContentLoaded", function () {
     }
 
     // Browse by category.
-    page.querySelectorAll("[data-category]").forEach(function (button) {
+    page.querySelectorAll(".plj-category-card[data-category]").forEach(function (button) {
         button.addEventListener("click", function () {
-            category.value = button.dataset.category;
-            renderJobs();
-
-            page.querySelector("#plj-search").scrollIntoView({
-                behavior: "smooth",
-                block: "start"
-            });
-
-            const count = cards.filter(function (card) {
-                return !card.hidden;
-            }).length;
-
-            notify(count
-                ? count + " job(s) found in this category."
-                : "No sample jobs in this category yet.");
+            goResults({ category: CATEGORY_SLUG[button.dataset.category] || "", scope: "all" });
         });
     });
 
@@ -368,7 +359,7 @@ document.addEventListener("DOMContentLoaded", function () {
                 if (!r.ok) { notify(r.error || "Could not save this job."); return; }
                 saveButton.classList.toggle("is-saved", !!r.saved);
                 saveButton.setAttribute("aria-pressed", r.saved ? "true" : "false");
-                saveButton.innerHTML = r.saved ? '<i class="bi bi-bookmark-fill"></i>' : '<i class="bi bi-bookmark"></i>';
+                saveButton.innerHTML = r.saved ? '<i class="fa-solid fa-bookmark"></i>' : '<i class="fa-regular fa-bookmark"></i>';
                 notify(r.message || (r.saved ? "Job saved successfully." : "Job removed from saved jobs."));
             } catch (e) { /* redirected to login */ } finally { saveButton.disabled = false; }
         });
@@ -408,14 +399,8 @@ document.addEventListener("DOMContentLoaded", function () {
 
     if (recommended) {
         recommended.addEventListener("click", function () {
-            resetFilters();
-
-            page.querySelector("#plj-latest").scrollIntoView({
-                behavior: "smooth",
-                block: "start"
-            });
-
-            notify("Explore jobs in your selected network.");
+            // recommendations need the member's job profile: login first, then come back here
+            window.location.href = (recommended.dataset.login || "/peoplelink/matrimoney/login.php") + "?next=" + encodeURIComponent("/peoplelink/first/job/jobs-home.php#plj-for-you");
         });
     }
 

@@ -11,6 +11,45 @@ pl_need_column('jobs', 'user_package_id', 'INT NULL');
 pl_need_column('jobs_applications', 'resume_path', 'VARCHAR(255) NULL');
 pl_need_column('jobs_applications', 'resume_name', 'VARCHAR(200) NULL');
 pl_need_column('user_packages', 'posts_used', 'INT DEFAULT 0');
+pl_need_column('jobs', 'rejection_reason', 'VARCHAR(500) NULL');
+pl_need_column('jobs', 'deleted_at', 'DATETIME NULL'); // soft delete by the poster; only the admin removes a job permanently
+// recently viewed jobs, candidate job profile, blocked employers
+pl_need_table('job_recent_views', 'CREATE TABLE IF NOT EXISTS job_recent_views (user_id INT NOT NULL, job_id INT NOT NULL, viewed_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (user_id, job_id), KEY idx_user_time (user_id, viewed_at)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4');
+pl_need_table('job_candidates', 'CREATE TABLE IF NOT EXISTS job_candidates (user_id INT PRIMARY KEY, qualification VARCHAR(160) NULL, profession VARCHAR(160) NULL,
+    experience_years DECIMAL(4,1) NULL, skills TEXT NULL, current_city VARCHAR(120) NULL, preferred_location VARCHAR(160) NULL, preferred_category_id INT NULL,
+    preferred_work_mode VARCHAR(30) NULL, updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4');
+pl_need_table('job_blocks', 'CREATE TABLE IF NOT EXISTS job_blocks (user_id INT NOT NULL, blocked_user_id INT NOT NULL, created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (user_id, blocked_user_id)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4');
+
+const PL_JOB_REPORT_REASONS = ['Fake Job', 'Fraud / Scam', 'Incorrect Information', 'Duplicate Job', 'Inappropriate Content', 'Job No Longer Available', 'Asking for Money', 'Other'];
+
+/* the status the app shows: draft | pending_approval | active | rejected | closed | expired | suspended | inactive | deleted */
+function pl_job_public_status(array $r): string {
+    if (!empty($r['deleted_at'])) return 'deleted';
+    $s = (string)$r['status'];
+    if ($s === 'pending') return 'pending_approval';
+    if ($s !== 'approved') return $s;
+    if (!(int)$r['is_active']) return 'inactive';
+    if ($r['closing_date'] && $r['closing_date'] < date('Y-m-d')) return 'expired';
+    return 'active';
+}
+
+function pl_job_code(array $r): string { return (string)($r['job_code'] ?: 'PLJ' . (1000 + (int)$r['id'])); }
+
+function pl_job_experience_text(array $r): ?string {
+    $mn = $r['experience_min'] ?? null; $mx = $r['experience_max'] ?? null;
+    if ($mn === null && $mx === null) return $r['experience'] ?: null;
+    if ($mn !== null && $mx !== null) return (int)$mn === (int)$mx ? (int)$mn . ' years' : (int)$mn . ' - ' . (int)$mx . ' years';
+    return $mn !== null ? (int)$mn . '+ years' : 'Up to ' . (int)$mx . ' years';
+}
+
+/* employers this member has blocked (their jobs are hidden from the member) */
+function pl_job_blocked_sql(?int $uid, array &$a, string $t = 't'): string {
+    if (!$uid) return '';
+    $a[] = $uid;
+    return " AND ($t.user_id IS NULL OR $t.user_id NOT IN (SELECT blocked_user_id FROM job_blocks WHERE user_id=?))";
+}
 pl_need_table('job_resumes', 'CREATE TABLE IF NOT EXISTS job_resumes (id INT AUTO_INCREMENT PRIMARY KEY, user_id INT NOT NULL, path VARCHAR(255) NOT NULL, name VARCHAR(200) NULL,
     mime VARCHAR(100) NULL, size INT NULL, created_at DATETIME DEFAULT CURRENT_TIMESTAMP, updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     UNIQUE KEY uq_user (user_id)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4');
@@ -125,6 +164,10 @@ function pl_job_out(array $r, ?int $uid, bool $full = false, array $extra = []):
     // applicants see the contact details even when the poster keeps them hidden
     if ($app && !empty($o['contact_hidden'])) { foreach (['application_email', 'whatsapp'] as $c) $o[$c] = $r[$c]; unset($o['contact_hidden']); }
     $o['is_global'] = $r['visibility_type'] === 'global';
+    $o['job_code'] = pl_job_code($r);
+    $o['status_public'] = pl_job_public_status($r);
+    $o['experience_text'] = pl_job_experience_text($r);
+    if ($o['is_own'] && $r['status'] === 'rejected') $o['rejection_reason'] = $r['rejection_reason'] ?? null;
     $o['salary_text'] = pl_job_salary_text($r);
     $o['apply_methods'] = pl_job_methods($r);
     $reason = pl_job_closed_reason($r);
@@ -157,14 +200,17 @@ function pl_job_app_out(array $a, ?array $job = null, bool $forPoster = false): 
 /* application status change by the poster or the admin: audit + notify the applicant */
 function pl_job_app_status_changed(array $app, string $new, bool $audit = true): void {
     if ($audit) pl_audit('status:' . $new, 'job_application', (int)$app['id'], $app['applicant_name'], $app['community_id'] ? (int)$app['community_id'] : null);
-    if (!$app['user_id'] || !in_array($new, ['shortlisted', 'rejected', 'closed'], true)) return;
+    if (!$app['user_id'] || !in_array($new, ['viewed', 'shortlisted', 'selected', 'rejected', 'closed'], true)) return;
     $job = rows('SELECT job_title, company_name FROM jobs WHERE id=?', [$app['job_id']])[0] ?? null;
-    $t = $job['job_title'] ?? 'a job';
-    $msg = ['shortlisted' => "Good news! You have been shortlisted for \"$t\"" . ($job ? ' at ' . $job['company_name'] : '') . '. The employer will contact you.',
+    $t = $job['job_title'] ?? 'a job'; $at = $job ? ' at ' . $job['company_name'] : '';
+    $msg = ['viewed' => "The employer has viewed your application for \"$t\"$at.",
+        'shortlisted' => "Good news! You have been shortlisted for \"$t\"$at. The employer will contact you.",
+        'selected' => "Congratulations! You have been selected for \"$t\"$at. The employer will contact you with the next steps.",
         'rejected' => "Your application for \"$t\" was not selected this time. Keep applying!",
         'closed' => "Your application for \"$t\" has been closed."][$new];
     pl_notify_user((int)$app['user_id'], $app['community_id'] ? (int)$app['community_id'] : null,
-        ['shortlisted' => 'Application shortlisted', 'rejected' => 'Application update', 'closed' => 'Application closed'][$new], $msg, 'job_application', 'jobs_applications', (int)$app['id']);
+        ['viewed' => 'Application viewed', 'shortlisted' => 'Application shortlisted', 'selected' => 'You are selected!', 'rejected' => 'Application update', 'closed' => 'Application closed'][$new],
+        $msg, 'job_application', 'jobs_applications', (int)$app['id']);
 }
 
 /* ---------- Global Job Packages: quota of global job posts per purchased package ---------- */
@@ -219,5 +265,10 @@ function pl_jobs_daily(): void {
         foreach (rows("SELECT up.id, up.user_id, up.community_id, up.expires_at, p.name FROM user_packages up JOIN packages p ON p.id=up.package_id WHERE up.module_key='jobs' AND up.status='active' AND up.expires_at BETWEEN NOW() AND NOW() + INTERVAL 3 DAY") as $p)
             if (!$sent((int)$p['user_id'], 'package_expiry', 'user_packages', (int)$p['id']))
                 pl_notify_user((int)$p['user_id'], $p['community_id'] ? (int)$p['community_id'] : null, 'Package expiring soon', 'Your ' . $p['name'] . ' package expires on ' . date('d M Y', strtotime($p['expires_at'])) . '. Unused job posts expire with it.', 'package_expiry', 'user_packages', (int)$p['id']);
+        // packages that ran out: mark expired and tell the member
+        foreach (rows("SELECT up.id, up.user_id, up.community_id, p.name FROM user_packages up JOIN packages p ON p.id=up.package_id WHERE up.module_key='jobs' AND up.status='active' AND up.expires_at < NOW()") as $p) {
+            db()->prepare("UPDATE user_packages SET status='expired' WHERE id=?")->execute([(int)$p['id']]);
+            pl_notify_user((int)$p['user_id'], $p['community_id'] ? (int)$p['community_id'] : null, 'Package expired', 'Your ' . $p['name'] . ' package has expired. Buy a new package to post more global jobs.', 'package_expired', 'user_packages', (int)$p['id']);
+        }
     } catch (Throwable $e) { error_log('PL jobs daily: ' . $e->getMessage()); }
 }

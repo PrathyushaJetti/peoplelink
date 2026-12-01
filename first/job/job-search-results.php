@@ -7,12 +7,17 @@ $location = trim($_GET['location'] ?? '');
 $jobType = trim($_GET['job_type'] ?? '');
 $jobScope = trim($_GET['scope'] ?? 'all'); // all, community, global
 $sort = trim($_GET['sort'] ?? 'latest');
+$category = trim($_GET['category'] ?? ''); // category slug (from Jobs home: Browse by Category)
+$categoryName = '';
+foreach (pl_categories('jobs') as $c) if ($category !== '' && ($c['slug'] === $category || (string)$c['id'] === $category)) $categoryName = $c['name'];
+if ($categoryName === '') $category = '';
 
 // Community jobs need a selected community; without one, only global jobs are shown.
 if (!$webCid && $jobScope !== 'global') $jobScope = 'global';
 $apiSort = ['latest' => 'latest', 'relevant' => 'relevant', 'salary_high' => 'salary_desc', 'salary_low' => 'salary_asc'][$sort] ?? 'latest';
 $filters = ['keyword' => $keyword, 'location' => $location, 'job_type' => $jobType, 'sort' => $apiSort];
 if (in_array($jobScope, ['community', 'global'], true)) $filters['visibility'] = $jobScope;
+if ($category !== '') $filters['category'] = $category;
 $_REQUEST['per'] = 50; $_REQUEST['page'] = 1; // first 50 matches; 4 shown, the rest behind "Load More"
 $result = pl_jobs_list(web_ctx(), $filters);
 $filteredJobs = array_map('web_job_card', $result['items']);
@@ -97,7 +102,7 @@ $displayJobs = array_slice($filteredJobs, 0, 4);
 
      <link
         rel="stylesheet"
-        href="job-search-results.css"
+        href="job-search-results.css?v=2"
     >
 
         <link
@@ -149,12 +154,14 @@ $displayJobs = array_slice($filteredJobs, 0, 4);
                 <label class="summary-field"><span>Search Keyword</span><strong><i class="fa-solid fa-magnifying-glass"></i> <?= $keyword !== '' ? h($keyword) : 'All opportunities' ?></strong></label>
                 <label class="summary-field"><span>Selected Location</span><strong><i class="fa-solid fa-location-dot"></i> <?= $location !== '' ? h($location) : 'Any location' ?></strong></label>
                 <label class="summary-field"><span>Job Type</span><strong><i class="fa-solid fa-clock"></i> <?= $jobType !== '' ? h($jobType) : 'Any job type' ?></strong></label>
-                <label class="summary-field"><span>Job Category</span><strong><i class="fa-solid fa-earth-asia"></i> <?= $jobScope === 'all' ? 'Community + Global' : h(ucfirst($jobScope).' Jobs') ?></strong></label>
+                <label class="summary-field"><span>Job Category</span><strong><i class="fa-solid fa-layer-group"></i> <?= $categoryName !== '' ? h($categoryName) : 'All categories' ?></strong></label>
+                <label class="summary-field"><span>Job Network</span><strong><i class="fa-solid fa-earth-asia"></i> <?= $jobScope === 'all' ? 'Community + Global' : h(ucfirst($jobScope).' Jobs') ?></strong></label>
             </div>
             <input type="hidden" name="keyword" value="<?= h($keyword) ?>">
             <input type="hidden" name="location" value="<?= h($location) ?>">
             <input type="hidden" name="job_type" value="<?= h($jobType) ?>">
             <input type="hidden" name="scope" value="<?= h($jobScope) ?>">
+            <input type="hidden" name="category" value="<?= h($category) ?>">
         </form>
 
         <div class="results-toolbar">

@@ -6,7 +6,7 @@
 require_once __DIR__ . '/payments.php';
 
 function pl_jobs_err(string $msg, string $code = 'VALIDATION_ERROR', int $http = 400): array { return ['error' => $msg, 'code' => $code, '_code' => $http]; }
-function pl_jobs_404(string $what = 'Job'): array { return pl_jobs_err("$what not found.", 'NOT_FOUND', 404); }
+function pl_jobs_404(string $what = 'Job'): array { return pl_jobs_err("$what not found.", $what === 'Job' ? 'JOB_NOT_FOUND' : 'NOT_FOUND', 404); }
 function pl_jobs_is_admin(?array $u): bool { return $u && ($u['role'] ?? '') !== 'member'; }
 
 /* free text from the app -> option key of a select field ("full-time" -> "Full Time") */
@@ -47,6 +47,7 @@ function pl_jobs_list(array $x, array $f, ?string $extraWhere = null, array $ext
     if (is_numeric($f['salary_min'] ?? null)) { $w .= ' AND COALESCE(t.salary_max, t.salary_min) >= ?'; $a[] = (float)$f['salary_min']; }
     if (is_numeric($f['salary_max'] ?? null)) { $w .= ' AND COALESCE(t.salary_min, t.salary_max) <= ?'; $a[] = (float)$f['salary_max']; }
     if ((int)($f['posted_within'] ?? 0) > 0) { $w .= ' AND t.created_at >= NOW() - INTERVAL ? DAY'; $a[] = (int)$f['posted_within']; }
+    $w .= pl_job_blocked_sql($x['uid'] ?? null, $a); // employers this member blocked
     if ($extraWhere) { $w .= " AND $extraWhere"; array_push($a, ...$extraArgs); }
     $orders = ['latest' => 't.id DESC', 'recent' => 't.id DESC', 'oldest' => 't.id ASC', 'closing_soon' => 't.closing_date IS NULL, t.closing_date ASC, t.id DESC',
         'salary_desc' => 'COALESCE(t.salary_max, t.salary_min) IS NULL, COALESCE(t.salary_max, t.salary_min) DESC, t.id DESC',
@@ -107,6 +108,9 @@ function pl_jobs_check(array $in, ?array $old): ?string {
     if ($close !== null && $start !== null && $start > $close) return 'Applications start date must be on or before the closing date.';
     $mn = str_replace([',', '₹', ' '], '', $val('salary_min')); $mx = str_replace([',', '₹', ' '], '', $val('salary_max'));
     if (is_numeric($mn) && is_numeric($mx) && (float)$mn > (float)$mx) return 'Salary from cannot be more than salary up to.';
+    $en = $val('experience_min'); $ex = $val('experience_max');
+    if (($en !== '' && (!is_numeric($en) || $en < 0 || $en > 50)) || ($ex !== '' && (!is_numeric($ex) || $ex < 0 || $ex > 50))) return 'Experience must be between 0 and 50 years.';
+    if (is_numeric($en) && is_numeric($ex) && (int)$en > (int)$ex) return 'Minimum experience cannot be more than maximum experience.';
     $via = pl_jobs_opt($E['fields']['apply_via'], $val('apply_via')) ?? 'in_app';
     if (in_array($via, ['email', 'both'], true) && $val('application_email') === '') return 'Add the application email, or choose another way to receive applications.';
     if (in_array($via, ['whatsapp', 'both'], true) && $val('whatsapp') === '') return 'Add the WhatsApp number, or choose another way to receive applications.';
@@ -115,7 +119,9 @@ function pl_jobs_check(array $in, ?array $old): ?string {
 
 function pl_jobs_save(array $x, ?array $old): array {
     $E = pl_entity('job'); $uid = $x['uid'];
-    if ($old && $old['status'] === 'closed') return pl_jobs_err('This job is closed. Renew it to make changes.');
+    if ($old && !empty($old['deleted_at'])) return pl_jobs_404();
+    if ($old && $old['status'] === 'closed') return pl_jobs_err('This job is closed. Renew it to make changes.', 'JOB_CLOSED');
+    $asDraft = in_array(strtolower((string)($_POST['save_as_draft'] ?? $_POST['draft'] ?? '')), ['1', 'true', 'yes'], true) || ($_POST['status'] ?? '') === 'draft';
     // accept "full-time", "full_time", "hybrid" ... for the dropdown fields
     foreach ($E['fields'] as $col => $f) if ($f['type'] === 'select' && is_string($_POST[$col] ?? null) && ($k = pl_jobs_opt($f, $_POST[$col])) !== null) $_POST[$col] = $k;
     if ($err = pl_jobs_check($_POST, $old)) return pl_jobs_err($err);
@@ -123,9 +129,13 @@ function pl_jobs_save(array $x, ?array $old): array {
     $_POST['visibility_type'] = $global ? 'global' : 'community';
     // members pay for global reach with a Global Job Package post; a job that already used one keeps it
     // Global jobs are free with the one-time registration fee (no package needed); packages stay optional
-    $needCredit = false && $global && !pl_jobs_is_admin($x['user']) && pl_setting('jobs_global_requires_package') && (!$old || ($old['visibility_type'] !== 'global' && !$old['user_package_id']));
-    if ($needCredit && pl_job_remaining($uid) < 1)
+    $needCredit = $global && !pl_jobs_is_admin($x['user']) && pl_setting('jobs_global_requires_package') && (!$old || ($old['visibility_type'] !== 'global' && !$old['user_package_id']));
+    if ($needCredit && pl_job_remaining($uid) < 1) {
+        // which case: posts used up / package ran out / never bought one
+        if (pl_job_credits($uid)) return ['error' => 'You have used all the global job posts in your package. Buy a new package to post more.', 'code' => 'PACKAGE_LIMIT_REACHED', '_code' => 402, 'packages_action' => 'jobs_packages'];
+        if (scalar("SELECT COUNT(*) FROM user_packages WHERE user_id=? AND module_key='jobs'", [$uid])) return ['error' => 'Your Global Job Package has expired. Buy a new package to post global jobs.', 'code' => 'PACKAGE_EXPIRED', '_code' => 402, 'packages_action' => 'jobs_packages'];
         return ['error' => 'Posting a global job needs an active Global Job Package with job posts left.', 'code' => 'PACKAGE_REQUIRED', '_code' => 402, 'packages_action' => 'jobs_packages'];
+    }
     if (!$old && trim((string)($_POST['closing_date'] ?? '')) === '') $_POST['closing_date'] = date('Y-m-d', strtotime('+' . max(1, pl_setting('jobs_default_validity_days')) . ' days'));
     $res = $old ? pl_api_update($E, $x, $old) : pl_api_create($E, $x);
     if (!empty($res['error'])) return $res;
@@ -135,6 +145,10 @@ function pl_jobs_save(array $x, ?array $old): array {
         if ($c) pl_entity_update($E, $id, ['user_package_id' => $c['id'], 'is_featured' => (int)$c['featured_listing'], 'priority' => (int)$c['priority_visibility']]);
         else { pl_entity_update($E, $id, ['visibility_type' => 'community']); $res['warning'] = 'No global job posts were left, so the job was saved as a community job.'; }
     }
+    // drafts: saved without sending for approval; "submit" sends a draft for approval
+    if (!$old && $asDraft) { pl_entity_update($E, $id, ['status' => 'draft']); $res['message'] = 'Job saved as draft. Submit it for approval when ready.'; }
+    elseif ($old && $old['status'] === 'draft' && !$asDraft) { pl_entity_update($E, $id, ['status' => 'pending']); $res['message'] = 'Job submitted for approval.'; }
+    elseif ($old && $old['status'] === 'draft') $res['message'] = 'Draft saved.';
     $res['item'] = pl_job_out(pl_entity_row($E, $id), $uid, true);
     if ($global) $res['remaining_global_posts'] = pl_job_remaining($uid);
     return $res;
@@ -149,15 +163,19 @@ foreach (['jobs_update', 'jobs_edit'] as $__a) pl_action($__a, function ($x) {
 foreach (['jobs_my', 'jobs_my_posted'] as $__a) pl_action($__a, function ($x) {
     pl_jobs_daily();
     [$page, $per] = pl_api_page();
-    $w = 't.user_id=?'; $a = [$x['uid']];
+    $w = 't.user_id=? AND t.deleted_at IS NULL'; $a = [$x['uid']];
     $st = (string)($_GET['status'] ?? '');
+    if ($st === 'pending_approval') $st = 'pending';
+    // how many jobs are in each tab
+    $counts = array_fill_keys(['draft', 'pending_approval', 'active', 'rejected', 'closed', 'expired', 'suspended', 'inactive'], 0);
+    foreach (rows('SELECT * FROM jobs WHERE user_id=? AND deleted_at IS NULL', [$x['uid']]) as $jr) $counts[pl_job_public_status($jr)] = ($counts[pl_job_public_status($jr)] ?? 0) + 1;
     if ($st === 'active') $w .= " AND t.status='approved' AND t.is_active=1 AND (t.closing_date IS NULL OR t.closing_date >= CURDATE())";
     elseif ($st === 'expired') $w .= " AND t.status='approved' AND t.closing_date < CURDATE()";
     elseif (in_array($st, pl_entity('job')['statuses'], true)) { $w .= ' AND t.status=?'; $a[] = $st; }
     if (in_array($_GET['visibility'] ?? '', ['community', 'global'], true)) { $w .= ' AND t.visibility_type=?'; $a[] = $_GET['visibility']; }
     $total = scalar("SELECT COUNT(*) FROM jobs t WHERE $w", $a);
     $list = rows("SELECT t.* FROM jobs t WHERE $w ORDER BY t.id DESC LIMIT $per OFFSET " . (($page - 1) * $per), $a);
-    return ['total' => $total, 'page' => $page, 'per' => $per, 'total_pages' => (int)ceil($total / $per), 'items' => array_map(fn($r) => pl_job_out($r, $x['uid']), $list)];
+    return ['total' => $total, 'page' => $page, 'per' => $per, 'total_pages' => (int)ceil($total / $per), 'counts' => $counts, 'items' => array_map(fn($r) => pl_job_out($r, $x['uid']), $list)];
 }, false, false);
 
 function pl_jobs_renew(array $x): array {
@@ -257,7 +275,7 @@ pl_action('jobs_apply', function ($x) {
     $r = pl_api_visible(pl_entity('job'), (int)($_POST['job_id'] ?? $_POST['id'] ?? 0), $x['cid'], $uid);
     if (!$r) return pl_jobs_404();
     if ((int)$r['user_id'] === $uid) return pl_jobs_err('You cannot apply to your own job.');
-    if ($why = pl_job_closed_reason($r)) return pl_jobs_err($why, 'APPLICATIONS_CLOSED');
+    if ($why = pl_job_closed_reason($r)) return pl_jobs_err($why, $r['closing_date'] && $r['closing_date'] < date('Y-m-d') ? 'JOB_EXPIRED' : 'JOB_CLOSED');
     $prev = rows('SELECT id, status FROM jobs_applications WHERE job_id=? AND user_id=?', [$r['id'], $uid])[0] ?? null;
     if ($prev) return ['error' => 'You have already applied for this job.', 'code' => 'ALREADY_APPLIED', 'application_id' => (int)$prev['id'], 'status' => $prev['status']];
     $methods = pl_job_methods($r);
@@ -290,6 +308,8 @@ pl_action('jobs_apply', function ($x) {
     pl_audit('app_apply', 'job', (int)$r['id'], 'Application #' . $id, $r['community_id'] ? (int)$r['community_id'] : null);
     if ($r['user_id']) pl_notify_user((int)$r['user_id'], $r['community_id'] ? (int)$r['community_id'] : null, 'New application',
         $cols['applicant_name'] . ' applied for "' . $r['job_title'] . '".', 'job_application', 'jobs_applications', $id);
+    pl_notify_user($uid, $r['community_id'] ? (int)$r['community_id'] : null, 'Application submitted',
+        'Your application for "' . $r['job_title'] . '" at ' . $r['company_name'] . ' has been submitted.', 'job_application', 'jobs_applications', $id);
     $out = ['message' => 'Application submitted.', 'application' => pl_job_app_out(pl_entity_row($AE, $id), $r)];
     if ($method !== 'in_app') {
         $out['contact'] = pl_job_contact($r, $u);
@@ -372,7 +392,7 @@ pl_action('jobs_application_update_status', function ($x) {
     if (!$ctx || $ctx[2] === 'applicant') return pl_jobs_404('Application');
     [$a, $j] = $ctx;
     $new = strtolower(trim((string)($_POST['status'] ?? '')));
-    if (!in_array($new, ['viewed', 'shortlisted', 'rejected', 'closed'], true)) return pl_jobs_err('Status must be viewed, shortlisted, rejected or closed.');
+    if (!in_array($new, ['viewed', 'shortlisted', 'selected', 'rejected', 'closed'], true)) return pl_jobs_err('Status must be viewed, shortlisted, selected, rejected or closed.');
     if ($new !== $a['status']) pl_jobs_app_set_status($a, $new);
     return ['message' => 'Application marked as ' . strtolower(pl_status_label($new)) . '.', 'application' => pl_job_app_out(pl_entity_row(pl_entity('job_application'), (int)$a['id']), $j, true)];
 });
@@ -409,7 +429,7 @@ pl_action('jobs_active_package', function ($x) {
             'job_posts' => (int)$r['job_posts'], 'posts_used' => (int)$r['posts_used'], 'remaining' => $r['remaining'],
             'featured_listing' => (bool)$r['featured_listing'], 'priority_visibility' => (bool)$r['priority_visibility']], $c)];
 }, false, false);
-pl_action('jobs_remaining_posts', fn($x) => ['remaining_global_posts' => pl_job_remaining($x['uid']), 'package_required' => false], false, false);
+pl_action('jobs_remaining_posts', fn($x) => ['remaining_global_posts' => pl_job_remaining($x['uid']), 'package_required' => (bool)pl_setting('jobs_global_requires_package')], false, false);
 pl_action('jobs_package_history', fn($x) => [
     'transactions' => array_map('pl_txn_out', rows("SELECT * FROM transactions WHERE user_id=? AND module_key='jobs' ORDER BY id DESC LIMIT 100", [$x['uid']])),
     'packages' => array_map(fn($r) => ['id' => (int)$r['id'], 'name' => $r['name'], 'starts_at' => $r['starts_at'], 'expires_at' => $r['expires_at'], 'status' => $r['status'],
@@ -432,3 +452,4 @@ foreach (['jobs_list', 'jobs_search', 'jobs_global', 'jobs_filters', 'jobs_detai
     'jobs_active_package', 'jobs_remaining_posts', 'jobs_package_history', 'jobs_resume', 'jobs_resume_get', 'jobs_resume_upload', 'jobs_resume_replace', 'jobs_resume_delete',
     'jobs_resume_download', 'jobs_my_applications', 'jobs_application_details', 'jobs_application_status', 'jobs_notifications', 'jobs_unsave'] as $__a) pl_action_nocomm($__a);
 unset($__a);
+require __DIR__ . '/jobs_more_api.php'; // rest of the Jobs specification + its API names

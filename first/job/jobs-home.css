@@ -1562,3 +1562,96 @@
 
 /* headings in the site theme font (same as the other PeopleLink pages) */
 .pl-jobs-page h1, .pl-jobs-page h2, .pl-jobs-page h3, .pl-jobs-page h4 { font-family: "Manrope", "Inter", sans-serif; letter-spacing: -.01em; }
+
+/* Jobs specification: 4 quick-access cards, Recommended for you, Recently viewed */
+.plj-quick-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+@media (max-width: 1100px) { .plj-quick-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 640px) { .plj-quick-grid { grid-template-columns: 1fr; } }
+.plj-inline-link { color: var(--plj-blue); font-weight: 700; text-decoration: none; }
+.plj-inline-link:hover { text-decoration: underline; }
+.plj-recent-section { padding-top: 0; }
+
+/* =========================================================
+   Match the main PeopleLink pages (Home, Services, Communities):
+   Font Awesome icons, centred two-colour section titles, readable text sizes,
+   cards with a coloured top border.
+========================================================= */
+.pl-jobs-page { font-family: "Inter", sans-serif; }
+.pl-jobs-page i.fa-solid, .pl-jobs-page i.fa-regular { font-family: "Font Awesome 6 Free" !important; font-style: normal; }
+.pl-jobs-page i.fa-solid { font-weight: 900 !important; }
+.pl-jobs-page i.fa-regular { font-weight: 400 !important; }
+
+/* section titles */
+.pl-jobs-page .plj-kicker { font-size: 12px; font-weight: 800; letter-spacing: 1.6px; margin-bottom: 14px; }
+.pl-jobs-page .plj-kicker i { font-size: 12px; }
+.pl-jobs-page .plj-heading:not(.plj-heading-row) { text-align: center; max-width: 760px; margin: 0 auto 36px; }
+.pl-jobs-page .plj-heading h2 { font-size: clamp(28px, 3.2vw, 42px); line-height: 1.15; letter-spacing: -.02em; margin-bottom: 12px; }
+.pl-jobs-page .plj-heading-row h2 { font-size: clamp(26px, 2.8vw, 36px); }
+.pl-jobs-page .plj-heading p { font-size: 15px; line-height: 1.7; }
+.pl-jobs-page h2 span, .pl-jobs-page .plj-recommended h2 span, .pl-jobs-page .plj-post-content h2 span {
+    background: linear-gradient(90deg, #1261a8, #1689cf); -webkit-background-clip: text; background-clip: text; color: transparent;
+}
+.pl-jobs-page .plj-search-panel .plj-heading { text-align: left; margin: 0 0 24px; max-width: none; }
+
+/* readable sizes (same scale as the main site) */
+.pl-jobs-page .plj-hero-points span { font-size: 13px; }
+.pl-jobs-page .plj-type-content > small { font-size: 13.5px; }
+.pl-jobs-page .plj-type-link { font-size: 13px; }
+.pl-jobs-page .plj-field label { font-size: 13px; }
+.pl-jobs-page .plj-field input, .pl-jobs-page .plj-field select { font-size: 14px; }
+.pl-jobs-page .plj-reset-btn { font-size: 14px; }
+.pl-jobs-page .plj-count { font-size: 13px; }
+.pl-jobs-page .plj-listing-label > span { font-size: 14px; }
+.pl-jobs-page .plj-listing-label > small { font-size: 12px; }
+.pl-jobs-page .plj-job-tag { font-size: 11px; }
+.pl-jobs-page .plj-company { font-size: 13px; }
+.pl-jobs-page .plj-job-meta span { font-size: 12px; }
+.pl-jobs-page .plj-salary small, .pl-jobs-page .plj-job-footer > small { font-size: 12px; }
+.pl-jobs-page .plj-view-btn { font-size: 13px; }
+.pl-jobs-page .plj-empty p { font-size: 14px; }
+.pl-jobs-page .plj-chip { font-size: 12px; }
+.pl-jobs-page .plj-post-content p, .pl-jobs-page .plj-package-content p { font-size: 14px; }
+.pl-jobs-page .plj-post-options span { font-size: 12px; }
+.pl-jobs-page .plj-modal-meta span { font-size: 12px; }
+.pl-jobs-page .plj-modal-dialog p { font-size: 14px; }
+
+/* category cards: like the Services page cards (coloured top border, tinted icon) */
+.pl-jobs-page .plj-category-grid { gap: 18px; }
+.pl-jobs-page .plj-category-card { min-height: 0; padding: 22px 22px 20px; border-radius: 16px; border: 1px solid #e3ebf3; border-top: 3px solid #1261a8; box-shadow: 0 8px 24px rgba(9, 43, 76, .05); }
+.pl-jobs-page .plj-category-card:has(.cat-orange) { border-top-color: #f7941d; }
+.pl-jobs-page .plj-category-card:has(.cat-green) { border-top-color: #42b72a; }
+.pl-jobs-page .plj-category-card:has(.cat-red) { border-top-color: #e51e4d; }
+.pl-jobs-page .plj-category-card:has(.cat-purple) { border-top-color: #7434c4; }
+.pl-jobs-page .plj-category-card:has(.cat-teal) { border-top-color: #0f9d8a; }
+.pl-jobs-page .plj-category-card:hover { box-shadow: 0 14px 30px rgba(9, 43, 76, .1); }
+.pl-jobs-page .plj-category-icon { width: 46px; height: 46px; border-radius: 12px; font-size: 19px; margin-bottom: 16px; }
+.pl-jobs-page .plj-category-card strong { font-size: 15.5px; font-family: "Manrope", "Inter", sans-serif; margin-bottom: 5px; }
+.pl-jobs-page .plj-category-card small { font-size: 12.5px; }
+.pl-jobs-page .plj-category-arrow { font-size: 13px; color: #9aabbd; }
+.pl-jobs-page .plj-category-card:hover .plj-category-arrow { color: var(--plj-blue); }
+/* "Other Jobs": a full-width bar under the grid instead of a lone card */
+.pl-jobs-page .plj-category-card[data-category="other"] { grid-column: 1 / -1; flex-direction: row; align-items: center; gap: 14px; padding: 16px 22px; border-top-width: 1px; border-left: 3px solid #1261a8; }
+.pl-jobs-page .plj-category-card[data-category="other"] .plj-category-icon { margin-bottom: 0; }
+.pl-jobs-page .plj-category-card[data-category="other"] strong { margin: 0; }
+.pl-jobs-page .plj-category-card[data-category="other"] small { margin-left: 4px; }
+.pl-jobs-page .plj-category-card[data-category="other"] .plj-category-arrow { top: 50%; transform: translateY(-50%); }
+
+/* quick access + network cards */
+.pl-jobs-page .plj-quick-card { padding: 20px; border-radius: 16px; box-shadow: 0 8px 24px rgba(9, 43, 76, .05); }
+.pl-jobs-page .plj-quick-icon { font-size: 18px; border-radius: 12px; }
+.pl-jobs-page .plj-quick-card strong { font-size: 15px; font-family: "Manrope", "Inter", sans-serif; }
+.pl-jobs-page .plj-quick-card small { font-size: 12.5px; }
+.pl-jobs-page .plj-type-card { border-radius: 16px; }
+.pl-jobs-page .plj-type-icon { font-size: 20px; }
+
+@media (max-width: 760px) {
+    .pl-jobs-page .plj-heading:not(.plj-heading-row) { margin-bottom: 26px; }
+    .pl-jobs-page .plj-category-card[data-category="other"] small { display: none; }
+}
+@media (max-width: 480px) {
+    .pl-jobs-page .plj-category-grid { gap: 12px; }
+    .pl-jobs-page .plj-category-card { padding: 16px 14px 14px; }
+    .pl-jobs-page .plj-category-icon { width: 40px; height: 40px; font-size: 17px; margin-bottom: 12px; }
+    .pl-jobs-page .plj-category-card strong { font-size: 14.5px; }
+    .pl-jobs-page .plj-category-card small { font-size: 12px; }
+}

@@ -11,6 +11,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['apply_now'])) {
     $_POST['job_id'] = $id; $_POST['method'] = 'in_app';
     web_post('jobs_apply', $back . '#apply', $back . '#apply');
 }
+// Report this job / Block this employer (same backend actions as the app: jobs_report, jobs_block_employer)
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['report_job'])) { web_require_login(); $_POST['id'] = $id; web_post('jobs_report', $back, $back); }
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['block_employer'])) { web_require_login(); $_POST['job_id'] = $id; web_post('jobs_block_employer', $back, 'job-search-results.php'); }
 
 $res = $id ? web_call('jobs_details', ['id' => $id]) : ['error' => 'Job not found.'];
 if (!empty($res['error'])) {
@@ -57,6 +60,7 @@ function bulletList($items) {
 
 $alreadyApplied = !empty($job['applied']);
 $isOwn = !empty($job['is_own']);
+$jobPoster = (int)scalar("SELECT user_id FROM jobs WHERE id=?", [(int)$job["id"]]); // the employer (for Block this employer); admin-posted jobs have none
 $isClosed = $job['status'] !== 'open';
 $methods = (array)($job['apply_methods'] ?? []);
 $waNumber = in_array('whatsapp', $methods, true) ? preg_replace('/\D+/', '', $job['whatsapp'] ?? '') : '';
@@ -143,7 +147,7 @@ $similarJobs = array_map(fn($s) => ['id' => $s['id'], 'title' => $s['title'], 'c
 
      <link
         rel="stylesheet"
-        href="job-details.css"
+        href="job-details.css?v=2"
     >
 
         <link
@@ -181,6 +185,7 @@ $similarJobs = array_map(fn($s) => ['id' => $s['id'], 'title' => $s['title'], 'c
                         <span class="jd-tag <?= $job['scope']==='community'?'community':'global' ?>"><?= $job['scope']==='community'?'Community Job':'Global Job' ?></span>
                         <?php if ($job['scope']==='community' && $job['community']): ?><span class="jd-tag community-name"><?= h($job['community']) ?> Community</span><?php endif; ?>
                         <?php if ($isClosed): ?><span class="jd-tag closed">Closed</span><?php endif; ?>
+                        <span class="jd-tag community-name">Job ID: <?= h($job['job_code'] ?? '') ?></span>
                     </div>
                     <h1><?= h($job['title']) ?></h1>
                     <p class="jd-company-name"><?= h($job['company']) ?></p>
@@ -188,7 +193,7 @@ $similarJobs = array_map(fn($s) => ['id' => $s['id'], 'title' => $s['title'], 'c
                         <span><i class="fa-solid fa-location-dot"></i><?= h($job['location']) ?></span>
                         <span><i class="fa-solid fa-clock"></i><?= h($job['job_type']) ?></span>
                         <span><i class="fa-solid fa-laptop"></i><?= h($job['work_mode']) ?></span>
-                        <span><i class="fa-solid fa-briefcase"></i><?= h($job['experience']) ?></span>
+                        <span><i class="fa-solid fa-briefcase"></i><?= h($job['experience_text'] ?: $job['experience']) ?></span>
                     </div>
                 </div>
                 <div class="jd-hero-side">
@@ -215,11 +220,14 @@ $similarJobs = array_map(fn($s) => ['id' => $s['id'], 'title' => $s['title'], 'c
                 <div class="jd-prose"><h3>Required Skills</h3><div class="skill-list"><?php foreach ($job['skills'] as $skill): ?><span><?= h($skill) ?></span><?php endforeach; ?></div></div>
                 <div class="detail-grid">
                     <div class="detail-item"><span>Qualification</span><strong><?= h($job['qualification']) ?></strong></div>
-                    <div class="detail-item"><span>Experience Required</span><strong><?= h($job['experience']) ?></strong></div>
+                    <div class="detail-item"><span>Experience Required</span><strong><?= h($job['experience_text'] ?: ($job['experience'] ?: 'Not specified')) ?></strong></div>
                     <div class="detail-item"><span>Number of Openings</span><strong><?= (int)$job['openings'] ?></strong></div>
                     <div class="detail-item"><span>Employment Type</span><strong><?= h($job['employment_type']) ?></strong></div>
                     <div class="detail-item"><span>Work Location</span><strong><?= h($job['work_location']) ?></strong></div>
                     <div class="detail-item"><span>Joining Availability</span><strong><?= h($job['joining'] ?: 'Not specified') ?></strong></div>
+                    <div class="detail-item"><span>Applications Close On</span><strong><?= h($job['closing_date'] ? dateText($job['closing_date']) : 'Open until filled') ?></strong></div>
+                    <div class="detail-item"><span>Country</span><strong><?= h($job['country'] ?: 'India') ?></strong></div>
+                    <div class="detail-item"><span>Job ID</span><strong><?= h($job['job_code'] ?? '') ?></strong></div>
                 </div>
                 <?php if (!empty($job['preferred'])): ?><div class="jd-prose"><h3>Preferred Skills</h3><?= bulletList($job['preferred']) ?></div><?php endif; ?>
             </section>
@@ -262,6 +270,12 @@ $similarJobs = array_map(fn($s) => ['id' => $s['id'], 'title' => $s['title'], 'c
                 <button class="btn btn-outline side-action<?= !empty($job['saved']) ? ' is-saved' : '' ?>" id="saveJobButton" type="button" data-job-id="<?= (int)$job['id'] ?>"><?= !empty($job['saved']) ? '<i class="fa-solid fa-bookmark"></i> Saved' : '<i class="fa-regular fa-bookmark"></i> Save Job' ?></button>
                 <button class="btn btn-outline side-action" id="shareJobButton" type="button"><i class="fa-solid fa-share-nodes"></i> Share Job</button>
                 <div class="share-feedback" id="shareFeedback" role="status" aria-live="polite"></div>
+                <?php if ($webUser && !$isOwn): ?>
+                <div class="jd-safety">
+                    <button type="button" class="jd-safety-link" data-open="reportDialog"><i class="fa-solid fa-flag"></i> Report this job</button>
+                    <?php if ($jobPoster): ?><button type="button" class="jd-safety-link" data-open="blockDialog"><i class="fa-solid fa-ban"></i> Block this employer</button><?php endif; ?>
+                </div>
+                <?php endif; ?>
             </div>
             <div class="side-card highlights-card">
                 <h3><i class="fa-solid fa-list-check"></i> Job Highlights</h3>
@@ -273,6 +287,31 @@ $similarJobs = array_map(fn($s) => ['id' => $s['id'], 'title' => $s['title'], 'c
             </div>
         </aside>
     </section>
+
+    <?php if ($webUser && !$isOwn): ?>
+    <dialog class="jd-dialog" id="reportDialog" aria-labelledby="reportTitle">
+        <form method="post" action=""><?= web_csrf_field() ?>
+            <div class="jd-dialog-head"><span class="panel-icon orange"><i class="fa-solid fa-flag"></i></span><div><h2 id="reportTitle">Report this job</h2><p>Tell us what is wrong. Our team reviews every report.</p></div></div>
+            <div class="jd-reasons">
+                <?php foreach (PL_JOB_REPORT_REASONS as $i => $why): ?><label><input type="radio" name="reason" value="<?= h($why) ?>"<?= $i === 0 ? ' required' : '' ?>> <span><?= h($why) ?></span></label><?php endforeach; ?>
+            </div>
+            <label class="jd-dialog-label" for="reportDetails">More details (optional)</label>
+            <textarea id="reportDetails" name="details" rows="3" maxlength="2000" placeholder="Anything that helps us check this job"></textarea>
+            <div class="jd-dialog-actions"><button type="button" class="btn btn-outline" data-close>Cancel</button><button type="submit" class="btn btn-primary" name="report_job" value="1"><i class="fa-solid fa-paper-plane"></i> Send Report</button></div>
+        </form>
+    </dialog>
+    <dialog class="jd-dialog" id="blockDialog" aria-labelledby="blockTitle">
+        <form method="post" action=""><?= web_csrf_field() ?>
+            <div class="jd-dialog-head"><span class="panel-icon orange"><i class="fa-solid fa-ban"></i></span><div><h2 id="blockTitle">Block this employer?</h2><p>You will no longer see jobs posted by <?= h($job['company']) ?>. You can unblock them any time from My Resume &amp; Job Profile.</p></div></div>
+            <div class="jd-dialog-actions"><button type="button" class="btn btn-outline" data-close>Cancel</button><button type="submit" class="btn btn-primary jd-danger" name="block_employer" value="1"><i class="fa-solid fa-ban"></i> Block Employer</button></div>
+        </form>
+    </dialog>
+    <script>
+    document.querySelectorAll('[data-open]').forEach(function (b) { b.addEventListener('click', function () { var d = document.getElementById(b.dataset.open); if (d && d.showModal) d.showModal(); }); });
+    document.querySelectorAll('.jd-dialog [data-close]').forEach(function (b) { b.addEventListener('click', function () { b.closest('dialog').close(); }); });
+    document.querySelectorAll('.jd-dialog').forEach(function (d) { d.addEventListener('click', function (e) { if (e.target === d) d.close(); }); });
+    </script>
+    <?php endif; ?>
 
     <?php if ($similarJobs): ?>
     <section class="jd-container similar-section">

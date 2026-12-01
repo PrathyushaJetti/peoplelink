@@ -30,7 +30,7 @@ $gjpIcons = [['basic', 'fa-briefcase', 'START HIRING'], ['premium', 'fa-crown', 
     <link rel="stylesheet" href="footer.css">
 
     <!-- PAGE 44 CSS -->
-    <link rel="stylesheet" href="global-job-packages.css">
+    <link rel="stylesheet" href="global-job-packages.css?v=2">
 </head>
 
 <body>

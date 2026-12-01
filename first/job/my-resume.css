@@ -1,0 +1,37 @@
+/* PeopleLink Jobs — My Resume & Job Profile (uses the Saved Jobs colours: saved-jobs.css) */
+.mr-content{padding:34px 0 64px;display:grid;gap:20px}
+.mr-grid{display:grid;grid-template-columns:1.35fr 1fr;gap:20px}
+.mr-card{background:#fff;border:1px solid var(--sj-border);border-radius:18px;padding:24px;box-shadow:0 10px 30px #18233d0a;min-width:0}
+.mr-card-head{display:flex;gap:14px;align-items:flex-start;margin-bottom:18px}
+.mr-card-head h2{font:800 20px/1.2 Manrope,Inter,sans-serif;margin:2px 0 6px;color:var(--sj-ink);letter-spacing:-.3px}
+.mr-card-head p{margin:0;color:var(--sj-muted);font-size:13px;line-height:1.6}
+.mr-file{display:flex;align-items:center;gap:12px;padding:14px;border:1px solid var(--sj-border);border-radius:14px;background:var(--sj-bg)}
+.mr-file-icon{width:44px;height:44px;flex:none;border-radius:12px;display:grid;place-items:center;background:#fff;color:#d23b3b;font-size:20px}
+.mr-file-info{min-width:0}.mr-file-info strong{display:block;font-size:14px;overflow-wrap:anywhere}.mr-file-info small{color:var(--sj-muted);font-size:12px}
+.mr-actions{display:flex;flex-wrap:wrap;gap:10px;margin:12px 0 4px}.mr-actions form{margin:0}
+.mr-btn-danger{background:#fff;border:1px solid #f1c9c9;color:#b42323}.mr-btn-danger:hover{background:#fff4f4}
+.mr-empty{display:flex;align-items:center;gap:10px;padding:14px;border:1px dashed var(--sj-border);border-radius:14px;color:var(--sj-muted);font-size:13px}
+.mr-empty i{font-size:18px;color:var(--sj-blue)}
+.mr-upload{display:flex;flex-wrap:wrap;align-items:stretch;gap:12px;margin-top:16px}
+.mr-drop{flex:1 1 240px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;text-align:center;padding:16px;border:1.5px dashed #c8d6e9;border-radius:14px;background:#f9fbff;cursor:pointer}
+.mr-drop i{font-size:22px;color:var(--sj-blue)}.mr-drop strong{font-size:13px}.mr-drop span{font-size:12px;color:var(--sj-muted);overflow-wrap:anywhere}
+.mr-drop input{position:absolute;width:1px;height:1px;opacity:0}
+.mr-drop:focus-within{border-color:var(--sj-blue);box-shadow:0 0 0 3px #1842b61f}
+.mr-upload .sj-btn{align-self:center}
+.mr-facts{margin:0;display:grid;gap:10px}.mr-facts div{display:flex;justify-content:space-between;gap:12px;padding:11px 0;border-bottom:1px solid #eef2f7}
+.mr-facts dt{color:var(--sj-muted);font-size:13px}.mr-facts dd{margin:0;font-weight:700;font-size:13px;text-align:right;overflow-wrap:anywhere}
+.mr-link{display:inline-flex;align-items:center;gap:8px;margin-top:14px;color:var(--sj-blue);font-weight:700;font-size:13px}
+.mr-form{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px 16px}
+.mr-form label{display:grid;gap:7px;font-size:13px;font-weight:700;color:var(--sj-ink)}
+.mr-form input,.mr-form select,.mr-form textarea{width:100%;border:1px solid var(--sj-border);border-radius:11px;padding:11px 12px;font:500 14px Inter,Arial,sans-serif;color:var(--sj-ink);background:#fff}
+.mr-form textarea{resize:vertical}
+.mr-form input:focus,.mr-form select:focus,.mr-form textarea:focus{outline:none;border-color:var(--sj-blue);box-shadow:0 0 0 3px #1842b61f}
+.mr-wide{grid-column:1/-1}
+.mr-form-actions{display:flex;flex-wrap:wrap;gap:10px}
+.mr-blocked-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;border-top:1px solid #eef2f7}
+.mr-blocked-row strong{display:block;font-size:14px}.mr-blocked-row small{color:var(--sj-muted);font-size:12px}.mr-blocked-row form{margin:0}
+.mr-progress{flex:none}
+.mr-ring{--p:0;width:150px;height:150px;border-radius:50%;display:grid;place-content:center;text-align:center;background:radial-gradient(closest-side,#173a9c 79%,transparent 80% 100%),conic-gradient(#7ff0c4 calc(var(--p)*1%),#ffffff26 0)}
+.mr-ring strong{font:800 32px Manrope,Inter,sans-serif;color:#fff}.mr-ring span{font-size:12px;color:#dbe7ff}
+@media(max-width:900px){.mr-grid{grid-template-columns:1fr}.mr-form{grid-template-columns:1fr 1fr}}
+@media(max-width:640px){.mr-progress{display:none}.mr-card{padding:18px}.mr-form{grid-template-columns:1fr}.mr-upload .sj-btn,.mr-form-actions .sj-btn{width:100%;justify-content:center}.mr-blocked-row{flex-direction:column;align-items:flex-start}}
