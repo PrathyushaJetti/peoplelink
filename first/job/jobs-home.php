@@ -629,7 +629,7 @@ if ($webUid) { [$rv] = pl_jobs_pick(web_ctx(), 'job_recent_views v JOIN jobs t O
                     >
 
                         <img
-                            src="images/logo.jpeg"
+                            src="images/logo.jpeg?v=plc1"
                             alt="PeopleLink"
                         >
 
@@ -1024,7 +1024,7 @@ if ($webUid) { [$rv] = pl_jobs_pick(web_ctx(), 'job_recent_views v JOIN jobs t O
 
                 ©
                 <span id="plCopyrightYear"></span>
-                PeopleLink Technologies Private Limited.
+                PeopleLink Technologies Private Limited · <span class="pl-copy-domain">www.peoplelinkcommunities.com</span>.
                 All Rights Reserved.
 
             </div>

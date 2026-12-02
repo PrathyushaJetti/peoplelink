@@ -45,7 +45,7 @@ if ($plLoggedIn) {
     <div class="pl-navbar">
         <div class="pl-container">
             <a href="index.php" class="pl-logo" aria-label="PeopleLink Home">
-                <img src="images/logo.jpeg" alt="PeopleLink" class="pl-logo-image">
+                <?php include (is_file(__DIR__ . '/_brand.php') ? __DIR__ : (is_file(dirname(__DIR__) . '/_brand.php') ? dirname(__DIR__) : dirname(__DIR__, 3) . '/first')) . '/_brand.php'; ?>
             </a>
 
             <button type="button" class="pl-mobile-toggle" id="plMobileToggle" aria-label="Open navigation" aria-expanded="false">
@@ -68,7 +68,7 @@ if ($plLoggedIn) {
                 <a href="/peoplelink/module-4/Frontend/pages/support.php" class="pl-nav-link">Contact</a>
 
                 <div class="pl-mobile-actions">
-                    <a href="community-page.php" class="pl-mobile-community"><i class="fa-solid fa-users"></i> Select Your Community</a>
+                    <a href="community-page.php" class="pl-mobile-community"><i class="fa-solid fa-users"></i> Join the Community</a>
                     <a href="/peoplelink/first/coming-soon.php" class="pl-mobile-download"><i class="fa-solid fa-mobile-screen-button"></i> Download App</a>
                 </div>
             </nav>
@@ -96,7 +96,7 @@ if ($plLoggedIn) {
                 </a>
                 <?php else: ?>
                 <a href="community-page.php" class="pl-community-button">
-                    <i class="fa-solid fa-users"></i> Select Community
+                    <i class="fa-solid fa-users"></i> Join the Community
                 </a>
                 <?php endif; ?>
                 <a href="/peoplelink/first/coming-soon.php" class="pl-download-button">

@@ -13,7 +13,7 @@ try {
     $abCount = count($abComms);
 } catch (Throwable $e) { $abComms = []; }
 $abShow = $abOwn ? [$abOwn] : array_slice($abComms, 0, 12);
-$abFounderImg = is_file(__DIR__ . '/images/Srinivas-fonder.jpeg') ? 'images/Srinivas-fonder.jpeg' : 'images/peoplelink-logo.png';
+$abFounderImg = is_file(__DIR__ . '/images/Srinivas-fonder.jpeg') ? 'images/Srinivas-fonder.jpeg' : 'images/peoplelink-logo.png?v=plc1';
 $abSignup = '/peoplelink/matrimoney/signup.php';
 $abServices = [
     ['Matrimony', 'fa-heart', '#E51E4D', 'Verified profiles and trusted matches within your own community.', '/peoplelink/module-4/Frontend/pages/index.php'],
@@ -62,7 +62,7 @@ $abServices = [
     <div class="ab-wrap ab-split">
         <div class="ab-photo-stack">
             <img src="https://images.unsplash.com/photo-1497366754035-f200968a6e72?auto=format&fit=crop&w=900&q=80" alt="The PeopleLink Technologies workspace" loading="lazy">
-            <div class="ab-photo-tag"><img src="images/peoplelink-logo.png" alt="PeopleLink"><span>PeopleLink Technologies</span></div>
+            <div class="ab-photo-tag"><img src="images/peoplelink-logo.png?v=plc1" alt="PeopleLink"><span>PeopleLink Technologies</span></div>
         </div>
         <div>
             <span class="ab-eyebrow"><i class="fa-solid fa-building"></i> Who We Are</span>

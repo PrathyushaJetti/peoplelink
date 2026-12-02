@@ -567,7 +567,7 @@
                         <div class="pl-experience-logo">
 
                             <img
-                                src="images/logo.jpeg"
+                                src="images/logo.jpeg?v=plc1"
                                 alt="PeopleLink"
                             >
 

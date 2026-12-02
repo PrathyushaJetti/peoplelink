@@ -71,7 +71,7 @@ $mhRegister = !$user ? DASHBOARD_URL . 'signup.php?next=' . urlencode(MAT_URL . 
       <article class="mx-exp-card"><span class="mx-exp-ico blue"><i class="fa-solid fa-user-lock"></i></span><h3>Your Privacy, Your Choice</h3><p>Hide your photos until you accept an interest. Phone numbers are shared only when both sides agree.</p></article>
     </div>
     <div class="mx-premium">
-      <div class="mx-premium-logo"><img src="<?= $F ?>images/peoplelink-logo.png" alt="PeopleLink"><small>Premium Matchmaking</small></div>
+      <div class="mx-premium-logo"><img src="<?= $F ?>images/peoplelink-logo.png?v=plc1" alt="PeopleLink"><small>Premium Matchmaking</small></div>
       <div class="mx-premium-copy">
         <p>Experience personalised matchmaking with a PeopleLink premium plan — contact access, unlimited interests and a highlighted profile.</p>
         <div class="mx-premium-btns">
@@ -106,7 +106,7 @@ $mhRegister = !$user ? DASHBOARD_URL . 'signup.php?next=' . urlencode(MAT_URL . 
       <?php if ($mhFounderImg): ?>
         <img src="<?= e($mhFounderImg) ?>" alt="Srinivas, Founder of PeopleLink" loading="lazy">
       <?php else: ?>
-        <div class="mx-founder-ph" aria-hidden="true"><img src="<?= $F ?>images/peoplelink-logo.png" alt=""><span><i class="fa-solid fa-heart"></i></span></div>
+        <div class="mx-founder-ph" aria-hidden="true"><img src="<?= $F ?>images/peoplelink-logo.png?v=plc1" alt=""><span><i class="fa-solid fa-heart"></i></span></div>
       <?php endif; ?>
     </div>
   </div>

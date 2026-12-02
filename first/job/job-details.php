@@ -348,7 +348,7 @@ $similarJobs = array_map(fn($s) => ['id' => $s['id'], 'title' => $s['title'], 'c
                     >
 
                         <img
-                            src="images/logo.jpeg"
+                            src="images/logo.jpeg?v=plc1"
                             alt="PeopleLink"
                         >
 
@@ -743,7 +743,7 @@ $similarJobs = array_map(fn($s) => ['id' => $s['id'], 'title' => $s['title'], 'c
 
                 ©
                 <span id="plCopyrightYear"></span>
-                PeopleLink Technologies Private Limited.
+                PeopleLink Technologies Private Limited · <span class="pl-copy-domain">www.peoplelinkcommunities.com</span>.
                 All Rights Reserved.
 
             </div>

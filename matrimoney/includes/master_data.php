@@ -18,8 +18,8 @@ $GLOBALS['PL_SETTINGS']['master_values_need_approval'] = ['Master data: values t
 /* field => [label, parent field ('community' = the member's community)] */
 const PL_MASTER_FIELDS = [
     'state' => ['State', null], 'district' => ['District', 'state'], 'mandal' => ['Mandal', 'district'], 'village' => ['Village', 'mandal'],
-    'city' => ['City / Town', null], 'sub_community' => ['Sub-community', 'community'], 'gothram' => ['Gothram', null], 'native_place' => ['Native place', null],
-    'qualification' => ['Qualification', null], 'occupation' => ['Occupation / Profession', null], 'designation' => ['Designation', null], 'company' => ['Company / Organisation', null],
+    'city' => ['City / Town', null], 'sub_community' => ['Sub-community / Sub-caste', 'community'], 'gothram' => ['Gothram', null], 'native_place' => ['Native place', null],
+    'qualification' => ['Qualification / Degree / Course', null], 'occupation' => ['Occupation / Profession', null], 'designation' => ['Designation', null], 'company' => ['Company / Business', null],
 ];
 /* form field names (any module) -> master field */
 const PL_MASTER_ALIASES = [

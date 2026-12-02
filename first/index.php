@@ -52,9 +52,9 @@ include('header.php'); ?>
             <!-- Buttons -->
             <div class="pl-hero-buttons">
 
-                <a href="#communityList" class="pl-btn pl-btn-primary">
+                <a href="/peoplelink/first/community-page.php?join=1" class="pl-btn pl-btn-primary">
                     <i class="fa-solid fa-users"></i>
-                    <span>Select Your Community</span>
+                    <span>Join the Community</span>
                     <i class="fa-solid fa-arrow-right pl-btn-arrow"></i>
                 </a>
 
@@ -131,8 +131,8 @@ include('header.php'); ?>
 
                 <div class="pl-center-inner">
 
-                    <div class="pl-center-logo">
-                        <span class="pl-logo-p">P</span>
+                    <div class="pl-center-logo pl-center-plc" style="width:clamp(62px, 8.8vw, 120px);height:auto;background:none;box-shadow:none;border-radius:0;padding:0">
+                        <img src="/peoplelink/first/images/plc-mark.png" alt="PeopleLink Communities logo" style="width:100%;height:auto;display:block;mix-blend-mode:multiply">
                     </div>
 
                     <strong>PeopleLink</strong>
@@ -1055,7 +1055,7 @@ include('header.php'); ?>
             </div>
 
             <a href="/peoplelink/first/community-page.php">
-                Choose Your Community
+                Join the Community
                 <i class="fa-solid fa-arrow-right"></i>
             </a>
 

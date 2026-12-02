@@ -35,14 +35,11 @@
 
             <div class="pl-footer-cta-actions">
 
-                <a
-                    href="/peoplelink/first/community-page.php"
-                    class="pl-footer-primary-btn"
-                >
+                <a href="<?= !empty($_SESSION['uid']) ? '/peoplelink/first/community-home.php' : '/peoplelink/first/community-page.php?join=1' ?>" class="pl-footer-primary-btn">
 
                     <i class="fa-solid fa-users"></i>
 
-                    Choose Your Community
+                    <?= !empty($_SESSION['uid']) ? 'Go to My Community' : 'Join the Community' ?>
 
                     <i class="fa-solid fa-arrow-right"></i>
 
@@ -91,7 +88,7 @@
                     >
 
                         <img
-                            src="<?= $F ?>images/logo.jpeg"
+                            src="<?= $F ?>images/logo.jpeg?v=plc1"
                             alt="PeopleLink"
                         >
 
@@ -486,7 +483,7 @@
 
                 ©
                 <span id="plCopyrightYear"></span>
-                PeopleLink Technologies Private Limited.
+                PeopleLink Technologies Private Limited · <span class="pl-copy-domain">www.peoplelinkcommunities.com</span>.
                 All Rights Reserved.
 
             </div>

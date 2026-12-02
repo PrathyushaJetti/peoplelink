@@ -64,11 +64,7 @@
                 aria-label="PeopleLink Home"
             >
 
-                <img
-                    src="/peoplelink/first/images/logo.jpeg"
-                    alt="PeopleLink"
-                    class="pl-logo-image"
-                >
+                <?php include (is_file(__DIR__ . '/_brand.php') ? __DIR__ : (is_file(dirname(__DIR__) . '/_brand.php') ? dirname(__DIR__) : dirname(__DIR__, 3) . '/first')) . '/_brand.php'; ?>
 
             </a>
 
@@ -193,7 +189,7 @@
 
                         <i class="fa-solid fa-users"></i>
 
-                        Select Your Community
+                        Join the Community
 
                     </a>
 
