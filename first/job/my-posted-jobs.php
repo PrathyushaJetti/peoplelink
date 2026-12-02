@@ -210,7 +210,7 @@ $shown = array_values(array_filter($items, function ($j) use ($tab, $q, $type) {
                     >
 
                         <img
-                            src="images/logo.jpeg"
+                            src="images/logo.jpeg?v=plc1"
                             alt="PeopleLink"
                         >
 
@@ -605,7 +605,7 @@ $shown = array_values(array_filter($items, function ($j) use ($tab, $q, $type) {
 
                 ©
                 <span id="plCopyrightYear"></span>
-                PeopleLink Technologies Private Limited.
+                PeopleLink Technologies Private Limited · <span class="pl-copy-domain">www.peoplelinkcommunities.com</span>.
                 All Rights Reserved.
 
             </div>

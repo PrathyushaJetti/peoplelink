@@ -127,7 +127,7 @@ $savedJobs = array_map('web_job_card', $saved['items'] ?? []);
             <div class="pl-footer-brand">
 
                 <a href="index.php" class="pl-footer-logo">
-                    <img src="images/logo.jpeg" alt="PeopleLink">
+                    <img src="images/logo.jpeg?v=plc1" alt="PeopleLink">
                 </a>
 
                 <p>
@@ -325,7 +325,7 @@ $savedJobs = array_map('web_job_card', $saved['items'] ?? []);
         <div class="pl-copyright">
             &copy;
             <span id="plCopyrightYear"></span>
-            PeopleLink Technologies Private Limited.
+            PeopleLink Technologies Private Limited · <span class="pl-copy-domain">www.peoplelinkcommunities.com</span>.
             All Rights Reserved.
         </div>
 

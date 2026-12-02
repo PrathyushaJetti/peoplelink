@@ -15,7 +15,7 @@
     <div class="pl-navbar">
         <div class="pl-container">
             <a href="<?= $F ?>index.php" class="pl-logo" aria-label="PeopleLink Home">
-                <img src="<?= $F ?>images/logo.jpeg" alt="PeopleLink" class="pl-logo-image">
+                <?php include dirname(__DIR__, 3) . '/first/_brand.php'; /* Issue 13: same brand block as every site header */ ?>
             </a>
 
             <button type="button" class="pl-mobile-toggle" id="plMobileToggle" aria-label="Open navigation" aria-expanded="false">
@@ -38,7 +38,7 @@
                 <a href="/peoplelink/module-4/Frontend/pages/support.php" class="pl-nav-link">Contact</a>
 
                 <div class="pl-mobile-actions">
-                    <a href="<?= $F ?>community-page.php" class="pl-mobile-community"><i class="fa-solid fa-users"></i> Select Your Community</a>
+                    <a href="<?= $F ?>community-page.php" class="pl-mobile-community"><i class="fa-solid fa-users"></i> Join the Community</a>
                     <a href="<?= $F ?>coming-soon.php" class="pl-mobile-download"><i class="fa-solid fa-mobile-screen-button"></i> Download App</a>
                 </div>
             </nav>
@@ -66,7 +66,7 @@
                 </a>
                 <?php else: ?>
                 <a href="<?= $F ?>community-page.php" class="pl-community-button">
-                    <i class="fa-solid fa-users"></i> Select Community
+                    <i class="fa-solid fa-users"></i> Join the Community
                 </a>
                 <?php endif; ?>
                 <a href="<?= $F ?>coming-soon.php" class="pl-download-button">

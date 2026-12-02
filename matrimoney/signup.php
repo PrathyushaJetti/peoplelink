@@ -13,6 +13,14 @@ foreach ([['members', 'sub_community'], ['matrimony_profiles', 'sub_community']]
 }
 $suSubs = array_map(fn($a) => array_values($a), $suSubs);
 $suPick = (int)($_POST['community_id'] ?? 0) ?: (int)(current_community()['id'] ?? 0);
+// Issue 11: "Join the [Community] Family" - the community picked on the Join the Community page (?c=slug) is selected automatically
+$suJoinSlug = trim((string)($_POST['c'] ?? $_GET['c'] ?? ''));
+$suJoin = $suJoinSlug !== '' ? (rows('SELECT id, name, slug, about, icon, icon_image FROM communities WHERE is_active=1 AND slug=? LIMIT 1', [$suJoinSlug])[0] ?? null) : null;
+if ($suJoin) { $suPick = (int)$suJoin['id']; if ($_SERVER['REQUEST_METHOD'] === 'POST') $_POST['community_id'] = $suJoin['id']; }
+$suIntro = $suJoin ? trim(preg_replace('/\s+/', ' ', (string)$suJoin['about'])) : '';
+if ($suIntro !== '' && mb_strlen($suIntro) > 170) $suIntro = rtrim(mb_substr($suIntro, 0, 170)) . '…';
+if ($suJoin && $suIntro === '') $suIntro = 'Connect with families, members, opportunities and services of the ' . $suJoin['name'] . ' community on PeopleLink.';
+$suChange = FRONTEND_URL . 'community-page.php?join=1';
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_check();
     $name = trim($_POST['name'] ?? ''); $email = strtolower(trim($_POST['email'] ?? ''));
@@ -42,8 +50,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
     }
 }
-$pageTitle = 'Sign up'; include __DIR__ . '/includes/auth_top.php'; ?>
-<h2>Create your account</h2><div class="sub">Join PeopleLink in a minute.</div>
+$pageTitle = $suJoin ? 'Join the ' . $suJoin['name'] . ' Family' : 'Sign up'; include __DIR__ . '/includes/auth_top.php'; ?>
+<?php if ($suJoin): ?>
+<h2>Join the <span class="su-hl"><?= e($suJoin['name']) ?></span> Family</h2><div class="sub">Create your account to join your community on PeopleLink.</div>
+<div class="su-comm">
+  <?= pl_comm_icon_css() ?><?= pl_comm_icon($suJoin) ?>
+  <div class="su-comm-txt"><small>Your community</small><b><?= e($suJoin['name']) ?></b><p><?= e($suIntro) ?></p></div>
+  <a class="su-comm-change" href="<?= e($suChange) ?>"><i class="fa-solid fa-arrow-left"></i> Change community</a>
+</div>
+<?php else: ?>
+<h2>Create your account</h2><div class="sub">Join PeopleLink in a minute. <a href="<?= e($suChange) ?>">Browse communities</a></div>
+<?php endif; ?>
 <?php if (SIGNUP_ROLE === 'member'): ?>
 <div class="su-fee">
   <div class="su-fee-top"><span class="su-fee-amt">₹<?= number_format(pl_reg_fee_amount()) ?></span><div><b>One-time registration fee</b><small>Paid once after sign-up · no renewal · no hidden charges</small></div></div>
@@ -52,16 +69,21 @@ $pageTitle = 'Sign up'; include __DIR__ . '/includes/auth_top.php'; ?>
 </div>
 <?php endif; ?>
 <?php if ($error): ?><div class="alert error"><?= e($error) ?></div><?php endif; ?>
-<form method="post" id="signupForm"><input type="hidden" name="csrf" value="<?= csrf_token() ?>"><input type="hidden" name="next" value="<?= e($next) ?>">
+<form method="post" id="signupForm"><input type="hidden" name="csrf" value="<?= csrf_token() ?>"><input type="hidden" name="next" value="<?= e($next) ?>"><?php if ($suJoin): ?><input type="hidden" name="c" value="<?= e($suJoin['slug']) ?>"><?php endif; ?>
   <div class="su-grid"><!-- two fields per row on large screens, one per row on tablets and phones -->
   <div class="su-f"><label for="suName">Full name</label><input name="name" id="suName" required maxlength="100" autocomplete="name" value="<?= e($_POST['name'] ?? '') ?>"></div>
   <div class="su-f"><label for="suPhone">Mobile number</label><input type="tel" name="phone" id="suPhone" required inputmode="numeric" maxlength="10" pattern="[6-9][0-9]{9}" placeholder="10-digit mobile number" title="10-digit mobile number" autocomplete="tel" value="<?= e($_POST['phone'] ?? '') ?>"></div>
   <div class="su-f su-wide"><label for="suEmail">Email</label><input type="email" name="email" id="suEmail" required autocomplete="email" value="<?= e($_POST['email'] ?? '') ?>"></div>
+  <?php if ($suJoin): /* community already chosen: no need to pick it again */ ?>
+  <input type="hidden" name="community_id" id="suComm" value="<?= (int)$suJoin['id'] ?>">
+  <div class="su-f su-wide">
+  <?php else: ?>
   <div class="su-f"><label for="suComm">Community</label><select name="community_id" id="suComm" required>
     <option value="">Select your community</option>
     <?php foreach ($suComms as $c): ?><option value="<?= (int)$c['id'] ?>"<?= (int)$c['id'] === $suPick ? ' selected' : '' ?>><?= e($c['name']) ?></option><?php endforeach; ?>
   </select></div>
-  <div class="su-f"><label for="suSub">Sub-community <span class="auth-opt">(optional)</span></label><input name="sub_community" id="suSub" maxlength="120" list="suSubList" autocomplete="off" placeholder="Type or choose your sub-community" value="<?= e($_POST['sub_community'] ?? '') ?>">
+  <div class="su-f">
+  <?php endif; ?><label for="suSub">Sub-community <span class="auth-opt">(optional)</span></label><input name="sub_community" id="suSub" maxlength="120" list="suSubList" autocomplete="off" placeholder="Type or choose your sub-community" value="<?= e($_POST['sub_community'] ?? '') ?>">
   <datalist id="suSubList"></datalist></div>
   <div class="su-f"><label for="suPw">Password</label><input type="password" name="password" id="suPw" required minlength="8" autocomplete="new-password">
   <small class="auth-hint">At least 8 characters, with letters and numbers.</small></div>
@@ -71,6 +93,18 @@ $pageTitle = 'Sign up'; include __DIR__ . '/includes/auth_top.php'; ?>
   <button class="btn btn-primary btn-block">Sign up</button>
 </form>
 <div class="alt">Already have an account? <a href="login.php<?= $next ? '?next=' . urlencode($next) : '' ?>">Login</a></div>
+<style>
+/* Join the [Community] Family */
+.su-hl{color:var(--blue)}
+.su-comm{display:grid;grid-template-columns:auto 1fr auto;gap:14px;align-items:center;border:1px solid #d7e6f3;background:linear-gradient(120deg,#f2f8fd,#f4fbf2);border-radius:16px;padding:14px 16px;margin:0 0 18px}
+.su-comm .pl-ci{width:58px;height:58px;font-size:25px;border-radius:16px}
+.su-comm-txt small{display:block;font-size:.72rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.su-comm-txt b{display:block;font:800 1.15rem Manrope,Inter,sans-serif;color:var(--navy);margin:2px 0 4px}
+.su-comm-txt p{margin:0;font-size:.86rem;line-height:1.5;color:var(--muted)}
+.su-comm-change{align-self:start;white-space:nowrap;font-size:.85rem;font-weight:700;color:var(--blue);text-decoration:none;border:1px solid #c9ddef;background:#fff;border-radius:10px;padding:7px 11px}
+.su-comm-change:hover{background:#eef5fc}
+@media(max-width:560px){.su-comm{grid-template-columns:auto 1fr}.su-comm-change{grid-column:1/-1;justify-self:start}}
+</style>
 <style>.su-fee{border:1px solid #d7e6f3;border-radius:14px;overflow:hidden;margin:0 0 18px}.su-fee-top{display:flex;align-items:center;gap:12px;padding:10px 14px;background:linear-gradient(120deg,#07579D,#1689CF);color:#fff}.su-fee-amt{font:800 1.6rem Manrope,Inter,sans-serif;line-height:1}.su-fee-top b{display:block;font-size:.92rem}.su-fee-top small{display:block;font-size:.76rem;opacity:.9}.su-fee-free{padding:10px 14px;background:#f2fbf6}.su-free-tag{display:inline-flex;align-items:center;gap:6px;background:#1fa37a;color:#fff;border-radius:20px;padding:3px 10px;font-size:.74rem;font-weight:700}.su-fee-free ul{list-style:none;margin:8px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:6px}.su-fee-free li{font-size:.78rem;color:#13563f;background:#fff;border:1px solid #cdeedd;border-radius:20px;padding:3px 9px}.su-fee-free li i{color:#1fa37a;margin-right:3px}@media (min-width:1180px){.auth-card:has(#signupForm){max-width:600px}.su-grid{display:grid;grid-template-columns:1fr 1fr;column-gap:16px;align-items:start}.su-wide{grid-column:1/-1}}.su-f select,.su-f input{width:100%}.auth-opt{font-weight:400;color:#64748b;font-size:.85em}select#suComm{width:100%}.auth-hint{display:block;margin:6px 0 12px;color:#64748b;font-size:.82rem}.auth-hint.bad{color:#c0264f}.auth-hint.ok{color:#15803d}</style>
 <script>
 (function () {
@@ -91,7 +125,7 @@ $pageTitle = 'Sign up'; include __DIR__ . '/includes/auth_top.php'; ?>
     dl.innerHTML = list.map(function (s) { var o = document.createElement('option'); o.value = s; return o.outerHTML; }).join('');
     f.sub_community.placeholder = f.community_id.value ? (list.length ? 'Type or choose your sub-community' : 'Type your sub-community') : 'Select your community first';
   }
-  f.community_id.addEventListener('change', fillSubs); fillSubs();
+  if (f.community_id.tagName === 'SELECT') f.community_id.addEventListener('change', fillSubs); fillSubs();
 })();
 </script>
 <?php include __DIR__ . '/includes/auth_bottom.php';

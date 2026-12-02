@@ -52,3 +52,36 @@ function pl_comm_icon_css(): string {
     return '<style>.pl-ci{display:inline-flex;align-items:center;justify-content:center;width:56px;height:56px;border-radius:16px;background:var(--ci,#1261a8);color:#fff;font-size:24px;flex:none;box-shadow:0 8px 20px color-mix(in srgb,var(--ci,#1261a8) 30%,transparent);overflow:hidden}'
         . '.pl-ci i{font-family:"Font Awesome 6 Free"!important;font-weight:900!important;font-style:normal!important;line-height:1}.pl-ci img{width:100%;height:100%;object-fit:cover;background:#fff}.pl-ci.sm{width:36px;height:36px;border-radius:11px;font-size:16px}.pl-ci.xs{width:28px;height:28px;border-radius:9px;font-size:13px;box-shadow:none}</style>';
 }
+
+/* ---------- Issue 12: every community's own look ---------- */
+
+/* the community's uploaded gallery photos (Admin -> Communities), newest first */
+function pl_comm_gallery(array $c): array {
+    $g = json_decode((string)($c['gallery'] ?? ''), true);
+    return array_values(array_filter(is_array($g) ? $g : [], fn($u) => is_string($u) && $u !== ''));
+}
+
+/* one picture for a community page: the community's own uploaded image, otherwise its identity panel
+   (its own colour, icon and name - never a shared stock photo, so no two communities look the same) */
+function pl_comm_visual(array $c, ?string $img, string $label = '', string $class = '', string $alt = ''): string {
+    $name = htmlspecialchars((string)($c['name'] ?? 'Community'), ENT_QUOTES, 'UTF-8');
+    if ($img) return '<img class="' . htmlspecialchars($class, ENT_QUOTES, 'UTF-8') . '" src="' . htmlspecialchars($img, ENT_QUOTES, 'UTF-8') . '" alt="' . ($alt !== '' ? htmlspecialchars($alt, ENT_QUOTES, 'UTF-8') : $name . ' community') . '" loading="lazy">';
+    [$icon, $color, $iconImg] = pl_comm_icon_data($c);
+    $mark = $iconImg !== '' ? '<img src="' . htmlspecialchars($iconImg, ENT_QUOTES, 'UTF-8') . '" alt="">' : '<i class="fa-solid ' . $icon . '"></i>';
+    return pl_comm_visual_css() . '<div class="pl-cv ' . htmlspecialchars($class, ENT_QUOTES, 'UTF-8') . '" style="--ci:' . $color . '" role="img" aria-label="' . $name . ' community">'
+        . '<span class="pl-cv-bg" aria-hidden="true">' . str_repeat('<i class="fa-solid ' . $icon . '"></i>', 12) . '</span>'
+        . '<span class="pl-cv-mark">' . $mark . '</span><b class="pl-cv-name">' . $name . '</b>'
+        . ($label !== '' ? '<small class="pl-cv-label">' . htmlspecialchars($label, ENT_QUOTES, 'UTF-8') . '</small>' : '') . '</div>';
+}
+function pl_comm_visual_css(): string {
+    static $done = false; if ($done) return ''; $done = true;
+    return '<style>.pl-cv{position:relative;overflow:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;width:100%;height:100%;min-height:220px;border-radius:inherit;color:#fff;'
+        . 'background:radial-gradient(circle at 20% 15%,color-mix(in srgb,var(--ci) 55%,#fff) 0,transparent 45%),linear-gradient(140deg,color-mix(in srgb,var(--ci) 88%,#fff),var(--ci) 45%,color-mix(in srgb,var(--ci) 70%,#001a33))}'
+        . '.pl-cv-bg{position:absolute;inset:-20px;display:grid;grid-template-columns:repeat(4,1fr);gap:28px;padding:20px;opacity:.12;transform:rotate(-12deg);pointer-events:none;font-size:46px;place-items:center}'
+        . '.pl-cv i{font-family:"Font Awesome 6 Free"!important;font-weight:900!important;font-style:normal!important}'
+        . '.pl-cv-mark{position:relative;width:86px;height:86px;border-radius:26px;background:rgba(255,255,255,.18);border:1px solid rgba(255,255,255,.35);display:grid;place-items:center;font-size:40px;box-shadow:0 14px 34px rgba(0,0,0,.18);backdrop-filter:blur(2px);overflow:hidden}'
+        . '.pl-cv-mark img{width:100%;height:100%;object-fit:cover;background:#fff}'
+        . '.pl-cv-name{position:relative;font:800 clamp(20px,2.4vw,28px)/1.15 Manrope,Inter,sans-serif;letter-spacing:-.01em;padding:0 16px}'
+        . '.pl-cv-label{position:relative;font:700 11px Inter,sans-serif;letter-spacing:.16em;text-transform:uppercase;opacity:.85}'
+        . '.pl-cv.sm .pl-cv-mark{width:58px;height:58px;font-size:26px;border-radius:18px}.pl-cv.sm .pl-cv-name{font-size:17px}.pl-cv.sm{min-height:140px}</style>';
+}

@@ -36,7 +36,7 @@ if (!isset($plUserName)) {
                 </a>
                 <?php else: ?>
                 <a href="/peoplelink/first/community-page.php" class="pl-community-button">
-                    <i class="fa-solid fa-users"></i> Select Community
+                    <i class="fa-solid fa-users"></i> Join the Community
                 </a>
                 <?php endif; ?>
 

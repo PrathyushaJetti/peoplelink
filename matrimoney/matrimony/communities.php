@@ -30,6 +30,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $v = [mb_substr($name, 0, 80), $slug, !empty($_POST['is_active']) ? 1 : 0, (int)($_POST['sort_order'] ?? 0),
               trim($_POST['about'] ?? ''), trim($_POST['intro'] ?? ''), trim($_POST['history'] ?? '')];
         $cols = ['name', 'slug', 'is_active', 'sort_order', 'about', 'intro', 'history'];
+        // Issue 12: the community's own values, culture, festivals and activities
+        foreach (['values_text', 'culture', 'festivals', 'activities'] as $tc) { $cols[] = $tc; $v[] = trim((string)($_POST[$tc] ?? '')); }
         // Community Home configuration (content itself comes live from the modules by community_id)
         $order = [];
         foreach (array_keys(PL_HOME_MODULES) as $mk) if (!empty($_POST['hm_on'][$mk])) $order[$mk] = (int)($_POST['hm_order'][$mk] ?? 0);
@@ -38,8 +40,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         // community icon (Issue 6): one of the Font Awesome icons, or an uploaded image that replaces it
         $icon = (string)($_POST['icon'] ?? '');
         $cols[] = 'icon'; $v[] = in_array($icon, pl_comm_icon_choices(), true) ? $icon : null;
-        $old = $id ? (rows('SELECT banner, about_banner, icon_image FROM communities WHERE id=?', [$id])[0] ?? []) : [];
-        foreach (['banner', 'about_banner', 'icon_image'] as $img) {
+        $old = $id ? (rows('SELECT banner, about_banner, icon_image, history_image, culture_image, gallery FROM communities WHERE id=?', [$id])[0] ?? []) : [];
+        foreach (['banner', 'about_banner', 'icon_image', 'history_image', 'culture_image'] as $img) {
             $f = $_FILES[$img] ?? null;
             if ($f && ($f['error'] ?? 4) !== UPLOAD_ERR_NO_FILE) {
                 $up = pl_store_upload($f, 'communities');
@@ -47,6 +49,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 pl_delete_file($old[$img] ?? null); $cols[] = $img; $v[] = $up['url'];
             } elseif (!empty($_POST['remove_' . $img])) { pl_delete_file($old[$img] ?? null); $cols[] = $img; $v[] = null; }
         }
+        // photo gallery: remove the ticked photos, add the new ones (up to 24)
+        $gal = pl_comm_gallery($old);
+        foreach ((array)($_POST['gallery_remove'] ?? []) as $gu) if (in_array($gu, $gal, true)) { pl_delete_file($gu); $gal = array_values(array_diff($gal, [$gu])); }
+        $gf = $_FILES['gallery_add'] ?? null;
+        if ($gf && is_array($gf['name'])) foreach (array_keys($gf['name']) as $gi) {
+            if (($gf['error'][$gi] ?? 4) === UPLOAD_ERR_NO_FILE || count($gal) >= 24) continue;
+            $up = pl_store_upload(['name' => $gf['name'][$gi], 'type' => $gf['type'][$gi], 'tmp_name' => $gf['tmp_name'][$gi], 'error' => $gf['error'][$gi], 'size' => $gf['size'][$gi]], 'communities');
+            if (!empty($up['error'])) { flash($up['error'], 'error'); back($id ? 'edit=' . $id : ''); }
+            array_unshift($gal, $up['url']);
+        }
+        $cols[] = 'gallery'; $v[] = json_encode($gal, JSON_UNESCAPED_SLASHES);
         if ($id) { db()->prepare('UPDATE communities SET ' . implode(',', array_map(fn($c) => "$c=?", $cols)) . ' WHERE id=?')->execute(array_merge($v, [$id])); }
         else { db()->prepare('INSERT INTO communities (' . implode(',', $cols) . ') VALUES (' . implode(',', array_fill(0, count($cols), '?')) . ')')->execute($v); $id = (int)db()->lastInsertId(); }
         pl_audit('community_save', null, $id, $name, $id);
@@ -74,6 +87,11 @@ if ($editId !== null && ($ed || $editId === 0)): $ed = $ed ?: ['id' => 0, 'name'
     <label>About the Community</label><textarea name="about" rows="4"><?= e($ed['about'] ?? '') ?></textarea>
     <label>Community Introduction</label><textarea name="intro" rows="5"><?= e($ed['intro'] ?? '') ?></textarea>
     <label>Community History</label><textarea name="history" rows="6"><?= e($ed['history'] ?? '') ?></textarea>
+    <label>Community Values</label><textarea name="values_text" rows="3" placeholder="What the community stands for"><?= e($ed['values_text'] ?? '') ?></textarea>
+    <h3 class="mt">Culture, festivals &amp; activities</h3><small class="muted">Shown on this community's own page only. Write what is true for this community — each community has its own text.</small>
+    <label>Culture, customs &amp; traditions</label><textarea name="culture" rows="5" placeholder="Customs, traditions, practices, language, attire, cuisine…"><?= e($ed['culture'] ?? '') ?></textarea>
+    <label>Festivals (one per line, optionally “Festival – short note”)</label><textarea name="festivals" rows="4" placeholder="Sankranti – harvest festival&#10;Ugadi"><?= e($ed['festivals'] ?? '') ?></textarea>
+    <label>Social activities &amp; achievements (one per line)</label><textarea name="activities" rows="4" placeholder="Free medical camp every month&#10;Scholarships for 200 students"><?= e($ed['activities'] ?? '') ?></textarea>
     <h3 class="mt">Community icon</h3><small class="muted">Shown on the community list, community pages, menus and the member's header button. Pick an icon, or upload a square image (PNG/JPG/WEBP) to use instead.</small>
     <?php [$icNow, $icColor, $icImg] = pl_comm_icon_data($ed ?: ['slug' => '']); ?>
     <div class="row2"><div><label>Icon</label><select name="icon" id="icPick"><option value="">Default for this community</option><?php foreach (pl_comm_icon_choices() as $ic): ?><option value="<?= e($ic) ?>"<?= ($ed['icon'] ?? '') === $ic ? ' selected' : '' ?>><?= e(ucwords(str_replace(['fa-', '-'], ['', ' '], $ic))) ?></option><?php endforeach; ?></select></div>
@@ -85,6 +103,15 @@ if ($editId !== null && ($ed || $editId === 0)): $ed = $ed ?: ['id' => 0, 'name'
     <label>About page banner / image (optional)</label>
     <?php if (!empty($ed['about_banner'])): ?><div class="imgrow"><img class="thumb lg" src="<?= e($ed['about_banner']) ?>" alt=""><label class="chk"><input type="checkbox" name="remove_about_banner" value="1"> Remove</label></div><?php endif; ?>
     <input type="file" name="about_banner" accept="image/jpeg,image/png,image/webp">
+    <?php foreach (['history_image' => 'History image (optional)', 'culture_image' => 'Culture & traditions image (optional)'] as $ik => $il): ?>
+    <label><?= e($il) ?></label>
+    <?php if (!empty($ed[$ik])): ?><div class="imgrow"><img class="thumb lg" src="<?= e($ed[$ik]) ?>" alt=""><label class="chk"><input type="checkbox" name="remove_<?= $ik ?>" value="1"> Remove</label></div><?php endif; ?>
+    <input type="file" name="<?= $ik ?>" accept="image/jpeg,image/png,image/webp">
+    <?php endforeach; ?>
+    <label>Photo gallery (festivals, events, landmarks, people — choose several at once)</label>
+    <?php $edGal = pl_comm_gallery($ed ?: []); if ($edGal): ?><div class="imgrow" style="flex-wrap:wrap;gap:10px"><?php foreach ($edGal as $gu): ?><label class="chk" style="display:inline-flex;flex-direction:column;gap:4px"><img class="thumb lg" src="<?= e($gu) ?>" alt=""><span><input type="checkbox" name="gallery_remove[]" value="<?= e($gu) ?>"> Remove</span></label><?php endforeach; ?></div><?php endif; ?>
+    <input type="file" name="gallery_add[]" accept="image/jpeg,image/png,image/webp" multiple>
+    <small class="muted">Use only photos the community owns or has permission to use. Without photos, the page shows this community's own colour and icon — never another community's pictures.</small>
     <h3 class="mt">Community Home</h3><small class="muted">Home content is pulled live from Matrimony, Jobs, Directory, Marketplace, Events, Support and Leadership for this community — nothing is entered twice.</small>
     <label>Home banner</label>
     <?php if (!empty($ed['banner'])): ?><div class="imgrow"><img class="thumb lg" src="<?= e($ed['banner']) ?>" alt=""><label class="chk"><input type="checkbox" name="remove_banner" value="1"> Remove</label></div><?php endif; ?>

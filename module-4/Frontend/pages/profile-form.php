@@ -48,6 +48,7 @@ include __DIR__ . '/../components/header.php';
       <div class="mat-form">
       <div class="mat-f"><label for="f_profile_created_by">Profile created by <?= $R ?></label><?= $sel('profile_created_by', ['Self', 'Parent', 'Sibling', 'Relative', 'Friend'], $dv('profile_created_by'), 'Select', true) ?></div>
       <div class="mat-f"><label for="f_full_name">Full name <?= $R ?></label><input id="f_full_name" name="full_name" required maxlength="120" value="<?= $v('full_name', 'full_name') ?>" data-msg="Please enter the full name."></div>
+      <div class="mat-f"><label for="f_surname">Surname</label><input id="f_surname" name="surname" maxlength="80" value="<?= e($dv('surname')) ?>" placeholder="e.g. Jetti" autocomplete="family-name"></div>
       <div class="mat-f"><label for="f_gender">Gender <?= $R ?></label>
         <?php if ($edit): ?><input id="f_gender" value="<?= e($me['gender']) ?>" disabled><span class="mat-hint">Contact support to change gender.</span>
         <?php else: ?><?= $sel('gender', ['Female', 'Male'], (string)($d['gender'] ?? ''), 'Select', true) ?><?php endif; ?></div>

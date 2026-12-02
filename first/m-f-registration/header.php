@@ -146,11 +146,7 @@ if ($plLoggedIn) {
                 aria-label="PeopleLink Home"
             >
 
-                <img
-                    src="images/logo.jpeg"
-                    alt="PeopleLink"
-                    class="pl-logo-image"
-                >
+                <?php include (is_file(__DIR__ . '/_brand.php') ? __DIR__ : (is_file(dirname(__DIR__) . '/_brand.php') ? dirname(__DIR__) : dirname(__DIR__, 3) . '/first')) . '/_brand.php'; ?>
 
             </a>
 
@@ -275,7 +271,7 @@ if ($plLoggedIn) {
 
                         <i class="fa-solid fa-users"></i>
 
-                        Select Your Community
+                        Join the Community
 
                     </a>
 
@@ -331,7 +327,7 @@ if ($plLoggedIn) {
                 </a>
                 <?php else: ?>
                 <a href="/peoplelink/first/community-page.php" class="pl-community-button">
-                    <i class="fa-solid fa-users"></i> Select Community
+                    <i class="fa-solid fa-users"></i> Join the Community
                 </a>
                 <?php endif; ?>
 

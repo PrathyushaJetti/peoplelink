@@ -25,15 +25,23 @@ $chJobs = $chSafe("SELECT id, job_title, company_name, location, city, experienc
 // updates: community announcements, upcoming events, newest jobs - newest first
 $chUpdates = [];
 foreach ($chSafe("SELECT title, message, created_at FROM user_notifications WHERE user_id IS NULL AND community_id=? ORDER BY id DESC LIMIT 3", [$chCid]) as $n)
-    $chUpdates[] = ['tag' => 'ANNOUNCEMENT', 'date' => $n['created_at'], 'title' => $n['title'], 'text' => $n['message'], 'url' => $U['events'], 'img' => '/peoplelink/first/images/in/community-1.jpg'];
-foreach ($chSafe("SELECT id, title, description, event_date FROM events WHERE status='approved' AND is_active=1 AND community_id=? AND event_date >= CURDATE() ORDER BY event_date LIMIT 3", [$chCid]) as $ev)
-    $chUpdates[] = ['tag' => 'EVENT', 'date' => $ev['event_date'], 'title' => $ev['title'], 'text' => $ev['description'], 'url' => 'event-details.php?id=' . (int)$ev['id'], 'img' => '/peoplelink/first/images/in/community-2.jpg'];
+    $chUpdates[] = ['tag' => 'ANNOUNCEMENT', 'date' => $n['created_at'], 'title' => $n['title'], 'text' => $n['message'], 'url' => $U['events'], 'img' => null];
+foreach ($chSafe("SELECT id, title, description, event_date, image FROM events WHERE status='approved' AND is_active=1 AND community_id=? AND event_date >= CURDATE() ORDER BY event_date LIMIT 3", [$chCid]) as $ev)
+    $chUpdates[] = ['tag' => 'EVENT', 'date' => $ev['event_date'], 'title' => $ev['title'], 'text' => $ev['description'], 'url' => 'event-details.php?id=' . (int)$ev['id'], 'img' => $ev['image'] ?: null];
 foreach (array_slice($chJobs, 0, 3) as $j)
-    $chUpdates[] = ['tag' => 'NEW JOB', 'date' => null, 'title' => $j['job_title'] . ' at ' . $j['company_name'], 'text' => 'A new job was shared in the ' . $chName . ' community.', 'url' => 'job/job-details.php?id=' . (int)$j['id'], 'img' => '/peoplelink/first/images/in/community-3.jpg'];
+    $chUpdates[] = ['tag' => 'NEW JOB', 'date' => null, 'title' => $j['job_title'] . ' at ' . $j['company_name'], 'text' => 'A new job was shared in the ' . $chName . ' community.', 'url' => 'job/job-details.php?id=' . (int)$j['id'], 'img' => null];
 $chUpdates = array_slice($chUpdates, 0, 3);
 $chMembers = (int)($chSafe("SELECT COUNT(*) n FROM users WHERE community_id=?", [$chCid])[0]['n'] ?? 0);
+// Issue 12: this community's own pictures and colour (Admin -> Communities); member initials instead of stock faces
+$chGal = pl_comm_gallery($chComm);
+$chColor = pl_comm_icon_data($chComm)[1];
+$chIni = array_map(fn($r) => mb_strtoupper(mb_substr(trim((string)$r['name']), 0, 1)), $chSafe("SELECT name FROM users WHERE community_id=? AND TRIM(COALESCE(name,''))<>'' ORDER BY id DESC LIMIT 5", [$chCid]));
+$chIni = array_values(array_filter($chIni)); if (!$chIni) $chIni = [mb_strtoupper(mb_substr($chName, 0, 1))];
+$chIniAt = fn(int $i) => '<span class="ch-ini" style="--cc:' . $chColor . '">' . htmlspecialchars($chIni[$i % count($chIni)], ENT_QUOTES, 'UTF-8') . '</span>';
+$chPic = fn(?string $img, string $label, string $cls = '') => pl_comm_visual($chComm, $img, $label, $cls);
 $pageTitle = $chName . ' Community Home | PeopleLink';
 include('header.php');
+echo '<style>/* Issue 12: member initials and the community\'s own pictures */.ch-ini{display:inline-grid;place-items:center;border-radius:50%;background:linear-gradient(140deg,color-mix(in srgb,var(--cc) 80%,#fff),var(--cc));color:#fff;font:800 15px Manrope,Inter,sans-serif}.pl-avatar-group .ch-ini{width:35px;height:35px;border:3px solid #fff;margin-left:-8px}.pl-avatar-group .ch-ini:first-child{margin-left:0}.pl-person .ch-ini{width:100%;height:100%;font-size:30px}.leader-image{position:relative}.service-image .pl-cv,.pl-event-big .pl-cv,.leader-image .pl-cv,.news-image .pl-cv{position:absolute;inset:0;height:100%;min-height:0;border-radius:0}</style>';
 ?>
 
  <!-- ==========================================================
@@ -94,10 +102,10 @@ include('header.php');
 
                         <div class="pl-avatar-group">
 
-                            <img src="/peoplelink/first/images/in/man-1.jpg">
-                            <img src="/peoplelink/first/images/in/woman-1.jpg">
-                            <img src="/peoplelink/first/images/in/woman-2.jpg">
-                            <img src="/peoplelink/first/images/in/man-2.jpg">
+                            <?= $chIniAt(0) ?>
+                            <?= $chIniAt(1) ?>
+                            <?= $chIniAt(2) ?>
+                            <?= $chIniAt(3) ?>
 
                             <span>+</span>
 
@@ -145,23 +153,23 @@ include('header.php');
                         <div class="pl-people-visual">
 
                             <div class="pl-person person-one">
-                                <img src="/peoplelink/first/images/in/man-1.jpg">
+                                <?= $chIniAt(4) ?>
                             </div>
 
                             <div class="pl-person person-two">
-                                <img src="/peoplelink/first/images/in/woman-1.jpg">
+                                <?= $chIniAt(5) ?>
                             </div>
 
                             <div class="pl-person person-three">
-                                <img src="/peoplelink/first/images/in/woman-2.jpg">
+                                <?= $chIniAt(6) ?>
                             </div>
 
                             <div class="pl-person person-four">
-                                <img src="/peoplelink/first/images/in/man-2.jpg">
+                                <?= $chIniAt(7) ?>
                             </div>
 
                             <div class="pl-person person-five">
-                                <img src="/peoplelink/first/images/in/woman-3.jpg">
+                                <?= $chIniAt(8) ?>
                             </div>
 
                         </div>
@@ -389,10 +397,7 @@ include('header.php');
 
                     <div class="service-image">
 
-                        <img
-                            src="https://images.unsplash.com/photo-1519741497674-611481863552?auto=format&fit=crop&w=1000&q=85"
-                            alt="Matrimony"
-                        >
+                        <?= $chPic($chGal[1] ?? null, 'Matrimony') ?>
 
                     </div>
 
@@ -639,7 +644,7 @@ include('header.php');
                 <?php foreach ($chUpdates as $up): ?>
                 <article class="pl-news-card">
                     <div class="news-image">
-                        <img src="<?= $chE($up['img']) ?>" alt="<?= $chE($up['title']) ?>">
+                        <?= $chPic($up['img'] ?: ($chGal[$upI = ($upI ?? -1) + 1] ?? null), ucfirst(strtolower($up['tag'])), 'sm') ?>
                         <span><?= $chE($up['tag']) ?></span>
                     </div>
                     <div class="news-content">
@@ -652,7 +657,7 @@ include('header.php');
                 <?php endforeach; ?>
                 <?php if (!$chUpdates): ?>
                 <article class="pl-news-card">
-                    <div class="news-image"><img src="/peoplelink/first/images/in/community-1.jpg" alt="<?= $chE($chName) ?> community"><span>COMMUNITY</span></div>
+                    <div class="news-image"><?= $chPic($chGal[0] ?? null, 'Updates', 'sm') ?><span>COMMUNITY</span></div>
                     <div class="news-content">
                         <h3>No updates yet</h3>
                         <p>Announcements, events and new jobs of the <?= $chE($chName) ?> community will appear here.</p>
@@ -890,10 +895,7 @@ include('header.php');
 
                 <div class="pl-event-big">
 
-                    <img
-                        src="https://images.unsplash.com/photo-1519225421980-715cb0215aed?auto=format&fit=crop&w=1000&q=85"
-                        alt="Community celebration"
-                    >
+                    <?= $chPic($chComm['banner'] ?: ($chGal[2] ?? null), 'Celebrations') ?>
 
                     <div class="pl-event-overlay"></div>
 
@@ -1038,10 +1040,7 @@ include('header.php');
 
                     <div class="leader-image">
 
-                        <img
-                            src="https://images.unsplash.com/photo-1497366754035-f200968a6e72?auto=format&fit=crop&w=800&q=85"
-                            alt="Community leadership"
-                        >
+                        <?= $chPic($chGal[3] ?? null, 'Leadership') ?>
 
                     </div>
 

@@ -174,7 +174,7 @@ function render_header(string $title, string $active, array $user, array $commun
 <div class="overlay" id="overlay"></div>
 <div class="shell">
 <aside class="side" id="side">
-  <div class="brand"><img class="logo" src="<?= LOGO_URL ?>" alt="PeopleLink"></div>
+  <div class="brand"><img class="logo" src="<?= LOGO_URL ?>?v=plc1" alt="PeopleLink"></div>
   <div class="comm">Community<b><?= icon('fa-people-group') ?> <?= e($community['name']) ?></b><a href="<?= $root ?>select-community.php">Change community</a></div>
   <nav class="nav">
     <?php foreach ($menu as $label => [$icon, $children]): $isOpen = str_starts_with($active, $label . '/'); ?>

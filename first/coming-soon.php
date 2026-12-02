@@ -5,7 +5,7 @@
    Header + Main + Footer + CSS + JavaScript
    ============================================================ */
 
-$logo = "images/logo.jpeg";
+$logo = "images/logo.jpeg?v=plc1";
 ?>
 <!DOCTYPE html>
 <html lang="en">

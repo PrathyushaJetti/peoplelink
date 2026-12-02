@@ -175,7 +175,7 @@ $methodLabel = ['in_app' => 'PeopleLink', 'email' => 'Email', 'whatsapp' => 'Wha
                     >
 
                         <img
-                            src="images/logo.jpeg"
+                            src="images/logo.jpeg?v=plc1"
                             alt="PeopleLink"
                         >
 
@@ -570,7 +570,7 @@ $methodLabel = ['in_app' => 'PeopleLink', 'email' => 'Email', 'whatsapp' => 'Wha
 
                 ©
                 <span id="plCopyrightYear"></span>
-                PeopleLink Technologies Private Limited.
+                PeopleLink Technologies Private Limited · <span class="pl-copy-domain">www.peoplelinkcommunities.com</span>.
                 All Rights Reserved.
 
             </div>

@@ -348,7 +348,7 @@ if ($editJob && $_SERVER['REQUEST_METHOD'] !== 'POST') {
                     >
 
                         <img
-                            src="images/logo.jpeg"
+                            src="images/logo.jpeg?v=plc1"
                             alt="PeopleLink"
                         >
 
@@ -743,7 +743,7 @@ if ($editJob && $_SERVER['REQUEST_METHOD'] !== 'POST') {
 
                 ©
                 <span id="plCopyrightYear"></span>
-                PeopleLink Technologies Private Limited.
+                PeopleLink Technologies Private Limited · <span class="pl-copy-domain">www.peoplelinkcommunities.com</span>.
                 All Rights Reserved.
 
             </div>

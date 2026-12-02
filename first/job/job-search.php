@@ -227,7 +227,7 @@ $jsColors = ['blue', 'purple', 'green', 'orange', 'teal'];
                     >
 
                         <img
-                            src="images/logo.jpeg"
+                            src="images/logo.jpeg?v=plc1"
                             alt="PeopleLink"
                         >
 
@@ -622,7 +622,7 @@ $jsColors = ['blue', 'purple', 'green', 'orange', 'teal'];
 
                 ©
                 <span id="plCopyrightYear"></span>
-                PeopleLink Technologies Private Limited.
+                PeopleLink Technologies Private Limited · <span class="pl-copy-domain">www.peoplelinkcommunities.com</span>.
                 All Rights Reserved.
 
             </div>

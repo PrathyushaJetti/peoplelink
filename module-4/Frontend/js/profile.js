@@ -77,7 +77,7 @@
     const about = "<section class='mat-psec'><h2><span><i class='fa-solid fa-user'></i></span> About " + (p.is_own ? "me" : esc(p.name.split(" ")[0])) + "</h2>" +
       "<p class='mat-ptext'>" + (esc(p.intro || d.about_me) || "<span class='mat-hint'>Not added yet.</span>") + "</p>" +
       (d.about_family ? "<h3 class='mat-psub'>About " + (p.is_own ? "my" : his) + " family</h3><p class='mat-ptext'>" + esc(d.about_family) + "</p>" : "") + "</section>";
-    const personal = kv("Age", p.age ? p.age + " Years" : "") + kv("Height", p.height) + kv("Weight", d.weight ? d.weight + " Kg" : "") + kv("Body type", d.body_type) +
+    const personal = kv("Surname", d.surname) + kv("Age", p.age ? p.age + " Years" : "") + kv("Height", p.height) + kv("Weight", d.weight ? d.weight + " Kg" : "") + kv("Body type", d.body_type) +
       kv("Mother tongue", p.mother_tongue) + kv("Spoken languages", d.spoken_languages) + kv("Profile created by", d.profile_created_by) +
       kv("Marital status", lines([p.marital, married ? d.children : ""])) + kv("Lives in", lines([p.city, p.state])) + kv("Eating habits", d.eating_habits) +
       kv("Religion", d.religion) + kv("Caste", p.community) + kv("Sub-caste", p.sub_community) + kv("Gothram", d.gothram);

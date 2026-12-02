@@ -20,6 +20,7 @@ include __DIR__ . '/header.php';
   <div class="rf-wrap">
     <section class="rf-card rf-pay">
       <span class="rf-step"><i class="fa-solid fa-circle-check"></i> Account created · <b>Last step</b></span>
+      <?php if ($rfComm): /* Issue 11: the chosen community stays visible through registration */ ?><div style="display:inline-flex;align-items:center;gap:8px;background:#eef6fd;border:1px solid #cfe2f3;color:#07579D;border-radius:30px;padding:6px 14px;font-weight:700;font-size:14px;margin-bottom:10px"><?= pl_comm_icon($rfComm, 'inline') ?> Joining the <?= $rfE($rfComm['name']) ?> Family</div><?php endif; ?>
       <h1>Complete your registration</h1>
       <p class="rf-lead">Pay a <b>one-time registration fee</b> to activate your PeopleLink account<?= $rfComm ? ' in the <b>' . $rfE($rfComm['name']) . '</b> community' : '' ?>.</p>
 

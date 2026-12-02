@@ -34,7 +34,7 @@ window.MAT = <?= json_encode([
     'csrf' => csrf_token(),
     'loggedIn' => (bool)$user,
     'loginUrl' => mat_login_url(),
-    'logo' => $F . 'images/peoplelink-logo.png',
+    'logo' => $F . 'images/peoplelink-logo.png?v=plc1',
     'signupUrl' => DASHBOARD_URL . 'signup.php?next=__NEXT__',
     'forgotUrl' => DASHBOARD_URL . 'forgot-password.php',
     'regFee' => pl_reg_fee_amount(), 'freeServices' => array_column(PL_FREE_SERVICES, 0),
