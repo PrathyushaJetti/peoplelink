@@ -641,6 +641,8 @@ document.addEventListener('DOMContentLoaded', function () {
         });
     }
 
+    // the results page now filters on the server (advanced filter panel); this older in-page filter runs only where its form exists
+    if (filterForm) {
     filterForm.addEventListener('submit', function (event) {
         event.preventDefault();
         applyFilters();
@@ -689,6 +691,8 @@ document.addEventListener('DOMContentLoaded', function () {
         if (allRadio) allRadio.checked = true;
         applyFilters();
     });
+
+    }
 
     // Demo-only saved state. Replace with a logged-in user's server-side save endpoint.
     document.querySelectorAll('.pl-directory-save').forEach(function (button) {
@@ -750,7 +754,7 @@ document.addEventListener('DOMContentLoaded', function () {
     });
 
     // Initial render keeps only the first page of listings visible.
-    applyFilters();
+    if (filterForm) applyFilters();
 });
 
 

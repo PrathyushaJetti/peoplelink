@@ -12202,3 +12202,100 @@ button,input,select,textarea{font:inherit}
     .pl-direct-contact { padding: 16px; }
     .pl-direct-actions { grid-template-columns: 1fr; }
 }
+
+/* =====================================================================
+   Marketplace home: same look as the rest of PeopleLink (Jobs, About, Home)
+   - theme navy/blue (#073b70 / #1261a8 / #1685c8) instead of the purple-blue
+   - green highlights instead of orange, blue buttons
+   - Inter text + Manrope headings (DM Sans is never loaded, so it fell back to a heavy Arial)
+   ===================================================================== */
+.pl-marketplace-page {
+    --pl-blue: #1261a8; --pl-blue-dark: #073b70; --pl-blue-light: #eaf3fc;
+    --pl-orange: #42b72a; --pl-orange-dark: #2f9a1f; --pl-orange-light: #ecf8e8;
+    --pl-ink: #092b4c; --pl-muted: #5b6f82; --pl-border: #dfe9ef; --pl-surface: #f5f8fc;
+    font-family: "Inter", "Segoe UI", Arial, sans-serif;
+}
+.pl-marketplace-page h1, .pl-marketplace-page h2, .pl-marketplace-page h3, .pl-marketplace-page h4 { font-family: "Manrope", "Inter", sans-serif; letter-spacing: -.02em; }
+.pl-market-hero-copy h1, .pl-market-heading h2, .pl-market-location-content h2, .pl-market-post-copy h2, .pl-market-listing-body h3 { font-weight: 800; }
+.pl-market-price, .pl-market-featured-badge { font-weight: 800; }
+.pl-market-hero { background: linear-gradient(116deg, #073b70 0%, #1261a8 56%, #1685c8 100%); }
+.pl-market-hero-copy h1 { font-size: clamp(34px, 4vw, 52px); letter-spacing: -.03em; }
+.pl-market-hero-copy h1 span { color: #8ee8b3; }
+.pl-market-eyebrow { color: #bde4ff; }
+.pl-market-kicker { color: var(--pl-blue); }
+.pl-market-art-circle-two { background: rgba(142, 232, 179, .14); }
+.pl-market-art-main > i, .pl-market-trust i { color: #8ee8b3; }
+/* buttons: blue on light sections, white on the dark hero (like Jobs and Home) */
+.pl-market-btn-primary { background: var(--pl-blue); }
+.pl-market-btn-primary:hover { background: var(--pl-blue-dark); }
+.pl-market-hero .pl-market-btn-primary { background: #fff; color: #073b70; box-shadow: 0 8px 20px rgba(0, 43, 85, .25); }
+.pl-market-hero .pl-market-btn-primary:hover { background: #eaf3fc; color: #073b70; }
+.pl-market-btn-outline:hover { border-color: #fff; }
+.pl-market-category-card:hover, .pl-market-category-card.is-active { border-color: #b9d8f5; background: #f6fbff; box-shadow: 0 10px 24px rgba(18, 97, 168, .10); }
+.pl-market-category-card:hover .pl-market-category-icon, .pl-market-category-card.is-active .pl-market-category-icon { background: var(--pl-blue); }
+.pl-market-text-link:hover { color: var(--pl-blue-dark); }
+.pl-market-community-label { color: var(--pl-orange-dark); }
+.pl-market-post-icon { border-color: #cfe8c6; }
+.pl-market-quick-card:hover { border-color: #b9d8f5; }
+.pl-market-community-notice { border-top-color: #dcefe4; background: #f0f8f4; }
+
+/* ---- Marketplace home, part 2: home-page components (icon tiles, centred section headings, soft cards) ---- */
+.pl-marketplace-page { background: #f5f8fc; }
+.pl-marketplace-page .fa-solid { font-family: "Font Awesome 6 Free"; font-weight: 900; }
+/* colour tiles, same gradients as the home page service cards */
+.pl-mk-blue   { background: linear-gradient(135deg, #1689cf, #51b8eb) !important; }
+.pl-mk-red    { background: linear-gradient(135deg, #e51e4d, #ff5c7e) !important; }
+.pl-mk-orange { background: linear-gradient(135deg, #f58a16, #ffb04c) !important; }
+.pl-mk-purple { background: linear-gradient(135deg, #6333c5, #8962df) !important; }
+.pl-mk-green  { background: linear-gradient(135deg, #42b82a, #72d95e) !important; }
+.pl-mk-pink   { background: linear-gradient(135deg, #e51e4d, #6333c5) !important; }
+.pl-mk-teal   { background: linear-gradient(135deg, #0f9d8f, #3fc9b4) !important; }
+.pl-mk-navy   { background: linear-gradient(135deg, #07579d, #1689cf) !important; }
+/* section headings centred like "Choose Your Community" on the home page */
+.pl-market-heading { flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 14px; margin-bottom: 34px; }
+.pl-market-kicker { display: inline-flex; align-items: center; gap: 10px; color: #07579d; font-size: 12.5px; font-weight: 800; letter-spacing: 2.4px; }
+.pl-market-kicker i { font-size: 14px; color: #1689cf; }
+.pl-market-heading h2, .pl-market-location-content h2, .pl-market-post-copy h2 { color: #092b4c; font-size: clamp(30px, 3.2vw, 42px); line-height: 1.15; margin: 12px 0 10px; }
+.pl-market-heading h2 span, .pl-market-location-content h2 span, .pl-market-post-copy h2 span { color: #1689cf; }
+.pl-market-heading p { max-width: 640px; margin: 0 auto; color: #66798a; font-size: 16px; }
+.pl-market-location-content p, .pl-market-post-copy p { color: #66798a; font-size: 15px; }
+.pl-market-text-link { padding: 9px 16px; border: 1px solid #cfe2f3; border-radius: 999px; background: #fff; color: #07579d; font-size: 13px; transition: .2s ease; }
+.pl-market-text-link:hover { border-color: #07579d; background: #07579d; color: #fff; }
+/* hero chips: coloured mini tiles like the home hero cards */
+.pl-market-floating { padding: 9px 14px 9px 9px; border-radius: 14px; font-weight: 700; font-size: 13.5px; }
+.pl-mk-chip { display: inline-grid; place-items: center; width: 34px; height: 34px; border-radius: 10px; }
+.pl-market-floating .pl-mk-chip i { color: #fff; font-size: 15px; }
+.pl-market-art-main { border-radius: 26px; background: rgba(255,255,255,.10); backdrop-filter: blur(6px); }
+.pl-market-art-main > i { display: grid; place-items: center; width: 82px; height: 82px; border-radius: 24px; background: linear-gradient(135deg, #42b82a, #72d95e); color: #fff; font-size: 36px; box-shadow: 0 14px 30px rgba(0, 0, 0, .18); }
+/* search bar */
+.pl-market-search-field { border-radius: 12px; color: #1689cf; }
+.pl-market-search-field:focus-within { border-color: #1689cf; box-shadow: 0 0 0 3px rgba(22, 137, 207, .12); }
+.pl-market-search-button { border-radius: 12px; background: linear-gradient(135deg, #07579d, #1689cf); }
+/* category cards: white cards with a coloured tile, like the home page */
+.pl-market-category-card { min-height: 150px; gap: 14px; padding: 22px; border-radius: 18px; border-color: #e3edf5; box-shadow: 0 8px 26px rgba(9, 43, 76, .05); }
+.pl-market-category-icon, .pl-market-quick-icon { width: 52px; height: 52px; border-radius: 15px; color: #fff; font-size: 21px; box-shadow: 0 10px 20px rgba(9, 43, 76, .12); }
+.pl-market-category-card:hover, .pl-market-category-card.is-active { background: #fff; border-color: #cfe2f3; transform: translateY(-4px); box-shadow: 0 16px 34px rgba(9, 43, 76, .10); }
+.pl-market-category-card:hover .pl-market-category-icon, .pl-market-category-card.is-active .pl-market-category-icon { color: #fff; }
+.pl-market-category-card strong { font-family: "Manrope", "Inter", sans-serif; font-size: 16px; color: #092b4c; }
+.pl-market-category-arrow { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: #f1f6fb; color: #07579d; font-size: 12px; transition: .2s ease; }
+.pl-market-category-card:hover .pl-market-category-arrow { background: #07579d; color: #fff; }
+.pl-market-category-card.is-active { outline: 2px solid #1689cf; outline-offset: -2px; }
+/* empty state */
+.pl-market-no-results { border: 1px solid #e3edf5; border-radius: 18px; box-shadow: 0 8px 26px rgba(9, 43, 76, .05); }
+.pl-market-no-results > i { display: inline-grid; place-items: center; width: 64px; height: 64px; border-radius: 20px; background: #eaf3fc; color: #1689cf; font-size: 26px; }
+/* location band */
+.pl-market-location-section { background: linear-gradient(120deg, #eaf3fc 0%, #f2f9f0 100%); border-top: 1px solid #e3edf5; border-bottom: 1px solid #e3edf5; }
+.pl-market-location-icon { border-radius: 20px; background: linear-gradient(135deg, #07579d, #1689cf); box-shadow: 0 12px 26px rgba(7, 87, 157, .25); }
+.pl-market-btn-location { border-radius: 10px; }
+/* post card */
+.pl-market-post-card { border-radius: 20px; border-color: #e3edf5; background: linear-gradient(120deg, #ffffff 60%, #f2f9f0 100%); }
+.pl-market-post-icon { border: 0; border-radius: 18px; background: linear-gradient(135deg, #42b82a, #72d95e); color: #fff; box-shadow: 0 12px 24px rgba(66, 184, 42, .25); }
+/* quick access */
+.pl-market-quick-card { padding: 20px; border-radius: 16px; border-color: #e3edf5; box-shadow: 0 8px 26px rgba(9, 43, 76, .05); }
+.pl-market-quick-card:hover { border-color: #cfe2f3; box-shadow: 0 16px 34px rgba(9, 43, 76, .10); }
+.pl-market-quick-card strong { font-family: "Manrope", "Inter", sans-serif; font-size: 15px; color: #092b4c; }
+.pl-market-quick-card small { font-size: 12.5px; }
+.pl-market-quick-card > i { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: #f1f6fb; font-size: 12px; }
+.pl-market-community-notice .pl-market-container > i { color: #2f9a1f; }
+/* phones: the floating chips cover the card text; the same categories are listed just below */
+@media (max-width: 600px) { .pl-market-floating { display: none !important; } }

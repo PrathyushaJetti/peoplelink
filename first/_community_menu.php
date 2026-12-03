@@ -14,6 +14,7 @@ if ($plCmOwn):
                         <a href="/peoplelink/first/community-home.php<?= $plCmQ ?>"><?= pl_comm_icon($plCmOwn, 'inline') ?> <?= $plCmE($plCmOwn['name']) ?> Home</a>
                         <a href="/peoplelink/first/community-page.php<?= $plCmQ ?>"><i class="fa-solid fa-circle-info"></i> About <?= $plCmE($plCmOwn['name']) ?></a>
                         <a href="/peoplelink/module-4/Frontend/pages/index.php<?= $plCmQ ?>"><i class="fa-solid fa-heart"></i> <?= $plCmE($plCmOwn['name']) ?> Matrimony</a>
+                        <a href="/peoplelink/first/m-f-registration/community-members.php"><i class="fa-solid fa-users"></i> Find <?= $plCmE($plCmOwn['name']) ?> Members</a>
 <?php else: ?>
                         <div class="pl-dropdown-title">
                             <strong>OUR COMMUNITIES</strong>
@@ -26,4 +27,4 @@ if ($plCmOwn):
                         <a href="/peoplelink/first/community-page.php?c=banjara"><?= pl_comm_icon(['slug' => 'banjara', 'name' => 'Banjara'], 'inline') ?> Banjara</a>
                         <a href="/peoplelink/first/community-page.php" class="pl-dropdown-all">View All Communities <i class="fa-solid fa-arrow-right"></i></a>
 <?php endif; ?>
-<script src="/peoplelink/first/js/pl-master.js?v=2" defer></script><?php /* master data suggestions on every form (State, District, City, Qualification, Occupation ...) */ ?>
+<script src="/peoplelink/first/js/pl-master.js?v=3" defer></script><?php /* master data suggestions on every form (State, District, City, Qualification, Occupation ...) */ ?>

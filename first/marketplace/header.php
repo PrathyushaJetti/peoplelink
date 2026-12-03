@@ -68,7 +68,7 @@ if ($plLoggedIn) {
 
     <link
         rel="stylesheet"
-        href="style.css"
+        href="style.css?v=<?= @filemtime(__DIR__ . '/style.css') ?>"
     >
 
 </head>

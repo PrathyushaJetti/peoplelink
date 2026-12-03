@@ -14,7 +14,7 @@ $lockedGender = $me && $me['gender'];
   <div class="mat-grid2">
     <aside class="mat-panel mat-filters closed" id="filterPanel">
       <h2><i class="fa-solid fa-sliders"></i> Filters</h2>
-      <form id="filterForm" class="mat-form" novalidate>
+      <form id="filterForm" class="mat-form" novalidate data-plm-filter><?php /* Issue 16: suggestions come from the central lists, filters never add values */ ?>
         <div class="mat-f"><label for="fq">Name or profile ID</label><input id="fq" name="q" placeholder="e.g. PL-MAT-1007"></div>
         <?php if (!$lockedGender): ?>
         <div class="mat-f"><label for="fg">Looking for</label><select id="fg" name="gender"><option value="">Bride or groom</option><option value="Female">Bride</option><option value="Male">Groom</option></select></div>
@@ -37,7 +37,20 @@ $lockedGender = $me && $me['gender'];
         <div class="mat-f"><label for="fdrk">Drinking</label><select id="fdrk" name="drinking"><option value="">Any</option><option value="Never drinks">Never drinks</option><option value="Occasionally">Occasionally</option></select></div>
         <div class="mat-f"><label for="fph">Photo</label><select id="fph" name="with_photo"><option value="">Any</option><option value="With photo only">With photo only</option></select></div>
         <div class="mat-f"><label for="fjn">Joined</label><select id="fjn" name="joined"><option value="">Any</option><option value="Today">Today</option><option value="In the last week">In the last week</option><option value="In the last month">In the last month</option></select></div>
-        <div class="mat-actions"><button class="mat-btn" type="submit"><i class="fa-solid fa-magnifying-glass"></i> Apply</button><button class="mat-btn ghost" type="reset">Clear</button></div>
+
+        <details class="mat-more"><summary><i class="fa-solid fa-location-dot"></i> More location <i class="fa-solid fa-chevron-down"></i></summary>
+          <div class="mat-f"><label for="fx_country">Country</label><input id="fx_country" name="country" data-master="country" placeholder="Any country" autocomplete="off"></div><div class="mat-f"><label for="fx_district">District</label><input id="fx_district" name="district" data-master="district" placeholder="Any district" autocomplete="off"></div><div class="mat-f"><label for="fx_mandal">Mandal</label><input id="fx_mandal" name="mandal" data-master="mandal" placeholder="Any mandal" autocomplete="off"></div><div class="mat-f"><label for="fx_village">Village</label><input id="fx_village" name="village" data-master="village" placeholder="Any village" autocomplete="off"></div><div class="mat-f"><label for="fx_native_place">Native place</label><input id="fx_native_place" name="native_place" data-master="native_place" placeholder="Any native place" autocomplete="off"></div>
+        </details>
+        <details class="mat-more"><summary><i class="fa-solid fa-user"></i> Name &amp; family <i class="fa-solid fa-chevron-down"></i></summary>
+          <div class="mat-f"><label for="fx_first_name">First name</label><input id="fx_first_name" name="first_name" data-master="off" placeholder="Starts with…" autocomplete="off"></div><div class="mat-f"><label for="fx_surname">Surname / Family name</label><input id="fx_surname" name="surname" data-master="off" placeholder="Any surname" autocomplete="off"></div><div class="mat-f"><label for="fx_sub_community">Sub-community / Sub-caste</label><input id="fx_sub_community" name="sub_community" data-master="sub_community" placeholder="Any sub-caste" autocomplete="off"></div><div class="mat-f"><label for="fx_gothram">Gothram</label><input id="fx_gothram" name="gothram" data-master="gothram" placeholder="Any gothram" autocomplete="off"></div>
+        </details>
+        <details class="mat-more"><summary><i class="fa-solid fa-graduation-cap"></i> Education &amp; work <i class="fa-solid fa-chevron-down"></i></summary>
+          <div class="mat-f"><label for="fx_qualification">Degree / Course</label><input id="fx_qualification" name="qualification" data-master="qualification" placeholder="e.g. B.Tech, MBBS" autocomplete="off"></div><div class="mat-f"><label for="fx_specialization">Specialization</label><input id="fx_specialization" name="specialization" data-master="specialization" placeholder="e.g. Computer Science" autocomplete="off"></div><div class="mat-f"><label for="fx_designation">Designation</label><input id="fx_designation" name="designation" data-master="designation" placeholder="e.g. Software Engineer" autocomplete="off"></div><div class="mat-f"><label for="fx_company">Company</label><input id="fx_company" name="company" data-master="company" placeholder="Any company" autocomplete="off"></div><div class="mat-f"><label for="fx_industry">Industry</label><input id="fx_industry" name="industry" data-master="industry" placeholder="Any industry" autocomplete="off"></div><div class="mat-f"><label for="fx_employment_type">Government / Private / Self-employed</label><select id="fx_employment_type" name="employment_type"><option value="">Any</option><?php foreach (PL_EMPLOYMENT_TYPES as $et): ?><option><?= e($et) ?></option><?php endforeach; ?></select></div><div class="mat-f"><label for="fx_work_location">Work location</label><input id="fx_work_location" name="work_location" data-master="city" placeholder="Any city" autocomplete="off"></div>
+        </details>
+        <details class="mat-more"><summary><i class="fa-solid fa-calendar-days"></i> Registration date <i class="fa-solid fa-chevron-down"></i></summary>
+          <div class="mat-f"><label>Registered between</label><div style="display:flex;gap:8px"><input type="date" name="registered_from" aria-label="Registered from"><input type="date" name="registered_to" aria-label="Registered to"></div></div>
+        </details>
+        <div class="mat-actions"><button class="mat-btn" type="submit"><i class="fa-solid fa-filter"></i> Apply Filters</button><button class="mat-btn ghost" type="reset"><i class="fa-solid fa-eraser"></i> Clear Filters</button><a class="mat-btn ghost" href="search.php" title="Start again: no filters, newest first"><i class="fa-solid fa-rotate-left"></i> Reset</a></div>
       </form>
     </aside>
     <section>
@@ -48,4 +61,16 @@ $lockedGender = $me && $me['gender'];
     </section>
   </div>
 </div>
+<style>
+.mat-more { border-top: 1px solid #e6eef5; padding-top: 4px; margin: 4px 0 6px; }
+.mat-more > summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 8px; padding: 10px 2px; font-weight: 700; color: #073b70; font-size: 14px; }
+.mat-more > summary::-webkit-details-marker { display: none; }
+.mat-more > summary .fa-chevron-down { margin-left: auto; font-size: 11px; color: #7b8fa1; transition: transform .2s; }
+.mat-more[open] > summary .fa-chevron-down { transform: rotate(180deg); }
+.mat-more.has-set > summary::after { content: ""; width: 8px; height: 8px; border-radius: 50%; background: #42b72a; order: 2; }
+.mat-actions { flex-wrap: wrap; }
+.mat-filters .mat-form { grid-template-columns: minmax(0, 1fr) !important; }
+.mat-filters .mat-f > div[style*="flex"] > * { min-width: 0; flex: 1 1 0; }
+.mat-more .mat-f { margin-bottom: 12px; }
+</style>
 <?php include __DIR__ . '/../components/footer.php'; ?>

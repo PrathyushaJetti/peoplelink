@@ -101,7 +101,12 @@ try {
     $ME = pl_entity('member'); $FE = pl_entity('family'); $FME = pl_entity('family_member');
     $oldM = rows('SELECT * FROM members WHERE user_id=? AND community_id=? ORDER BY id DESC LIMIT 1', [$uid, $cid])[0] ?? null;
     $md = json_decode($oldM['details'] ?? '', true) ?: [];
-    $md = array_merge($md, ['district' => $P('address', 'district', 80), 'mandal' => $P('address', 'mandal', 80), 'village' => $P('address', 'village', 80), 'blood_group' => $P('primary', 'blood_group', 10), 'gotram' => $P('community', 'gotram', 120), 'native_place' => $P('community', 'native_place', 120), 'surname' => $familyName]);
+    $md = array_merge($md, ['district' => $P('address', 'district', 80), 'mandal' => $P('address', 'mandal', 80), 'village' => $P('address', 'village', 80), 'blood_group' => $P('primary', 'blood_group', 10), 'gotram' => $P('community', 'gotram', 120), 'native_place' => $P('community', 'native_place', 120), 'surname' => $familyName,
+        // Issue 16: searched by the Community Members filters
+        'sub_community' => $P('community', 'sub_community', 120), 'qualification' => $P('primary', 'education', 150), 'specialization' => $P('primary', 'specialization', 120),
+        'designation' => $P('primary', 'designation', 120), 'company' => $P('primary', 'company', 150), 'industry' => $P('primary', 'industry', 120),
+        'employment_type' => in_array($P('primary', 'employment_type', 40), PL_EMPLOYMENT_TYPES, true) ? $P('primary', 'employment_type', 40) : '',
+        'experience_years' => is_numeric($P('primary', 'experience_years', 4)) ? (string)max(0, min(60, (int)$P('primary', 'experience_years', 4))) : '']);
     $mcols = ['full_name' => $name, 'gender' => in_array($gender, PL_GENDERS, true) ? $gender : null, 'dob' => $dob, 'marital_status' => $marital, 'phone' => $mobile,
         'email' => $email ?: $user['email'], 'education' => $P('primary', 'education'), 'occupation' => $P('primary', 'occupation'), 'address' => $address, 'area' => $area,
         'city' => $city, 'state' => $state, 'pincode' => $pin, 'status' => 'pending', 'details' => json_encode($md, JSON_UNESCAPED_UNICODE),

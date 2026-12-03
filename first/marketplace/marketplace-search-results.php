@@ -1,24 +1,70 @@
 <?php
-// Marketplace Search Results (live: filters from marketplace-search.php applied by the marketplace backend)
+// Marketplace Search Results (live: marketplace backend). Issue 16: advanced filters on the server - category, sub-category,
+// listing type, condition, price range, negotiable, State / City / Area / Pincode, posted date; Apply / Clear / Reset, chips, count.
 require_once dirname(__DIR__) . '/_web.php';
+require_once dirname(__DIR__) . '/_filters.php';
 $g = fn($k) => trim((string)($_GET[$k] ?? ''));
-$mrQ = trim($g('keyword') . ' ' . $g('listing_name'));
-$mrPosted = ['today' => 1, '3days' => 3, '7days' => 7, '30days' => 30][$g('posted_within')] ?? 0;
-$mrFilters = [
-    'q' => $mrQ, 'category' => $g('category'), 'item_condition' => $g('condition'),
-    'city' => $g('city'), 'location' => $g('area'), 'price_min' => $g('min_price'), 'price_max' => $g('max_price'),
-    'sort' => ['recent' => 'recent', 'price_low' => 'price_asc', 'price_high' => 'price_desc'][$g('sort')] ?? '',
+// older links (search page, home page): condition, min_price / max_price, listing_name
+if ($g('condition') !== '' && !isset($_GET['item_condition'])) $_GET['item_condition'] = [$g('condition')];
+if ($g('min_price') !== '' && !isset($_GET['price_min'])) $_GET['price_min'] = $g('min_price');
+if ($g('max_price') !== '' && !isset($_GET['price_max'])) $_GET['price_max'] = $g('max_price');
+if ($g('listing_name') !== '' && $g('keyword') === '') $_GET['keyword'] = $g('listing_name');
+unset($_GET['condition'], $_GET['min_price'], $_GET['max_price'], $_GET['listing_name']);
+$mrAction = '/peoplelink/first/marketplace/marketplace-search-results.php';
+$mrCats = pl_categories('marketplace'); $mrTop = []; $mrSubs = [];
+foreach ($mrCats as $c) if (empty($c['parent_id'])) $mrTop[(int)$c['id']] = $c['name'];
+$mrCat = $g('category');
+if ($mrCat !== '' && !ctype_digit($mrCat)) { // a category name from the home page ("Cars", "Furniture")
+    foreach ($mrTop as $id => $n) if (strcasecmp($n, $mrCat) === 0 || pl_slugify($n) === pl_slugify($mrCat) || stripos($n, $mrCat) === 0) { $mrCat = (string)$id; break; }
+}
+if ($mrCat !== '' && isset($mrTop[(int)$mrCat])) $_GET['category'] = $mrCat; else { unset($_GET['category']); $mrCat = ''; }
+foreach ($mrCats as $c) if (!empty($c['parent_id']) && isset($mrTop[(int)$c['parent_id']]) && ($mrCat === '' || (int)$c['parent_id'] === (int)$mrCat)) $mrSubs[(int)$c['id']] = ($mrCat === '' ? $mrTop[(int)$c['parent_id']] . ' › ' : '') . $c['name'];
+if ($g('subcategory') !== '' && !isset($mrSubs[(int)$g('subcategory')])) unset($_GET['subcategory']);
+$mrGroups = [
+    ['title' => 'Listing', 'icon' => 'fa-layer-group', 'fields' => [
+        'category' => ['Category', 'select', $mrTop],
+        'subcategory' => ['Sub-category', 'select', $mrSubs],
+        'listing_type' => ['Listing type', 'checks', ['Sell', 'Rent', 'Lease', 'Service', 'Wanted']],
+        'item_condition' => ['Condition', 'checks', ['New', 'Like new', 'Used', 'Not applicable']],
+    ]],
+    ['title' => 'Price', 'icon' => 'fa-indian-rupee-sign', 'fields' => ['price', 'negotiable']],
+    ['title' => 'Location', 'icon' => 'fa-location-dot', 'fields' => ['state', 'city', 'area', 'pincode']],
+    ['title' => 'Posted', 'icon' => 'fa-calendar-days', 'fields' => [
+        'posted_within' => ['Posted within', 'select', ['today' => 'Today', '3days' => 'Last 3 days', '7days' => 'Last 7 days', '30days' => 'Last 30 days']],
+        'registered' => ['Posted between', 'date'],
+    ]],
 ];
+$mrQ = $g('keyword');
+$mrPosted = ['today' => 1, '3days' => 3, '7days' => 7, '30days' => 30][$g('posted_within')] ?? 0;
+$mrSort = ['recent' => 'recent', 'price_low' => 'price_asc', 'price_high' => 'price_desc'][$g('sort')] ?? '';
+$mrPage = max(1, (int)$g('page'));
+$mrFilters = array_filter(['q' => $mrQ, 'category' => $g('category'), 'subcategory' => $g('subcategory'), 'sort' => $mrSort], fn($v) => $v !== '');
+$mrArgs = [];
+$mrExtra = preg_replace('/^ AND /', '', pl_flt_sql(pl_flt_marketplace(), $_GET, $mrArgs));
+if ($mrPosted) { $mrExtra = ($mrExtra ? "$mrExtra AND " : '') . 't.created_at >= NOW() - INTERVAL ? DAY'; $mrArgs[] = $mrPosted; }
 $E = pl_entity('mp_listing');
-$mrRes = pl_ent_list($E, $webCid, array_filter($mrFilters, fn($v) => $v !== ''), $webUid, 1, 50,
-    $mrPosted ? 't.created_at >= NOW() - INTERVAL ? DAY' : null, $mrPosted ? [$mrPosted] : []);
+$mrRes = pl_ent_list($E, $webCid, $mrFilters, $webUid, $mrPage, 24, $mrExtra ?: null, $mrArgs);
 $mrItems = array_map('web_mp_card', $mrRes['items']);
+$mrTotal = (int)$mrRes['total'];
+$mrKeep = ['keyword', 'sort'];
 // seller names for the card footers
 $mrSellers = [];
-if ($mrItems) foreach (rows('SELECT id, name FROM users WHERE id IN (' . implode(',', array_map('intval', array_unique(array_column(rows('SELECT user_id FROM mp_listings WHERE id IN (' . implode(',', array_map('intval', array_column($mrItems, 'id'))) . ')'), 'user_id')))) . ')') as $u) $mrSellers[(int)$u['id']] = $u['name'];
+if ($mrItems) foreach (rows('SELECT id, name FROM users WHERE id IN (' . (implode(',', array_filter(array_map('intval', array_unique(array_column(rows('SELECT user_id FROM mp_listings WHERE id IN (' . implode(',', array_map('intval', array_column($mrItems, 'id'))) . ')'), 'user_id'))))) ?: '0') . ')') as $u) $mrSellers[(int)$u['id']] = $u['name'];
 $mrOwner = $mrItems ? array_column(rows('SELECT id, user_id FROM mp_listings WHERE id IN (' . implode(',', array_map('intval', array_column($mrItems, 'id'))) . ')'), 'user_id', 'id') : [];
 $ini = fn($n) => strtoupper(implode('', array_map(fn($w) => mb_substr($w, 0, 1), array_slice(preg_split('/\s+/', trim((string)$n)), 0, 2)))) ?: 'PL';
+$mrIcon = fn($n) => ['property' => 'fa-house', 'cars' => 'fa-car', 'bikes' => 'fa-motorcycle', 'electronics' => 'fa-laptop', 'furniture-home' => 'fa-couch', 'fashion' => 'fa-shirt',
+    'books' => 'fa-book', 'sports-hobbies' => 'fa-futbol', 'services' => 'fa-screwdriver-wrench'][pl_slugify($n)] ?? 'fa-shapes';
 include 'header.php'; ?>
+<style>
+.pl-mr-layout { display: grid; grid-template-columns: 310px minmax(0, 1fr); gap: 24px; align-items: start; }
+.pl-mr-layout .pl-mr-listings-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.pl-mr-main { min-width: 0; }
+.pl-mr-category-list a.pl-mr-category { text-decoration: none; }
+.pl-mr-no-results[hidden] { display: none !important; }
+@media (max-width: 1200px) { .pl-mr-layout .pl-mr-listings-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 960px) { .pl-mr-layout { grid-template-columns: 1fr; } }
+@media (max-width: 600px) { .pl-mr-layout .pl-mr-listings-grid { grid-template-columns: 1fr; } .pl-mr-toolbar-actions { flex-wrap: wrap; } .pl-mr-toolbar-actions .pl-mr-sort-select { flex: 1 1 100%; } }
+</style>
 
  
 
@@ -40,7 +86,7 @@ include 'header.php'; ?>
                     <p>Discover products, services and great finds from your community.</p>
                 </div>
 
-                <a href="marketplace-search.php" class="pl-mr-edit-btn">
+                <a href="#plfPanel" data-plf-open="plfPanel" class="pl-mr-edit-btn">
                     <i class="fas fa-sliders-h"></i>
                     Edit Filters
                 </a>
@@ -60,7 +106,7 @@ include 'header.php'; ?>
                     <i class="fas fa-th-large"></i>
                     <div>
                         <span>Category</span>
-                        <strong id="plMrCategory"><?= h($g('category') ?: 'All Categories') ?></strong>
+                        <strong id="plMrCategory"><?= h($mrTop[(int)$g('category')] ?? 'All Categories') ?></strong>
                     </div>
                 </div>
 
@@ -68,12 +114,12 @@ include 'header.php'; ?>
                     <i class="fas fa-map-marker-alt"></i>
                     <div>
                         <span>Location</span>
-                        <strong id="plMrLocation"><?= h(trim($g('area') . ' ' . $g('city')) ?: 'All Locations') ?></strong>
+                        <strong id="plMrLocation"><?= h(trim(implode(', ', array_filter([$g('area'), $g('city'), $g('state')]))) ?: 'All Locations') ?></strong>
                     </div>
                 </div>
 
                 <div class="pl-mr-summary-count">
-                    <strong id="plMrCount"><?= count($mrItems) ?></strong>
+                    <strong id="plMrCount"><?= number_format($mrTotal) ?></strong>
                     <span>Listings Found</span>
                 </div>
             </div>
@@ -94,52 +140,16 @@ include 'header.php'; ?>
                 </div>
 
                 <div class="pl-mr-category-list" id="plMrCategories">
-                    <button type="button" class="pl-mr-category active" data-category="">
-                        <i class="fas fa-th-large"></i>
-                        <span>All</span>
-                    </button>
-
-                    <button type="button" class="pl-mr-category" data-category="Property">
-                        <i class="fas fa-home"></i>
-                        <span>Property</span>
-                    </button>
-
-                    <button type="button" class="pl-mr-category" data-category="Cars">
-                        <i class="fas fa-car"></i>
-                        <span>Cars</span>
-                    </button>
-
-                    <button type="button" class="pl-mr-category" data-category="Bikes">
-                        <i class="fas fa-motorcycle"></i>
-                        <span>Bikes</span>
-                    </button>
-
-                    <button type="button" class="pl-mr-category" data-category="Electronics">
-                        <i class="fas fa-laptop"></i>
-                        <span>Electronics</span>
-                    </button>
-
-                    <button type="button" class="pl-mr-category" data-category="Furniture">
-                        <i class="fas fa-couch"></i>
-                        <span>Furniture</span>
-                    </button>
-
-                    <button type="button" class="pl-mr-category" data-category="Products">
-                        <i class="fas fa-shopping-bag"></i>
-                        <span>Products</span>
-                    </button>
-
-                    <button type="button" class="pl-mr-category" data-category="Services">
-                        <i class="fas fa-tools"></i>
-                        <span>Services</span>
-                    </button>
-
-                    <button type="button" class="pl-mr-category" data-category="Other">
-                        <i class="fas fa-ellipsis-h"></i>
-                        <span>Other</span>
-                    </button>
+                    <a href="<?= h(plf_url($mrAction, $_GET, ['category' => null, 'subcategory' => null])) ?>" class="pl-mr-category<?= $g('category') === '' ? ' active' : '' ?>"><i class="fa-solid fa-table-cells-large"></i><span>All</span></a>
+                    <?php foreach ($mrTop as $cid => $cn): ?>
+                    <a href="<?= h(plf_url($mrAction, $_GET, ['category' => $cid, 'subcategory' => null])) ?>" class="pl-mr-category<?= (int)$g('category') === $cid ? ' active' : '' ?>"><i class="fa-solid <?= $mrIcon($cn) ?>"></i><span><?= h($cn) ?></span></a>
+                    <?php endforeach; ?>
                 </div>
             </div>
+
+            <div class="pl-mr-layout">
+            <?= plf_panel($mrGroups, ['action' => $mrAction, 'total' => $mrTotal, 'noun' => 'listings', 'keep' => $mrKeep, 'title' => 'Filter Listings']) ?>
+            <div class="pl-mr-main">
 
             <!-- Toolbar -->
             <div class="pl-mr-toolbar">
@@ -154,13 +164,13 @@ include 'header.php'; ?>
                         Sort by
                     </label>
 
-                    <select id="plMrSort" class="pl-mr-sort-select">
-                        <option value="relevant">Most Relevant</option>
-                        <option value="recent">Recently Added</option>
-                        <option value="low">Price: Low to High</option>
-                        <option value="high">Price: High to Low</option>
-                        <option value="nearest">Nearest</option>
+                    <select id="plMrSort" class="pl-mr-sort-select" onchange="location.href=this.value">
+                        <option value="<?= h(plf_url($mrAction, $_GET, ['sort' => null])) ?>">Most Relevant</option>
+                        <option value="<?= h(plf_url($mrAction, $_GET, ['sort' => 'recent'])) ?>"<?= $g('sort') === 'recent' ? ' selected' : '' ?>>Recently Added</option>
+                        <option value="<?= h(plf_url($mrAction, $_GET, ['sort' => 'price_low'])) ?>"<?= $g('sort') === 'price_low' ? ' selected' : '' ?>>Price: Low to High</option>
+                        <option value="<?= h(plf_url($mrAction, $_GET, ['sort' => 'price_high'])) ?>"<?= $g('sort') === 'price_high' ? ' selected' : '' ?>>Price: High to Low</option>
                     </select>
+                    <?= plf_toggle($mrGroups) ?>
 
                     <button type="button" class="pl-mr-view-toggle active"
                             data-view="grid" aria-label="Grid view">
@@ -174,6 +184,7 @@ include 'header.php'; ?>
                 </div>
             </div>
 
+            <?= plf_chips($mrGroups, $mrAction, $_GET, $mrKeep) ?>
             <!-- Listings Grid -->
             <div class="pl-mr-listings-grid" id="plMrListings">
 
@@ -205,30 +216,25 @@ include 'header.php'; ?>
             </div>
 
             <!-- No Results -->
-            <div class="pl-mr-no-results" id="plMrNoResults" hidden>
+            <div class="pl-mr-no-results" id="plMrNoResults"<?= $mrItems ? ' hidden' : '' ?>>
                 <div class="pl-mr-no-results-icon">
                     <i class="fas fa-search"></i>
                 </div>
                 <h2>No marketplace listings found</h2>
-                <p>No marketplace listings found matching your search.</p>
+                <p>No listings match these filters. Remove a filter or try a nearby city.</p>
 
                 <div class="pl-mr-no-results-actions">
-                    <a href="marketplace-search.php" class="pl-mr-primary-btn">
+                    <a href="#plfPanel" data-plf-open="plfPanel" class="pl-mr-primary-btn">
                         Modify Filters
                     </a>
-                    <button type="button" id="plMrViewAll" class="pl-mr-secondary-btn">
+                    <a href="<?= h($mrAction) ?>" id="plMrViewAll" class="pl-mr-secondary-btn">
                         View All Listings
-                    </button>
+                    </a>
                 </div>
             </div>
 
-            <!-- Load More -->
-            <div class="pl-mr-load-more-wrap" id="plMrLoadMoreWrap">
-                <p>Showing <strong id="plMrShowing">8</strong> listings</p>
-                <button type="button" id="plMrLoadMore" class="pl-mr-load-more">
-                    Load More Listings
-                    <i class="fas fa-arrow-down"></i>
-                </button>
+            <?= plf_pager($mrAction, $mrPage, (int)$mrRes['total_pages']) ?>
+            </div>
             </div>
 
         </div>

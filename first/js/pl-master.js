@@ -12,7 +12,8 @@
     sub_community: "sub_community", subcommunity: "sub_community", gothram: "gothram", gotram: "gothram", community_gotram: "gothram",
     native_place: "native_place", family_location: "native_place", birth_place: "native_place",
     qualification: "qualification", education: "qualification", education_detail: "qualification", primary_education: "qualification",
-    occupation: "occupation", profession: "occupation", primary_occupation: "occupation", designation: "designation", company: "company", company_name: "company" };
+    occupation: "occupation", profession: "occupation", primary_occupation: "occupation", designation: "designation", company: "company", company_name: "company",
+    country: "country", address_country: "country", specialization: "specialization", specialisation: "specialization", industry: "industry" };
   var PARENT = { district: "state", mandal: "district", village: "mandal" };
   var cache = {};
 
@@ -76,9 +77,10 @@
     ensureBox(); ensureStyle(); cur = el; items = list.slice(0, 150); hi = -1;
     var qt = q.trim(), qn = qt.toLowerCase();
     var exact = items.some(function (v) { return v.toLowerCase() === qn; });
-    var add = qt.length > 1 && !exact; // typed a value that is not in the list yet: offer to add it
+    var filter = !!(el.closest && el.closest("[data-plm-filter]")); // search filters only pick values, they never add new ones
+    var add = !filter && qt.length > 1 && !exact; // typed a value that is not in the list yet: offer to add it
     if (!items.length && !add) {
-      box.innerHTML = "<li class='plm-new'>" + (qt ? "Keep typing to add a new value." : "No saved values yet — type to add a new one.") + "</li>";
+      box.innerHTML = "<li class='plm-new'>" + (filter ? (qt ? "No saved value matches — the search will use what you typed." : "No saved values yet — type to search.") : (qt ? "Keep typing to add a new value." : "No saved values yet — type to add a new one.")) + "</li>";
       box.hidden = false; place(); return;
     }
     box.innerHTML = items.map(function (v, i) {

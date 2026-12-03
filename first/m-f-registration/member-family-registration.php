@@ -22,8 +22,10 @@ elseif ($mfMember || $mfFamily) {
     $md = json_decode($mfMember['details'] ?? '', true) ?: []; $fd = json_decode($mfFamily['details'] ?? '', true) ?: [];
     $mfFill = [
         'primary' => ['full_name' => $mfMember['full_name'] ?? '', 'gender' => $mfMember['gender'] ?? '', 'date_of_birth' => $mfMember['dob'] ?? '', 'marital_status' => $mfMember['marital_status'] ?? '',
-            'mobile' => $mfMember['phone'] ?? '', 'email' => $mfMember['email'] ?? '', 'occupation' => $mfMember['occupation'] ?? '', 'education' => $mfMember['education'] ?? '', 'blood_group' => $md['blood_group'] ?? ''],
-        'community' => ['gotram' => $md['gotram'] ?? ($fd['gotram'] ?? ''), 'native_place' => $mfFamily['native_place'] ?? ($md['native_place'] ?? ''), 'current_city' => $mfMember['city'] ?? '', 'family_name' => $mfFamily['family_name'] ?? ($md['surname'] ?? '')],
+            'mobile' => $mfMember['phone'] ?? '', 'email' => $mfMember['email'] ?? '', 'occupation' => $mfMember['occupation'] ?? '', 'education' => $mfMember['education'] ?? '', 'blood_group' => $md['blood_group'] ?? '',
+            'specialization' => $md['specialization'] ?? '', 'designation' => $md['designation'] ?? '', 'company' => $md['company'] ?? '', 'industry' => $md['industry'] ?? '',
+            'employment_type' => $md['employment_type'] ?? '', 'experience_years' => $md['experience_years'] ?? ''],
+        'community' => ['sub_community' => $md['sub_community'] ?? '', 'gotram' => $md['gotram'] ?? ($fd['gotram'] ?? ''), 'native_place' => $mfFamily['native_place'] ?? ($md['native_place'] ?? ''), 'current_city' => $mfMember['city'] ?? '', 'family_name' => $mfFamily['family_name'] ?? ($md['surname'] ?? '')],
         'address' => ['area' => $mfFamily['area'] ?? '', 'city' => $mfFamily['city'] ?? '', 'state' => $mfFamily['state'] ?? '', 'pincode' => $mfFamily['pincode'] ?? '',
             'district' => $fd['district'] ?? '', 'mandal' => $fd['mandal'] ?? '', 'village' => $fd['village'] ?? ''],
         'family' => ['primary_contact' => $fd['primary_contact'] ?? '', 'alternate_contact' => $fd['alternate_contact'] ?? '', 'email' => $fd['email'] ?? '', 'member_count' => $fd['member_count'] ?? ''],
@@ -197,9 +199,47 @@ $selectedGotram = $mfFill['community']['gotram'] ?? '';
                         </div>
 
                         <div class="pl-reg-field">
-                            <label for="primary_education">Education</label>
+                            <label for="primary_education">Qualification / Degree</label>
                             <input type="text" id="primary_education" name="primary[education]"
                                    placeholder="e.g. Graduate, MBA">
+                        </div>
+
+                        <div class="pl-reg-field">
+                            <label for="primary_specialization">Specialization</label>
+                            <input type="text" id="primary_specialization" name="primary[specialization]" maxlength="120"
+                                   placeholder="e.g. Computer Science, Cardiology">
+                        </div>
+
+                        <div class="pl-reg-field">
+                            <label for="primary_designation">Designation</label>
+                            <input type="text" id="primary_designation" name="primary[designation]" maxlength="120"
+                                   placeholder="e.g. Manager, Teacher">
+                        </div>
+
+                        <div class="pl-reg-field">
+                            <label for="primary_company">Company / Organisation</label>
+                            <input type="text" id="primary_company" name="primary[company]" maxlength="150"
+                                   placeholder="Where you work">
+                        </div>
+
+                        <div class="pl-reg-field">
+                            <label for="primary_industry">Industry</label>
+                            <input type="text" id="primary_industry" name="primary[industry]" maxlength="120"
+                                   placeholder="e.g. IT, Healthcare, Agriculture">
+                        </div>
+
+                        <div class="pl-reg-field">
+                            <label for="primary_employment_type">Government / Private / Self-employed</label>
+                            <select id="primary_employment_type" name="primary[employment_type]">
+                                <option value="">Select</option>
+                                <?php foreach (PL_EMPLOYMENT_TYPES as $plEt): ?><option><?= htmlspecialchars($plEt, ENT_QUOTES, 'UTF-8') ?></option><?php endforeach; ?>
+                            </select>
+                        </div>
+
+                        <div class="pl-reg-field">
+                            <label for="primary_experience">Work Experience (years)</label>
+                            <input type="number" id="primary_experience" name="primary[experience_years]" min="0" max="60" step="1" inputmode="numeric"
+                                   placeholder="e.g. 5">
                         </div>
 
                         <div class="pl-reg-field">
@@ -244,10 +284,16 @@ $selectedGotram = $mfFill['community']['gotram'] ?? '';
                         </div>
 
                         <div class="pl-reg-field">
-                            <label for="community_gotram">Sub-Community / Gotram</label>
+                            <label for="community_sub">Sub-Community / Sub-Caste</label>
+                            <input type="text" id="community_sub" name="community[sub_community]" maxlength="120"
+                                   placeholder="Select or type your sub-caste">
+                        </div>
+
+                        <div class="pl-reg-field">
+                            <label for="community_gotram">Gothram</label>
                             <input type="text" id="community_gotram" name="community[gotram]"
                                    value="<?= htmlspecialchars($selectedGotram, ENT_QUOTES, 'UTF-8') ?>"
-                                   placeholder="Enter gotram or sub-community">
+                                   placeholder="Enter your gothram">
                         </div>
 
                         <div class="pl-reg-field">

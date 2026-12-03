@@ -14,7 +14,7 @@ include 'header.php'; ?>
 
             <div class="pl-market-hero-copy">
                 <span class="pl-market-eyebrow">
-                    <i class="bi bi-shop"></i>
+                    <i class="fa-solid fa-store"></i>
                     PEOPLELINK COMMUNITY MARKETPLACE
                 </span>
 
@@ -30,18 +30,18 @@ include 'header.php'; ?>
 
                 <div class="pl-market-hero-actions">
                     <a href="#marketplace-listings" class="pl-market-btn pl-market-btn-primary">
-                        <i class="bi bi-search"></i> Browse Marketplace
+                        <i class="fa-solid fa-magnifying-glass"></i> Browse Marketplace
                     </a>
 
                     <a href="post-listing.php" class="pl-market-btn pl-market-btn-outline">
-                        <i class="bi bi-plus-circle"></i> Post a Listing
+                        <i class="fa-solid fa-circle-plus"></i> Post a Listing
                     </a>
                 </div>
 
                 <div class="pl-market-trust">
-                    <span><i class="bi bi-people-fill"></i> Community Connections</span>
-                    <span><i class="bi bi-grid-fill"></i> Multiple Categories</span>
-                    <span><i class="bi bi-geo-alt-fill"></i> Local Discoveries</span>
+                    <span><i class="fa-solid fa-users"></i> Community Connections</span>
+                    <span><i class="fa-solid fa-table-cells-large"></i> Multiple Categories</span>
+                    <span><i class="fa-solid fa-location-dot"></i> Local Discoveries</span>
                 </div>
             </div>
 
@@ -50,22 +50,22 @@ include 'header.php'; ?>
                 <div class="pl-market-art-circle pl-market-art-circle-two"></div>
 
                 <div class="pl-market-art-main">
-                    <i class="bi bi-shop-window"></i>
+                    <i class="fa-solid fa-store"></i>
                     <strong>Your Community.</strong>
                     <strong>Your Marketplace.</strong>
                     <span>Discover something valuable.</span>
                 </div>
 
                 <span class="pl-market-floating pl-market-floating-one">
-                    <i class="bi bi-house-door-fill"></i> Property
+                    <span class="pl-mk-chip pl-mk-blue"><i class="fa-solid fa-house"></i></span> Property
                 </span>
 
                 <span class="pl-market-floating pl-market-floating-two">
-                    <i class="bi bi-car-front-fill"></i> Vehicles
+                    <span class="pl-mk-chip pl-mk-red"><i class="fa-solid fa-car"></i></span> Vehicles
                 </span>
 
                 <span class="pl-market-floating pl-market-floating-three">
-                    <i class="bi bi-bag-fill"></i> Products
+                    <span class="pl-mk-chip pl-mk-orange"><i class="fa-solid fa-bag-shopping"></i></span> Products
                 </span>
             </div>
 
@@ -79,14 +79,14 @@ include 'header.php'; ?>
             <form class="pl-market-search" id="plMarketplaceSearch">
 
                 <label class="pl-market-search-field">
-                    <i class="bi bi-search"></i>
+                    <i class="fa-solid fa-magnifying-glass"></i>
                     <span class="visually-hidden">Search listing</span>
                     <input type="search" id="plMarketKeyword"
                            placeholder="Product, property or keyword">
                 </label>
 
                 <label class="pl-market-search-field">
-                    <i class="bi bi-grid"></i>
+                    <i class="fa-solid fa-table-cells-large"></i>
                     <span class="visually-hidden">Category</span>
                     <select id="plMarketCategory">
                         <option value="">All Categories</option>
@@ -102,14 +102,14 @@ include 'header.php'; ?>
                 </label>
 
                 <label class="pl-market-search-field">
-                    <i class="bi bi-geo-alt"></i>
+                    <i class="fa-solid fa-location-dot"></i>
                     <span class="visually-hidden">Location</span>
                     <input type="text" id="plMarketLocation"
                            placeholder="City or locality">
                 </label>
 
                 <button type="submit" class="pl-market-search-button">
-                    <i class="bi bi-search"></i> Search
+                    <i class="fa-solid fa-magnifying-glass"></i> Search
                 </button>
 
             </form>
@@ -122,64 +122,64 @@ include 'header.php'; ?>
 
             <div class="pl-market-heading">
                 <div>
-                    <span class="pl-market-kicker">EXPLORE MARKETPLACE</span>
+                    <span class="pl-market-kicker"><i class="fa-solid fa-store"></i> EXPLORE MARKETPLACE</span>
                     <h2>Browse by <span>Category</span></h2>
                     <p>Find what you need or discover something new.</p>
                 </div>
 
                 <a href="#marketplace-listings" class="pl-market-text-link">
-                    View Listings <i class="bi bi-arrow-right"></i>
+                    View Listings <i class="fa-solid fa-arrow-right"></i>
                 </a>
             </div>
 
             <div class="pl-market-category-grid">
 
                 <button type="button" class="pl-market-category-card" data-market-category="Property">
-                    <span class="pl-market-category-icon"><i class="bi bi-house-door"></i></span>
+                    <span class="pl-market-category-icon pl-mk-blue"><i class="fa-solid fa-house"></i></span>
                     <strong>Property</strong>
-                    <span class="pl-market-category-arrow"><i class="bi bi-arrow-up-right"></i></span>
+                    <span class="pl-market-category-arrow"><i class="fa-solid fa-arrow-right"></i></span>
                 </button>
 
                 <button type="button" class="pl-market-category-card" data-market-category="Cars">
-                    <span class="pl-market-category-icon"><i class="bi bi-car-front"></i></span>
+                    <span class="pl-market-category-icon pl-mk-red"><i class="fa-solid fa-car"></i></span>
                     <strong>Cars</strong>
-                    <span class="pl-market-category-arrow"><i class="bi bi-arrow-up-right"></i></span>
+                    <span class="pl-market-category-arrow"><i class="fa-solid fa-arrow-right"></i></span>
                 </button>
 
                 <button type="button" class="pl-market-category-card" data-market-category="Bikes">
-                    <span class="pl-market-category-icon"><i class="bi bi-bicycle"></i></span>
+                    <span class="pl-market-category-icon pl-mk-orange"><i class="fa-solid fa-motorcycle"></i></span>
                     <strong>Bikes</strong>
-                    <span class="pl-market-category-arrow"><i class="bi bi-arrow-up-right"></i></span>
+                    <span class="pl-market-category-arrow"><i class="fa-solid fa-arrow-right"></i></span>
                 </button>
 
                 <button type="button" class="pl-market-category-card" data-market-category="Electronics">
-                    <span class="pl-market-category-icon"><i class="bi bi-laptop"></i></span>
+                    <span class="pl-market-category-icon pl-mk-purple"><i class="fa-solid fa-laptop"></i></span>
                     <strong>Electronics</strong>
-                    <span class="pl-market-category-arrow"><i class="bi bi-arrow-up-right"></i></span>
+                    <span class="pl-market-category-arrow"><i class="fa-solid fa-arrow-right"></i></span>
                 </button>
 
                 <button type="button" class="pl-market-category-card" data-market-category="Furniture">
-                    <span class="pl-market-category-icon"><i class="bi bi-lamp"></i></span>
+                    <span class="pl-market-category-icon pl-mk-green"><i class="fa-solid fa-couch"></i></span>
                     <strong>Furniture</strong>
-                    <span class="pl-market-category-arrow"><i class="bi bi-arrow-up-right"></i></span>
+                    <span class="pl-market-category-arrow"><i class="fa-solid fa-arrow-right"></i></span>
                 </button>
 
                 <button type="button" class="pl-market-category-card" data-market-category="Products">
-                    <span class="pl-market-category-icon"><i class="bi bi-bag"></i></span>
+                    <span class="pl-market-category-icon pl-mk-pink"><i class="fa-solid fa-bag-shopping"></i></span>
                     <strong>Products</strong>
-                    <span class="pl-market-category-arrow"><i class="bi bi-arrow-up-right"></i></span>
+                    <span class="pl-market-category-arrow"><i class="fa-solid fa-arrow-right"></i></span>
                 </button>
 
                 <button type="button" class="pl-market-category-card" data-market-category="Services">
-                    <span class="pl-market-category-icon"><i class="bi bi-tools"></i></span>
+                    <span class="pl-market-category-icon pl-mk-teal"><i class="fa-solid fa-screwdriver-wrench"></i></span>
                     <strong>Services</strong>
-                    <span class="pl-market-category-arrow"><i class="bi bi-arrow-up-right"></i></span>
+                    <span class="pl-market-category-arrow"><i class="fa-solid fa-arrow-right"></i></span>
                 </button>
 
                 <button type="button" class="pl-market-category-card" data-market-category="Other">
-                    <span class="pl-market-category-icon"><i class="bi bi-grid"></i></span>
+                    <span class="pl-market-category-icon pl-mk-navy"><i class="fa-solid fa-shapes"></i></span>
                     <strong>Other</strong>
-                    <span class="pl-market-category-arrow"><i class="bi bi-arrow-up-right"></i></span>
+                    <span class="pl-market-category-arrow"><i class="fa-solid fa-arrow-right"></i></span>
                 </button>
 
             </div>
@@ -192,13 +192,13 @@ include 'header.php'; ?>
 
             <div class="pl-market-heading">
                 <div>
-                    <span class="pl-market-kicker">FRESH FINDS</span>
+                    <span class="pl-market-kicker"><i class="fa-solid fa-bolt"></i> FRESH FINDS</span>
                     <h2>Latest <span>Listings</span></h2>
                     <p>Discover products and services recently added to the marketplace.</p>
                 </div>
 
                 <a href="marketplace-search.php" class="pl-market-text-link">
-                    Explore All <i class="bi bi-arrow-right"></i>
+                    Explore All <i class="fa-solid fa-arrow-right"></i>
                 </a>
             </div>
 
@@ -246,7 +246,7 @@ include 'header.php'; ?>
             </div>
 
             <div class="pl-market-no-results" id="plMarketNoResults" hidden>
-                <i class="bi bi-search"></i>
+                <i class="fa-solid fa-magnifying-glass"></i>
                 <h3>No matching listings found</h3>
                 <p>Try another keyword, category or location.</p>
                 <button type="button" id="plMarketResetSearch"
@@ -262,11 +262,11 @@ include 'header.php'; ?>
     <section class="pl-market-location-section">
         <div class="pl-market-container pl-market-location-content">
             <span class="pl-market-location-icon">
-                <i class="bi bi-geo-alt-fill"></i>
+                <i class="fa-solid fa-location-dot"></i>
             </span>
 
             <div>
-                <span class="pl-market-kicker">DISCOVER NEAR YOU</span>
+                <span class="pl-market-kicker"><i class="fa-solid fa-location-dot"></i> DISCOVER NEAR YOU</span>
                 <h2>Find Listings <span>by Location</span></h2>
                 <p>
                     Explore listings in your city, area or nearby locality.
@@ -276,12 +276,12 @@ include 'header.php'; ?>
 
             <div class="pl-market-location-actions">
                 <a href="marketplace-search.php" class="pl-market-btn pl-market-btn-primary">
-                    Browse Locations <i class="bi bi-arrow-right"></i>
+                    Browse Locations <i class="fa-solid fa-arrow-right"></i>
                 </a>
 
                 <button type="button" id="plMarketNearMe"
                         class="pl-market-btn pl-market-btn-location">
-                    <i class="bi bi-crosshair"></i> View Near Me
+                    <i class="fa-solid fa-location-crosshairs"></i> View Near Me
                 </button>
             </div>
         </div>
@@ -292,11 +292,11 @@ include 'header.php'; ?>
         <div class="pl-market-container">
             <div class="pl-market-post-card">
                 <div class="pl-market-post-icon">
-                    <i class="bi bi-megaphone-fill"></i>
+                    <i class="fa-solid fa-bullhorn"></i>
                 </div>
 
                 <div class="pl-market-post-copy">
-                    <span class="pl-market-kicker">YOUR LISTING STARTS HERE</span>
+                    <span class="pl-market-kicker"><i class="fa-solid fa-bullhorn"></i> YOUR LISTING STARTS HERE</span>
                     <h2>Have Something to <span>Sell or Share?</span></h2>
                     <p>
                         Post a property, vehicle, product or service and help
@@ -305,7 +305,7 @@ include 'header.php'; ?>
                 </div>
 
                 <a href="post-listing.php" class="pl-market-btn pl-market-btn-primary">
-                    <i class="bi bi-plus-circle"></i> Post Your Listing
+                    <i class="fa-solid fa-circle-plus"></i> Post Your Listing
                 </a>
             </div>
         </div>
@@ -317,7 +317,7 @@ include 'header.php'; ?>
 
             <div class="pl-market-heading">
                 <div>
-                    <span class="pl-market-kicker">YOUR MARKETPLACE</span>
+                    <span class="pl-market-kicker"><i class="fa-solid fa-user-gear"></i> YOUR MARKETPLACE</span>
                     <h2>Quick <span>Access</span></h2>
                     <p>Manage your marketplace activity in one place.</p>
                 </div>
@@ -325,21 +325,21 @@ include 'header.php'; ?>
 
             <div class="pl-market-quick-grid">
                 <a href="my-listings.php" class="pl-market-quick-card">
-                    <span class="pl-market-quick-icon"><i class="bi bi-card-list"></i></span>
+                    <span class="pl-market-quick-icon pl-mk-blue"><i class="fa-solid fa-list-check"></i></span>
                     <span><strong>My Listings</strong><small>Manage your posted items</small></span>
-                    <i class="bi bi-arrow-up-right"></i>
+                    <i class="fa-solid fa-arrow-right"></i>
                 </a>
 
                 <a href="saved-listings.php" class="pl-market-quick-card">
-                    <span class="pl-market-quick-icon"><i class="bi bi-heart"></i></span>
+                    <span class="pl-market-quick-icon pl-mk-red"><i class="fa-solid fa-heart"></i></span>
                     <span><strong>Saved Listings</strong><small>Return to your saved items</small></span>
-                    <i class="bi bi-arrow-up-right"></i>
+                    <i class="fa-solid fa-arrow-right"></i>
                 </a>
 
                 <a href="post-listing.php" class="pl-market-quick-card">
-                    <span class="pl-market-quick-icon"><i class="bi bi-plus-circle"></i></span>
+                    <span class="pl-market-quick-icon pl-mk-green"><i class="fa-solid fa-circle-plus"></i></span>
                     <span><strong>Create a Listing</strong><small>Share an item or service</small></span>
-                    <i class="bi bi-arrow-up-right"></i>
+                    <i class="fa-solid fa-arrow-right"></i>
                 </a>
             </div>
 
@@ -349,7 +349,7 @@ include 'header.php'; ?>
     <!-- Community Visibility -->
     <section class="pl-market-community-notice">
         <div class="pl-market-container">
-            <i class="bi bi-shield-check"></i>
+            <i class="fa-solid fa-shield-halved"></i>
             <p>
                 <strong>Community visibility matters.</strong>
                 Listings may be displayed according to the selected community

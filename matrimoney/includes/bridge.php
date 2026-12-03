@@ -369,6 +369,8 @@ function pl_search(int $cid, array $f = [], int $page = 1, int $per = 12, ?int $
     }
     $q = trim((string)($f['q'] ?? $f['keyword'] ?? $f['profile_id'] ?? ''));
     if ($q !== '') { $w .= ' AND (p.full_name LIKE ? OR p.profile_code LIKE ?)'; array_push($a, "%$q%", "%$q%"); }
+    // Issue 16: surname, sub-caste, gothram, mandal, village, degree, specialization, designation, company, industry, job type, registration date
+    $w .= pl_flt_sql(pl_flt_matrimony(), $f, $a);
     if ($viewerUid) { $w .= ' AND (p.user_id IS NULL OR p.user_id<>?) AND p.id NOT IN (SELECT profile_id FROM matrimony_blocks WHERE user_id=?)'; array_push($a, $viewerUid, $viewerUid); }
     $order = ['recent' => 'p.id DESC', 'age-asc' => 'p.age ASC', 'age-desc' => 'p.age DESC', 'location' => 'p.city ASC', 'education' => 'p.education ASC', 'profession' => 'p.profession ASC'][$f['sort'] ?? 'recent'] ?? 'p.id DESC';
     $total = scalar("SELECT COUNT(*) FROM matrimony_profiles p WHERE $w", $a);
@@ -641,6 +643,7 @@ function pl_remove_device_token(int $uid, string $token): array {
 require_once __DIR__ . '/modules.php';
 require_once __DIR__ . '/registration_fee.php';
 require_once __DIR__ . '/master_data.php';
+require_once __DIR__ . '/filters.php'; // Issue 16: advanced filters shared by every search
 require_once __DIR__ . '/migrations.php';
 require_once __DIR__ . '/community_icons.php';
 require_once __DIR__ . '/login_otp.php'; // OTP login by email / mobile

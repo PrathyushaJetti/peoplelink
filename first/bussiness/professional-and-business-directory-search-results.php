@@ -1,20 +1,56 @@
 <?php
-// Directory Search Results (live: directory backend with the filters from the search pages)
+// Directory Search Results (live: directory backend). Issue 16: advanced filters on the server - listing type, category,
+// sub-category, State > District > Mandal > Village, city, qualification, specialization, designation, experience, date ...
 require_once dirname(__DIR__) . '/_web.php';
+require_once dirname(__DIR__) . '/_filters.php';
 $g = fn($k) => trim((string)($_GET[$k] ?? ''));
-$drType = ucfirst(strtolower($g('type') ?: $g('listing_type')));
-$drLoc = $g('location') ?: $g('city');
-$drFilters = array_filter([
-    'q' => trim($g('keyword') . ' ' . $g('name') . ' ' . $g('specialization')), 'category' => $g('category'),
-    'profile_type' => in_array($drType, ['Professional', 'Business'], true) ? $drType : '', 'area' => $g('area'),
-    'sort' => ['recent' => 'recent', 'name' => 'name'][$g('sort')] ?? '',
-], fn($v) => $v !== '');
-$drExtra = null; $drArgs = [];
-if ($drLoc !== '') { $drExtra = '(t.city LIKE ? OR t.area LIKE ? OR t.state LIKE ? OR t.pincode LIKE ?)'; $drArgs = array_fill(0, 4, "%$drLoc%"); }
-if ((int)$g('experience') > 0) { $drExtra = ($drExtra ? "$drExtra AND " : '') . 't.experience_years >= ?'; $drArgs[] = (int)$g('experience'); }
-$drRes = pl_ent_list(pl_entity('directory'), $webCid, $drFilters, $webUid, 1, 50, $drExtra, $drArgs);
+// older links (search page, home page) still work: type / listing_type, location, experience
+if (!isset($_GET['profile_type']) && ($t = ucfirst(strtolower($g('type') ?: $g('listing_type')))) && in_array($t, ['Professional', 'Business'], true)) $_GET['profile_type'] = $t;
+if ($g('experience') !== '' && !isset($_GET['experience_min'])) $_GET['experience_min'] = (int)$g('experience');
+unset($_GET['type'], $_GET['listing_type'], $_GET['experience']);
+$drAction = '/peoplelink/first/bussiness/professional-and-business-directory-search-results.php';
+$drCats = pl_categories('directory');
+$drTop = []; $drSubs = [];
+foreach ($drCats as $c) { if (empty($c['parent_id'])) $drTop[(int)$c['id']] = $c['name']; }
+$drCat = $g('category');
+if ($drCat !== '' && !ctype_digit($drCat)) { foreach ($drTop as $id => $n) if (strcasecmp($n, $drCat) === 0 || pl_slugify($n) === pl_slugify($drCat)) { $drCat = (string)$id; break; } }
+if ($drCat !== '') $_GET['category'] = $drCat;
+foreach ($drCats as $c) if (!empty($c['parent_id']) && isset($drTop[(int)$c['parent_id']]) && ($drCat === '' || (int)$c['parent_id'] === (int)$drCat)) $drSubs[(int)$c['id']] = ($drCat === '' ? $drTop[(int)$c['parent_id']] . ' › ' : '') . $c['name'];
+if ($g('subcategory') !== '' && !isset($drSubs[(int)$g('subcategory')])) unset($_GET['subcategory']); // a sub-category of another category
+$drGroups = [
+    ['title' => 'Listing', 'icon' => 'fa-layer-group', 'fields' => [
+        'profile_type' => ['Profile type', 'select', ['Professional' => 'Professionals', 'Business' => 'Businesses']],
+        'category' => ['Business category', 'select', $drTop],
+        'subcategory' => ['Sub-category', 'select', $drSubs],
+        'business_type' => ['Business type', 'text', 'off', 'e.g. Retail, Manufacturer'],
+    ]],
+    ['title' => 'Location', 'icon' => 'fa-location-dot', 'fields' => ['state', 'district', 'mandal', 'village', 'city', 'area', 'pincode']],
+    ['title' => 'Education & Experience', 'icon' => 'fa-graduation-cap', 'fields' => ['qualification', 'specialization', 'designation', 'experience']],
+    ['title' => 'More', 'icon' => 'fa-ellipsis', 'fields' => ['registered', 'with_photo', 'near_me']],
+];
+$drSort = ['recent' => 'recent', 'name' => 'name'][$g('sort')] ?? '';
+$drPage = max(1, (int)$g('page'));
+$drQ = trim($g('keyword') . ' ' . $g('name'));
+$drFilters = array_filter(['q' => $drQ, 'category' => $g('category'), 'subcategory' => $g('subcategory'), 'profile_type' => $g('profile_type'), 'sort' => $drSort], fn($v) => $v !== '');
+$drArgs = [];
+$drExtra = preg_replace('/^ AND /', '', pl_flt_sql(pl_flt_directory(), $_GET, $drArgs)) ?: null;
+$drLoc = $g('location');
+if ($drLoc !== '') { $drExtra = ($drExtra ? "$drExtra AND " : '') . '(t.city LIKE ? OR t.area LIKE ? OR t.state LIKE ? OR t.pincode LIKE ?)'; array_push($drArgs, ...array_fill(0, 4, '%' . addcslashes($drLoc, '%_\\') . '%')); }
+$drRes = pl_ent_list(pl_entity('directory'), $webCid, $drFilters, $webUid, $drPage, 20, $drExtra, $drArgs);
 $drItems = array_map('web_dir_card', $drRes['items']);
+$drTotal = (int)$drRes['total'];
+$drKeep = ['keyword', 'name', 'location', 'sort'];
 include 'header.php'; ?>
+<style>
+@media (min-width: 961px) { .pl-results-layout { grid-template-columns: 320px minmax(0, 1fr) !important; } }
+@media (max-width: 960px) { .pl-results-layout { grid-template-columns: 1fr !important; } .pl-results-sidebar { grid-template-columns: 1fr !important; order: 2; } }
+.pl-results-type-tabs a { display: inline-flex; align-items: center; gap: 8px; padding: 9px 13px; color: #637a90; border-radius: 7px; font-size: 12px; font-weight: 800; flex: 0 0 auto; }
+.pl-results-type-tabs a span { display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 5px; color: #fff; background: var(--pl-blue, #1261a8); border-radius: 20px; font-size: 10px; }
+.pl-results-type-tabs a.is-active, .pl-results-type-tabs a:hover { color: var(--pl-blue, #1261a8); background: #fff; box-shadow: 0 2px 8px rgba(22,57,90,.07); }
+.pl-results-type-tabs a { text-decoration: none; }
+.dr-tools { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.pl-results-empty[hidden] { display: none; }
+</style>
 
 <main class="pl-directory-results-page">
     <!-- Hero / Search -->
@@ -33,19 +69,19 @@ include 'header.php'; ?>
                 <label class="pl-results-search-field">
                     <i class="bi bi-search" aria-hidden="true"></i>
                     <span class="visually-hidden">Search keyword</span>
-                    <input type="search" name="keyword" placeholder="Name, service or keyword">
+                    <input type="search" name="keyword" value="<?= h($g('keyword')) ?>" placeholder="Name, service or keyword">
                 </label>
 
                 <label class="pl-results-search-field">
                     <i class="bi bi-grid" aria-hidden="true"></i>
                     <span class="visually-hidden">Category</span>
-                    <input type="text" name="category" placeholder="Category">
+                    <input type="text" name="category" value="<?= h($drTop[(int)$g('category')] ?? '') ?>" placeholder="Category">
                 </label>
 
                 <label class="pl-results-search-field">
                     <i class="bi bi-geo-alt" aria-hidden="true"></i>
                     <span class="visually-hidden">Location</span>
-                    <input type="text" name="location" placeholder="City or location">
+                    <input type="text" name="location" value="<?= h($drLoc) ?>" placeholder="City or location" data-master="city">
                 </label>
 
                 <button class="pl-results-search-button" type="submit">
@@ -69,7 +105,7 @@ include 'header.php'; ?>
                     <p class="pl-results-subtitle">Explore professionals and businesses in the PeopleLink network.</p>
                 </div>
 
-                <a class="pl-results-edit-button" href="professional-and-business-directory-search.php">
+                <a class="pl-results-edit-button" href="#plfPanel" data-plf-open="plfPanel">
                     <i class="bi bi-sliders" aria-hidden="true"></i> Edit Filters
                 </a>
             </div>
@@ -78,61 +114,28 @@ include 'header.php'; ?>
                 <div class="pl-results-count">
                     <span class="pl-results-count-icon"><i class="bi bi-card-list" aria-hidden="true"></i></span>
                     <div>
-                        <strong><span id="plResultsCount"><?= count($drItems) ?></span> Listings Found</strong>
+                        <strong><span id="plResultsCount"><?= number_format($drTotal) ?></span> Listing<?= $drTotal === 1 ? '' : 's' ?> Found</strong>
                         <span>Browse listings matching your interests and location.</span>
                     </div>
                 </div>
 
-                <label class="pl-results-sort">
+                <div class="dr-tools">
+                    <?= plf_toggle($drGroups) ?>
+                    <label class="pl-results-sort">
                     <span>Sort by</span>
-                    <select id="plResultsSort" aria-label="Sort listings">
-                        <option value="relevant">Most Relevant</option>
-                        <option value="recent">Recently Added</option>
-                        <option value="name">Name A–Z</option>
-                        <option value="nearest">Nearest</option>
+                    <select id="plResultsSortLinks" aria-label="Sort listings" onchange="location.href=this.value">
+                        <option value="<?= h(plf_url($drAction, $_GET, ['sort' => null])) ?>">Most Relevant</option>
+                        <option value="<?= h(plf_url($drAction, $_GET, ['sort' => 'recent'])) ?>"<?= $drSort === 'recent' ? ' selected' : '' ?>>Recently Added</option>
+                        <option value="<?= h(plf_url($drAction, $_GET, ['sort' => 'name'])) ?>"<?= $drSort === 'name' ? ' selected' : '' ?>>Name A–Z</option>
                     </select>
                 </label>
+                </div>
             </div>
 
             <div class="pl-results-layout">
                 <!-- Sidebar Filters -->
                 <aside class="pl-results-sidebar" aria-label="Directory filters">
-                    <div class="pl-results-filter-card">
-                        <div class="pl-results-filter-title">
-                            <span class="pl-results-filter-icon"><i class="bi bi-funnel" aria-hidden="true"></i></span>
-                            <div>
-                                <h3>Refine Results</h3>
-                                <p>Find a better match</p>
-                            </div>
-                        </div>
-
-                        <form id="plResultsFilterForm">
-                            <div class="pl-results-filter-group">
-                                <span class="pl-results-filter-label">Listing Type</span>
-                                <label class="pl-results-radio"><input type="radio" name="type" value="all" checked><span>All listings</span></label>
-                                <label class="pl-results-radio"><input type="radio" name="type" value="professional"><span>Professionals</span></label>
-                                <label class="pl-results-radio"><input type="radio" name="type" value="business"><span>Businesses</span></label>
-                            </div>
-
-                            <div class="pl-results-filter-group">
-                                <label class="pl-results-filter-label" for="plFilterCategory">Category</label>
-                                <input class="pl-results-input" id="plFilterCategory" type="text" placeholder="e.g. Web Development">
-                            </div>
-
-                            <div class="pl-results-filter-group">
-                                <label class="pl-results-filter-label" for="plFilterLocation">Location</label>
-                                <input class="pl-results-input" id="plFilterLocation" type="text" placeholder="Enter city or state">
-                            </div>
-
-                            <div class="pl-results-filter-group">
-                                <label class="pl-results-filter-label" for="plFilterCommunity">Community <span>(optional)</span></label>
-                                <input class="pl-results-input" id="plFilterCommunity" type="text" placeholder="Community name">
-                            </div>
-
-                            <button class="pl-results-apply-filter" type="submit">Apply Filters <i class="bi bi-arrow-right" aria-hidden="true"></i></button>
-                            <button class="pl-results-reset-filter" id="plResultsReset" type="reset">Reset all filters</button>
-                        </form>
-                    </div>
+                    <?= plf_panel($drGroups, ['action' => $drAction, 'total' => $drTotal, 'noun' => 'listings', 'keep' => $drKeep, 'community_id' => $webCid, 'title' => 'Refine Results']) ?>
 
                     <div class="pl-results-help-card">
                         <span class="pl-results-help-icon"><i class="bi bi-person-plus" aria-hidden="true"></i></span>
@@ -144,11 +147,12 @@ include 'header.php'; ?>
 
                 <!-- Listing Results -->
                 <div class="pl-results-main">
-                    <div class="pl-results-type-tabs" role="group" aria-label="Filter listing type">
-                        <button class="is-active" type="button" data-type="all">All Listings <span>6</span></button>
-                        <button type="button" data-type="professional">Professionals</button>
-                        <button type="button" data-type="business">Businesses</button>
+                    <div class="pl-results-type-tabs" role="group" aria-label="Listing type">
+                        <?php foreach (['' => 'All Listings', 'Professional' => 'Professionals', 'Business' => 'Businesses'] as $tv => $tl): $on = $g('profile_type') === $tv; ?>
+                        <a class="<?= $on ? 'is-active' : '' ?>" href="<?= h(plf_url($drAction, $_GET, ['profile_type' => $tv ?: null])) ?>"><?= $tl ?><?= $on ? ' <span>' . number_format($drTotal) . '</span>' : '' ?></a>
+                        <?php endforeach; ?>
                     </div>
+                    <?= plf_chips($drGroups, $drAction, $_GET, $drKeep) ?>
 
                     <div class="pl-results-list" id="plResultsList">
             <?php foreach ($drItems as $d): ?>
@@ -167,20 +171,17 @@ include 'header.php'; ?>
             <?php endforeach; ?>
                     </div>
 
-                    <div class="pl-results-empty" id="plResultsEmpty" hidden>
+                    <div class="pl-results-empty" id="plResultsEmpty"<?= $drItems ? ' hidden' : '' ?>>
                         <span class="pl-results-empty-icon"><i class="bi bi-search" aria-hidden="true"></i></span>
                         <h3>No matching professionals or businesses found.</h3>
                         <p>Try changing your keyword, category or location, or clear your filters to explore all listings.</p>
                         <div class="pl-results-empty-actions">
-                            <button class="pl-directory-view" id="plModifyFilters" type="button"><i class="bi bi-sliders" aria-hidden="true"></i> Modify Filters</button>
-                            <button class="pl-directory-contact" id="plViewAll" type="button">View All Listings</button>
+                            <button class="pl-directory-view" type="button" data-plf-open="plfPanel"><i class="bi bi-sliders" aria-hidden="true"></i> Modify Filters</button>
+                            <a class="pl-directory-contact" href="<?= h($drAction) ?>">View All Listings</a>
                         </div>
                     </div>
 
-                    <div class="pl-results-load-more-wrap" id="plLoadMoreWrap">
-                        <button class="pl-results-load-more" id="plResultsLoadMore" type="button">Load More Listings <i class="bi bi-arrow-down-circle" aria-hidden="true"></i></button>
-                        <p class="pl-results-load-note" id="plResultsLoadNote">Showing 6 matching listings.</p>
-                    </div>
+                    <?= plf_pager($drAction, $drPage, (int)$drRes['total_pages']) ?>
                 </div>
             </div>
         </div>
