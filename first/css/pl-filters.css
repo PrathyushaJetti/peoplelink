@@ -1,0 +1,76 @@
+/* Issue 16: advanced filter panel (first/_filters.php) - PeopleLink theme: blue #1261a8 / navy #073b70 / green #42b72a */
+.plf, .plf * { box-sizing: border-box; }
+.plf { font-family: Inter, system-ui, -apple-system, "Segoe UI", sans-serif; color: #092B4C; background: #fff; border: 1px solid #dbe7f1; border-radius: 20px; box-shadow: 0 14px 36px rgba(9, 43, 76, .07); }
+.plf-form { display: flex; flex-direction: column; margin: 0; }
+.plf-head { display: flex; align-items: center; gap: 12px; padding: 18px 18px 14px; border-bottom: 1px solid #edf2f7; }
+.plf-head-icon { width: 42px; height: 42px; flex: none; border-radius: 13px; display: flex; align-items: center; justify-content: center; color: #fff; background: linear-gradient(135deg, #073b70, #1261a8 60%, #1685c8); font-size: 16px; }
+.plf-head h3 { margin: 0; font: 800 17px/1.2 Manrope, Inter, sans-serif; color: #073b70; }
+.plf-head p { margin: 3px 0 0; font-size: 13px; color: #5d7387; }
+.plf-head p b { color: #1261a8; font-weight: 800; }
+.plf-x { display: none; margin-left: auto; width: 38px; height: 38px; border: 0; border-radius: 12px; background: #f1f6fb; color: #073b70; font-size: 17px; cursor: pointer; }
+.plf-body { padding: 6px 12px; }
+.plf-group { border-bottom: 1px solid #edf2f7; }
+.plf-group:last-child { border-bottom: 0; }
+.plf-group > summary { list-style: none; display: flex; align-items: center; gap: 10px; padding: 13px 6px; cursor: pointer; font: 800 14px/1.2 Manrope, Inter, sans-serif; color: #073b70; user-select: none; }
+.plf-group > summary::-webkit-details-marker { display: none; }
+.plf-group > summary > i:first-child { width: 28px; height: 28px; border-radius: 9px; display: flex; align-items: center; justify-content: center; background: #edf6fd; color: #1261a8; font-size: 12.5px; }
+.plf-chev { margin-left: auto; font-size: 11px; color: #7b8fa1; transition: transform .2s; }
+.plf-group[open] .plf-chev { transform: rotate(180deg); }
+.plf-badge { display: inline-flex; align-items: center; justify-content: center; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 20px; background: #42b72a; color: #fff; font: 800 11px/1 Inter, sans-serif; }
+.plf-fields { display: grid; grid-template-columns: 1fr; gap: 12px; padding: 2px 6px 16px; }
+.plf-field { display: flex; flex-direction: column; gap: 6px; margin: 0; min-width: 0; }
+.plf-field > span { font-size: 12.5px; font-weight: 700; color: #33495d; }
+.plf-field > span small { font-weight: 500; color: #7b8fa1; }
+.plf input[type=text], .plf input[type=number], .plf input[type=date], .plf select {
+    width: 100%; height: 42px; padding: 0 12px; border: 1px solid #d3e0ea; border-radius: 11px; background-color: #fbfdff; color: #092B4C;
+    font: 500 14px Inter, system-ui, sans-serif; outline: none; transition: border-color .2s, box-shadow .2s; margin: 0;
+}
+.plf input:focus, .plf select:focus { border-color: #1261a8; box-shadow: 0 0 0 3px rgba(18, 97, 168, .13); background-color: #fff; }
+.plf-pair { display: flex; align-items: center; gap: 8px; }
+.plf-pair em { font-style: normal; font-size: 12.5px; color: #7b8fa1; }
+.plf-pair input { flex: 1; min-width: 0; }
+.plf-opts { display: flex; flex-wrap: wrap; gap: 7px; }
+.plf-chip-opt { position: relative; margin: 0; cursor: pointer; }
+.plf-chip-opt input { position: absolute; opacity: 0; pointer-events: none; }
+.plf-chip-opt span { display: inline-flex; align-items: center; height: 34px; padding: 0 13px; border: 1px solid #d3e0ea; border-radius: 30px; background: #fbfdff; font-size: 13px; font-weight: 600; color: #33495d; transition: all .15s; }
+.plf-chip-opt input:checked + span { background: #1261a8; border-color: #1261a8; color: #fff; }
+.plf-chip-opt input:checked + span::before { content: "\f00c"; font: 900 10px "Font Awesome 6 Free"; margin-right: 6px; }
+.plf-chip-opt input:focus-visible + span { box-shadow: 0 0 0 3px rgba(18, 97, 168, .25); }
+.plf-flag { display: flex; align-items: center; gap: 10px; margin: 0; font-size: 13.5px; font-weight: 600; color: #33495d; cursor: pointer; }
+.plf-flag input { width: 18px; height: 18px; accent-color: #1261a8; margin: 0; }
+.plf-actions { position: sticky; bottom: 0; padding: 14px 18px 18px; border-top: 1px solid #edf2f7; background: #fff; border-radius: 0 0 20px 20px; }
+.plf-apply { width: 100%; height: 46px; border: 0; border-radius: 13px; background: linear-gradient(135deg, #42b72a, #2e9a1c); color: #fff; font: 800 15px Inter, sans-serif; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 9px; box-shadow: 0 10px 22px rgba(66, 183, 42, .25); }
+.plf-apply:hover { filter: brightness(1.05); }
+.plf-actions-row { display: flex; gap: 8px; margin-top: 9px; }
+.plf-clear, .plf-reset { flex: 1; display: flex; align-items: center; justify-content: center; gap: 7px; height: 40px; border-radius: 12px; font: 700 13.5px Inter, sans-serif; text-decoration: none !important; }
+.plf-clear { color: #1261a8 !important; background: #eef5fc; }
+.plf-reset { color: #33495d !important; background: #f3f5f8; }
+.plf-clear:hover { background: #e1eefa; } .plf-reset:hover { background: #e9edf2; }
+
+/* active filter chips above the results */
+.plf-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 18px; font-family: Inter, system-ui, sans-serif; }
+.plf-chip { display: inline-flex; align-items: center; gap: 8px; padding: 7px 12px; border-radius: 30px; background: #eef5fc; border: 1px solid #cfe2f3; color: #0b4f8c !important; font-size: 13px; font-weight: 600; text-decoration: none !important; }
+.plf-chip i { font-size: 11px; opacity: .75; }
+.plf-chip:hover { background: #e0edf9; }
+.plf-chip-clear { font-size: 13px; font-weight: 700; color: #c0392b !important; text-decoration: none !important; margin-left: 4px; }
+
+/* "Filters (3)" button - only on phones and tablets */
+.plf-toggle { display: none; align-items: center; gap: 8px; height: 42px; padding: 0 16px; border: 1px solid #cfe2f3; border-radius: 12px; background: #fff; color: #073b70; font: 800 14px Inter, sans-serif; cursor: pointer; box-shadow: 0 6px 16px rgba(9, 43, 76, .06); }
+.plf-backdrop { display: none; }
+
+/* pager */
+.plf-pager { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin: 26px 0 6px; font-family: Inter, sans-serif; }
+.plf-pager a { min-width: 40px; height: 40px; padding: 0 12px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; border-radius: 11px; border: 1px solid #d3e0ea; background: #fff; color: #073b70 !important; font-weight: 700; font-size: 14px; text-decoration: none !important; }
+.plf-pager a.is-on { background: #1261a8; border-color: #1261a8; color: #fff !important; }
+
+@media (max-width: 960px) {
+    .plf-toggle { display: inline-flex; }
+    .plf { position: fixed; top: 0; bottom: 0; left: 0; z-index: 10045; width: min(420px, 92vw); border-radius: 0 20px 20px 0; border: 0; transform: translateX(-105%); transition: transform .28s ease; display: flex; flex-direction: column; box-shadow: 0 0 40px rgba(9, 43, 76, .25); }
+    .plf.is-open { transform: none; }
+    .plf-form { height: 100%; }
+    .plf-body { flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+    .plf-actions { border-radius: 0 0 20px 0; }
+    .plf-x { display: flex; align-items: center; justify-content: center; }
+    .plf-backdrop.is-open { display: block; position: fixed; inset: 0; z-index: 10044; background: rgba(7, 32, 58, .45); }
+    body.plf-lock { overflow: hidden !important; }
+}

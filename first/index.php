@@ -138,7 +138,7 @@ include('header.php'); ?>
                     <strong>PeopleLink</strong>
 
                     <small>
-                        Your Community
+                        Communities
                     </small>
 
                 </div>

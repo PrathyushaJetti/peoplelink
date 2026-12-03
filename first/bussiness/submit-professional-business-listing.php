@@ -31,7 +31,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         'phone' => $t('mobile'), 'whatsapp' => $t('whatsapp'), 'email' => $t('email'), 'website' => $t('website') ?: $t('business_website'),
     ];
     // extra details shown on the profile page
-    foreach (['specialization', 'designation', 'professional_experience', 'skills', 'languages', 'established_year', 'business_type', 'map_link', 'service_areas'] as $k) if ($t($k) !== '') $map[$k] = $t($k);
+    foreach (['specialization', 'designation', 'professional_experience', 'skills', 'languages', 'established_year', 'business_type', 'map_link', 'service_areas', 'district', 'mandal', 'village'] as $k) if ($t($k) !== '') $map[$k] = $t($k);
     if ($sub !== '' && !$subId) $map['speciality'] = $sub;
     if (!empty($in['service_mode'])) $map['service_mode'] = ucwords(implode(', ', (array)$in['service_mode']));
     $map['contact_privacy'] = isset($in['contact_privacy']) ? 'Show' : 'On request';
@@ -56,7 +56,7 @@ if ($dsEdit) {
     $biz = $dsEdit['profile_type'] === 'Business';
     $cat = $dsEdit['category_id'] ? (rows('SELECT name FROM categories WHERE id=?', [(int)$dsEdit['category_id']])[0]['name'] ?? '') : '';
     $sub = $dsEdit['subcategory_id'] ? (rows('SELECT name FROM categories WHERE id=?', [(int)$dsEdit['subcategory_id']])[0]['name'] ?? '') : ($x['speciality'] ?? '');
-    $dsFill = array_intersect_key($x, array_flip(['specialization', 'designation', 'professional_experience', 'skills', 'languages', 'established_year', 'business_type', 'map_link', 'service_areas'])) + [
+    $dsFill = array_intersect_key($x, array_flip(['specialization', 'designation', 'professional_experience', 'skills', 'languages', 'established_year', 'business_type', 'map_link', 'service_areas', 'district', 'mandal', 'village'])) + [
         'listing_type' => $biz ? 'business' : 'professional', 'listing_name' => $biz ? $dsEdit['business_name'] : ($dsEdit['business_name'] ?: $dsEdit['name']),
         'category' => $cat, 'subcategory' => $sub, 'short_description' => $dsEdit['description'], 'experience_years' => (string)($dsEdit['experience_years'] ?? ''),
         'qualification' => $dsEdit['qualification'], 'full_name' => $dsEdit['name'], 'contact_person' => $dsEdit['name'], 'business_name' => $dsEdit['business_name'],
@@ -189,6 +189,9 @@ include 'header.php'; ?>
                             <div class="pl-form-field"><label for="plLocality">Area / Locality</label><input id="plLocality" name="locality" type="text" placeholder="Area or neighbourhood"></div>
                             <div class="pl-form-field"><label for="plCity">City <span>*</span></label><input id="plCity" name="city" type="text" autocomplete="address-level2" placeholder="Enter city" required><small class="pl-field-error"></small></div>
                             <div class="pl-form-field"><label for="plState">State <span>*</span></label><select id="plState" name="state" required><option value="">Select state / UT</option><option>Andhra Pradesh</option><option>Arunachal Pradesh</option><option>Assam</option><option>Bihar</option><option>Chhattisgarh</option><option>Goa</option><option>Gujarat</option><option>Haryana</option><option>Himachal Pradesh</option><option>Jharkhand</option><option>Karnataka</option><option>Kerala</option><option>Madhya Pradesh</option><option>Maharashtra</option><option>Manipur</option><option>Meghalaya</option><option>Mizoram</option><option>Nagaland</option><option>Odisha</option><option>Punjab</option><option>Rajasthan</option><option>Sikkim</option><option>Tamil Nadu</option><option>Telangana</option><option>Tripura</option><option>Uttar Pradesh</option><option>Uttarakhand</option><option>West Bengal</option><option>Andaman and Nicobar Islands</option><option>Chandigarh</option><option>Dadra and Nagar Haveli and Daman and Diu</option><option>Delhi</option><option>Jammu and Kashmir</option><option>Ladakh</option><option>Lakshadweep</option><option>Puducherry</option></select><small class="pl-field-error"></small></div>
+                            <div class="pl-form-field"><label for="plDistrict">District</label><input id="plDistrict" name="district" type="text" placeholder="Select or type district"></div>
+                            <div class="pl-form-field"><label for="plMandal">Mandal</label><input id="plMandal" name="mandal" type="text" placeholder="Select or type mandal"></div>
+                            <div class="pl-form-field"><label for="plVillage">Village</label><input id="plVillage" name="village" type="text" placeholder="Select or type village"></div>
                             <div class="pl-form-field"><label for="plPincode">Pincode</label><input id="plPincode" name="pincode" type="text" inputmode="numeric" autocomplete="postal-code" maxlength="6" placeholder="6-digit pincode"></div>
                             <div class="pl-form-field pl-field-full"><label for="plMapLink">Map Pin / Google Maps Link</label><input id="plMapLink" name="map_link" type="url" placeholder="Paste a Google Maps link (optional)"></div>
                         </div>

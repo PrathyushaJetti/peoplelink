@@ -5,6 +5,7 @@ if (realpath($_SERVER['SCRIPT_FILENAME'] ?? '') === __FILE__) { http_response_co
 $plSvc = [
     ['Matrimony', 'fa-heart', '/peoplelink/module-4/Frontend/pages/index.php', false],
     ['Member & Family Registration', 'fa-people-roof', '/peoplelink/first/m-f-registration/member-family-registration.php', true],
+    ['Community Members', 'fa-users', '/peoplelink/first/m-f-registration/community-members.php', true],
     ['Family Tree', 'fa-sitemap', '/peoplelink/first/family-tree/family-tree.php', false],
     ['Community Jobs', 'fa-briefcase', '/peoplelink/first/job/job-search-results.php?scope=community', true],
     ['Global Jobs', 'fa-globe', '/peoplelink/first/job/job-search-results.php?scope=global', true],

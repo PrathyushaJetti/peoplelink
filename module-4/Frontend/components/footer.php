@@ -12,7 +12,7 @@
 <script src="../js/mat-api.js?v=12"></script>
 <script src="../js/mat-login.js?v=3"></script>
 <script src="../js/mat-signup.js?v=2"></script>
-<?php foreach (($scripts ?? []) as $s): ?><script src="../js/<?= e($s) ?>?v=16"></script>
+<?php foreach (($scripts ?? []) as $s): ?><script src="../js/<?= e($s) ?>?v=17"></script>
 <?php endforeach; ?>
 </body>
 </html>

@@ -35,7 +35,15 @@
     mark();
   }
   // highlight the filters that are in use
-  function mark() { $$("input, select", form).forEach((el) => el.classList.toggle("is-set", String(el.value).trim() !== "")); sort.classList.toggle("is-set", sort.value !== "recent"); }
+  function mark() {
+    $$("input, select", form).forEach((el) => el.classList.toggle("is-set", String(el.value).trim() !== ""));
+    sort.classList.toggle("is-set", sort.value !== "recent");
+    // Issue 16: a section with a filter in use stays open and shows a green dot
+    $$(".mat-more", form).forEach((d) => { const on = $$("input, select", d).some((el) => String(el.value).trim() !== ""); d.classList.toggle("has-set", on); if (on) d.open = true; });
+  }
+  // State > District > Mandal > Village: a new upper level empties the levels below it
+  const BELOW = { state: ["district", "mandal", "village"], country: ["district", "mandal", "village"], district: ["mandal", "village"], mandal: ["village"] };
+  form.addEventListener("change", (e) => { (BELOW[e.target.name] || []).forEach((n) => { if (form.elements[n]) form.elements[n].value = ""; }); });
   form.addEventListener("input", mark); form.addEventListener("change", (e) => { if (e.target.name === "state") fillCities(); mark(); });
 
   function params() {

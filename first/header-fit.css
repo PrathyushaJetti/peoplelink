@@ -1,0 +1,80 @@
+/* Header fit rules shared by every site header (loaded from _brand.php). Copied from header.css so the folder pages
+   (marketplace, community, profile, ...) that only load their own style.css get the same compact logged-in header. */
+
+/* Small laptops / landscape tablets (951–1200px): keep logo, menu and buttons on one row */
+@media (min-width: 951px) and (max-width: 1200px) {
+    .pl-navbar > .pl-container { gap: 12px !important; }
+    .pl-logo-image { width: 160px !important; }
+    .pl-main-nav { gap: 6px !important; }
+    .pl-main-nav .pl-nav-link, .pl-main-nav .pl-nav-dropdown-btn { font-size: 14px !important; padding-left: 6px !important; padding-right: 6px !important; }
+    .pl-header-actions { gap: 6px !important; }
+    .pl-header-actions .pl-login, .pl-header-actions .pl-community-button, .pl-header-actions .pl-download-button { font-size: 13px !important; padding-left: 12px !important; padding-right: 12px !important; white-space: nowrap; }
+}
+@media (min-width: 951px) and (max-width: 1080px) {
+    .pl-header-actions .pl-download-button { display: none !important; } /* still in the footer and app section */
+}
+
+/* Phones/tablets: the closed slide-in menu waits off-screen to the right; never let it (or any wide decoration) add a sideways scrollbar */
+@media (max-width: 950px) {
+    html, body { overflow-x: clip; max-width: 100%; }
+}
+
+/* Logged in: name + Logout need more room than "Login". On laptops keep one row: shorter name, icon-only Logout, tighter menu */
+@media (min-width: 951px) and (max-width: 1440px) {
+    .pl-header-actions .pl-login-out .pl-login-text { display: none; }
+    .pl-header-actions .pl-login-out { padding-left: 10px !important; padding-right: 10px !important; }
+    .pl-header-actions .pl-login-user .pl-login-text { display: inline-block; max-width: 110px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }
+    .pl-header-actions:has(.pl-login-user) { gap: 8px !important; }
+    .pl-navbar:has(.pl-login-user) .pl-main-nav { gap: 4px !important; }
+    .pl-navbar:has(.pl-login-user) .pl-main-nav .pl-nav-link, .pl-navbar:has(.pl-login-user) .pl-main-nav .pl-nav-dropdown-btn { padding-left: 8px !important; padding-right: 8px !important; }
+}
+@media (min-width: 951px) and (max-width: 1200px) {
+    .pl-header-actions .pl-login-user .pl-login-text { max-width: 70px; }
+    .pl-navbar:has(.pl-login-user) .pl-header-actions .pl-download-button { display: none !important; }
+}
+
+/* The original rule at max-width 1250px hid Login completely; keep it visible (logged in: icons only) */
+@media (min-width: 951px) and (max-width: 1250px) {
+    .pl-header-actions .pl-login { display: inline-flex !important; align-items: center; }
+    .pl-header-actions .pl-login-user .pl-login-text { display: none !important; }
+    .pl-header-actions .pl-login-user, .pl-header-actions .pl-login-out { padding-left: 9px !important; padding-right: 9px !important; }
+}
+@media (min-width: 1251px) and (max-width: 1366px) {
+    .pl-header-actions .pl-login-user .pl-login-text { max-width: 90px; }
+    .pl-navbar:has(.pl-login-user) .pl-main-nav .pl-nav-link, .pl-navbar:has(.pl-login-user) .pl-main-nav .pl-nav-dropdown-btn { padding-left: 6px !important; padding-right: 6px !important; font-size: 15px !important; }
+    .pl-navbar:has(.pl-login-user) .pl-logo-image { width: 170px !important; }
+}
+
+@media (min-width: 1251px) and (max-width: 1366px) { .pl-navbar:has(.pl-login-user) .pl-header-actions { margin-left: 12px; } }
+
+/* Logged in on laptops: Download App stays in the footer/app section so the header never overflows */
+@media (min-width: 951px) and (max-width: 1400px) { .pl-navbar:has(.pl-login-user) .pl-header-actions .pl-download-button { display: none !important; } }
+
+/* 1401-1700px (e.g. 1920 screens at 125% Windows scaling = 1536px): same compact logged-in header */
+@media (min-width: 1401px) and (max-width: 1700px) { .pl-navbar:has(.pl-login-user) .pl-header-actions .pl-download-button { display: none !important; } .pl-navbar:has(.pl-login-user) .pl-header-actions .pl-login-out .pl-login-text { display: none; } .pl-navbar:has(.pl-login-user) .pl-header-actions .pl-login-user .pl-login-text { display: inline-block; max-width: 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; } }
+
+@media (min-width: 951px) and (max-width: 1400px) { .pl-navbar:has(.pl-login-user) .pl-header-actions .pl-community-button { font-size: 13px !important; padding-left: 12px !important; padding-right: 12px !important; white-space: nowrap; } .pl-navbar:has(.pl-login-user) .pl-header-actions { gap: 6px !important; } }
+
+/* Laptops (951-1400px), everyone: keep logo, menu and buttons inside the screen (some pages add wide gaps) */
+@media (min-width: 951px) and (max-width: 1400px) {
+    .pl-navbar > .pl-container { gap: 14px !important; }
+    .pl-main-nav { gap: 2px !important; }
+    .pl-main-nav .pl-nav-link, .pl-main-nav .pl-nav-dropdown-btn { padding-left: 8px !important; padding-right: 8px !important; font-size: 15px !important; }
+    .pl-header-actions { gap: 8px !important; }
+    .pl-header-actions .pl-download-button { display: none !important; }
+    .pl-logo-image { width: 170px !important; }
+}
+
+/* Phones/tablets: a tap counts as hover, so cancel the desktop dropdown's centring shift inside the slide-in menu */
+@media (max-width: 950px) {
+    .pl-dropdown-menu,
+    .pl-nav-dropdown:hover .pl-dropdown-menu { left: auto; transform: none; }
+}
+
+/* Logged in, any desktop width: icon-only Logout and no Download App button (it stays in the page and footer),
+   so bell, name, Logout and My Community always fit beside the menu without touching it */
+@media (min-width: 951px) {
+    .pl-navbar:has(.pl-login-user) .pl-header-actions .pl-download-button { display: none !important; }
+    .pl-navbar:has(.pl-login-user) .pl-header-actions .pl-login-out .pl-login-text { display: none !important; }
+    .pl-navbar:has(.pl-login-user) .pl-header-actions .pl-login-out { padding-left: 10px !important; padding-right: 10px !important; }
+}

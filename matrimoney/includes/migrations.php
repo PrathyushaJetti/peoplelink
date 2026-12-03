@@ -3,7 +3,7 @@
    (pl_ensure_schema runs again whenever PL_MIGRATIONS_VERSION changes). Every step is safe to run twice. */
 if (realpath($_SERVER['SCRIPT_FILENAME'] ?? '') === __FILE__) { http_response_code(404); exit; }
 
-const PL_MIGRATIONS_VERSION = 4;
+const PL_MIGRATIONS_VERSION = 5;
 // community icons (Issue 6): the icon the admin picked and an optional uploaded icon image; empty = the default icon
 pl_need_column('communities', 'icon', 'VARCHAR(40) NULL');
 pl_need_column('communities', 'icon_image', 'VARCHAR(500) NULL');
@@ -20,7 +20,7 @@ const PL_COMMUNITY_ALIASES = ['rajaka' => 'chakali'];
 function pl_run_migrations(): void {
     $done = (string)(rows("SELECT v FROM settings WHERE k='migrations_done'")[0]['v'] ?? '');
     $done = $done === '' ? [] : explode(',', $done);
-    foreach (['2026_11_communities' => 'pl_migrate_2026_11_communities', '2026_12_job_codes' => 'pl_migrate_2026_12_job_codes', '2026_12_master_prefill' => 'pl_migrate_2026_12_master_prefill'] as $key => $fn) {
+    foreach (['2026_11_communities' => 'pl_migrate_2026_11_communities', '2026_12_job_codes' => 'pl_migrate_2026_12_job_codes', '2026_12_master_prefill' => 'pl_migrate_2026_12_master_prefill', '2026_12_filter_lists' => 'pl_migrate_2026_12_filter_lists'] as $key => $fn) {
         if (in_array($key, $done, true)) continue;
         try { $fn(); $done[] = $key; }
         catch (Throwable $e) { error_log('PL migration ' . $key . ': ' . $e->getMessage()); continue; }
@@ -64,4 +64,9 @@ function pl_migrate_2026_12_job_codes(): void {
 /* Issue 10: dropdown lists start filled with the values members already saved (sub-caste, gothram, degree, designation, company ...) */
 function pl_migrate_2026_12_master_prefill(): void {
     if (function_exists('pl_master_import')) pl_master_import();
+}
+
+/* Issue 16: the new filter lists (Country, Industry) start with common values */
+function pl_migrate_2026_12_filter_lists(): void {
+    if (function_exists('pl_master_start_values')) pl_master_start_values();
 }

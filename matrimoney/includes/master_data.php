@@ -20,6 +20,8 @@ const PL_MASTER_FIELDS = [
     'state' => ['State', null], 'district' => ['District', 'state'], 'mandal' => ['Mandal', 'district'], 'village' => ['Village', 'mandal'],
     'city' => ['City / Town', null], 'sub_community' => ['Sub-community / Sub-caste', 'community'], 'gothram' => ['Gothram', null], 'native_place' => ['Native place', null],
     'qualification' => ['Qualification / Degree / Course', null], 'occupation' => ['Occupation / Profession', null], 'designation' => ['Designation', null], 'company' => ['Company / Business', null],
+    // Issue 16 (advanced filters): more central lists
+    'country' => ['Country', null], 'specialization' => ['Specialization', null], 'industry' => ['Industry', null],
 ];
 /* form field names (any module) -> master field */
 const PL_MASTER_ALIASES = [
@@ -29,6 +31,7 @@ const PL_MASTER_ALIASES = [
     'native_place' => 'native_place', 'family_location' => 'native_place', 'birth_place' => 'native_place',
     'qualification' => 'qualification', 'education' => 'qualification', 'education_detail' => 'qualification', 'primary_education' => 'qualification',
     'occupation' => 'occupation', 'profession' => 'occupation', 'primary_occupation' => 'occupation', 'designation' => 'designation', 'company' => 'company', 'company_name' => 'company',
+    'country' => 'country', 'address_country' => 'country', 'specialization' => 'specialization', 'specialisation' => 'specialization', 'industry' => 'industry',
 ];
 const PL_MASTER_SKIP = ['other', 'others', 'any', 'none', 'na', 'n a', 'nil', 'select', 'not applicable', 'dont know', 'don t know', 'prefer not to say', 'not working'];
 
@@ -90,7 +93,7 @@ function pl_master_learn(array $in, int $cid = 0, ?int $uid = null): void {
         $mid = isset($v['mandal']) ? pl_master_remember('mandal', $v['mandal'], $did, $uid)[0] : 0;
         if (isset($v['village'])) pl_master_remember('village', $v['village'], $mid, $uid);
         if (isset($v['sub_community']) && $cid) pl_master_remember('sub_community', $v['sub_community'], $cid, $uid);
-        foreach (['city', 'gothram', 'native_place', 'qualification', 'occupation', 'designation', 'company'] as $f) if (isset($v[$f])) pl_master_remember($f, $v[$f], 0, $uid);
+        foreach (['city', 'gothram', 'native_place', 'qualification', 'occupation', 'designation', 'company', 'country', 'specialization', 'industry'] as $f) if (isset($v[$f])) pl_master_remember($f, $v[$f], 0, $uid);
     } catch (Throwable $e) { error_log('PL master learn: ' . $e->getMessage()); }
 }
 
@@ -146,4 +149,15 @@ function pl_master_import(): array {
     $learn("SELECT DISTINCT community_id c, {$j('sub_community')} v FROM matrimony_profiles WHERE JSON_VALID(details) AND community_id IS NOT NULL", 'sub_community', true);
     $learn("SELECT DISTINCT community_id c, {$j('sub_community')} v FROM members WHERE JSON_VALID(details) AND community_id IS NOT NULL", 'sub_community', true);
     return ['imported' => $n, 'total' => (int)scalar('SELECT COUNT(*) FROM master_values')];
+}
+
+/* Issue 16: starting values for Country and Industry (admins can add, rename, hide and merge them in Master Data) */
+const PL_MASTER_START = [
+    'country' => ['India', 'United States', 'United Kingdom', 'Canada', 'Australia', 'United Arab Emirates', 'Saudi Arabia', 'Qatar', 'Kuwait', 'Oman', 'Bahrain', 'Singapore', 'Malaysia', 'Germany', 'New Zealand', 'Ireland', 'Netherlands', 'France', 'Japan', 'South Africa'],
+    'industry' => ['Information Technology', 'Software & IT Services', 'Banking & Finance', 'Insurance', 'Healthcare & Hospitals', 'Pharmaceuticals', 'Education & Training', 'Government & Public Sector', 'Defence & Police', 'Agriculture & Farming', 'Manufacturing', 'Construction & Real Estate', 'Engineering', 'Automobile', 'Retail & Trading', 'Textiles & Garments', 'Transport & Logistics', 'Hospitality & Tourism', 'Media & Entertainment', 'Telecom', 'Legal Services', 'Consulting', 'Food & Beverages', 'Energy & Power', 'Non-profit & Social Work', 'Self Business', 'Other Services'],
+];
+function pl_master_start_values(): void {
+    foreach (PL_MASTER_START as $field => $list) foreach ($list as $v) pl_master_remember($field, $v, 0, null, true);
+    // countries already typed by members
+    foreach (['users', 'members', 'matrimony_profiles'] as $t) { try { foreach (rows("SELECT DISTINCT TRIM(country) v FROM `$t` WHERE country IS NOT NULL AND TRIM(country)<>''") as $r) pl_master_remember('country', $r['v'], 0, null, true); } catch (Throwable $e) {} }
 }

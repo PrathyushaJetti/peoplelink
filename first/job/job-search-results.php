@@ -1,11 +1,13 @@
 <?php
 // Page 37 – Job Search Results (live data: same backend as the mobile app, matrimoney/includes/jobs_api.php)
 require_once dirname(__DIR__) . '/_web.php';
+require_once dirname(__DIR__) . '/_filters.php'; // Issue 16: advanced filters
 
 $keyword = trim($_GET['keyword'] ?? '');
 $location = trim($_GET['location'] ?? '');
 $jobType = trim($_GET['job_type'] ?? '');
 $jobScope = trim($_GET['scope'] ?? 'all'); // all, community, global
+if (!in_array($jobScope, ['community', 'global'], true)) { $jobScope = 'all'; unset($_GET['scope']); }
 $sort = trim($_GET['sort'] ?? 'latest');
 $category = trim($_GET['category'] ?? ''); // category slug (from Jobs home: Browse by Category)
 $categoryName = '';
@@ -18,8 +20,35 @@ $apiSort = ['latest' => 'latest', 'relevant' => 'relevant', 'salary_high' => 'sa
 $filters = ['keyword' => $keyword, 'location' => $location, 'job_type' => $jobType, 'sort' => $apiSort];
 if (in_array($jobScope, ['community', 'global'], true)) $filters['visibility'] = $jobScope;
 if ($category !== '') $filters['category'] = $category;
-$_REQUEST['per'] = 50; $_REQUEST['page'] = 1; // first 50 matches; 4 shown, the rest behind "Load More"
-$result = pl_jobs_list(web_ctx(), $filters);
+// Issue 16: company, role, industry, qualification, employment type, work mode, experience, State / District / City, salary, dates
+$jbCats = []; foreach (pl_categories('jobs') as $c) if (empty($c['parent_id'])) $jbCats[$c['slug'] ?: (string)$c['id']] = $c['name'];
+$jbGroups = [
+    ['title' => 'Job', 'icon' => 'fa-briefcase', 'fields' => [
+        'category' => ['Job category', 'select', $jbCats],
+        'scope' => ['Community / Global', 'select', ['community' => 'Community jobs', 'global' => 'Global jobs']],
+        'employment_type' => ['Employment type', 'checks', pl_entity('job')['fields']['employment_type']['opts'] ?? PL_JOB_EMPLOYMENT],
+        'work_mode' => ['Work mode', 'checks', ['On-site', 'Remote', 'Hybrid']],
+        'experience' => ['Experience', 'checks', PL_JOB_EXPERIENCE],
+    ]],
+    ['title' => 'Company & Role', 'icon' => 'fa-building', 'fields' => [
+        'company', 'designation' => ['Job title / Designation', 'text', 'designation', 'e.g. Accountant'], 'industry', 'qualification', 'specialization' => ['Skills / Specialization', 'text', 'specialization', 'e.g. Java, Nursing'],
+    ]],
+    ['title' => 'Location', 'icon' => 'fa-location-dot', 'fields' => ['country', 'state', 'district', 'city', 'area']],
+    ['title' => 'Salary & Dates', 'icon' => 'fa-indian-rupee-sign', 'fields' => [
+        'salary' => ['Monthly salary (₹)', 'range', [0, null]],
+        'posted_within' => ['Posted within', 'select', ['1' => 'Last 24 hours', '3' => 'Last 3 days', '7' => 'Last 7 days', '30' => 'Last 30 days']],
+        'registered' => ['Posted between', 'date'],
+        'closing' => ['Last date to apply between', 'date'],
+    ]],
+];
+$jbAction = '/peoplelink/first/job/job-search-results.php';
+$jbKeep = ['keyword', 'location', 'job_type', 'sort'];
+foreach (['salary_min', 'salary_max', 'posted_within'] as $k) if (is_numeric($_GET[$k] ?? null) && $_GET[$k] > 0) $filters[$k] = $_GET[$k];
+$jbArgs = [];
+$jbExtra = preg_replace('/^ AND /', '', pl_flt_sql(pl_flt_jobs(), $_GET, $jbArgs)) ?: null;
+$jbPage = max(1, (int)($_GET['page'] ?? 1));
+$_REQUEST['per'] = 20; $_REQUEST['page'] = $jbPage;
+$result = pl_jobs_list(web_ctx(), $filters, $jbExtra, $jbArgs);
 $filteredJobs = array_map('web_job_card', $result['items']);
 
 function moneyRange($min, $max) {
@@ -29,7 +58,7 @@ function moneyRange($min, $max) {
 }
 function dateLabel($date) { return $date ? date('d M Y', strtotime($date)) : ''; }
 $totalJobs = (int)$result['total'];
-$displayJobs = array_slice($filteredJobs, 0, 4);
+$displayJobs = $filteredJobs; // all 20 of this page (page numbers below)
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -148,7 +177,7 @@ $displayJobs = array_slice($filteredJobs, 0, 4);
                     <h2>Job Search Results</h2>
                     <p>Review roles that match your selected filters.</p>
                 </div>
-                <a class="btn btn-outline" href="job-search.php"><i class="fa-solid fa-sliders"></i> Edit Filters</a>
+                <a class="btn btn-outline" href="#plfPanel" data-plf-open="plfPanel"><i class="fa-solid fa-sliders"></i> Edit Filters</a>
             </div>
             <div class="summary-fields">
                 <label class="summary-field"><span>Search Keyword</span><strong><i class="fa-solid fa-magnifying-glass"></i> <?= $keyword !== '' ? h($keyword) : 'All opportunities' ?></strong></label>
@@ -164,17 +193,21 @@ $displayJobs = array_slice($filteredJobs, 0, 4);
             <input type="hidden" name="category" value="<?= h($category) ?>">
         </form>
 
+        <div class="jb-layout">
+        <?= plf_panel($jbGroups, ['action' => $jbAction, 'total' => $totalJobs, 'noun' => 'jobs', 'keep' => $jbKeep, 'community_id' => $webCid, 'title' => 'Filter Jobs']) ?>
+        <div class="jb-main">
         <div class="results-toolbar">
             <div class="results-count"><strong><?= number_format($totalJobs) ?> Jobs Found</strong><span>Opportunities picked for your search</span></div>
             <label class="sort-control">Sort By
-                <select name="sort" id="sortJobs" aria-label="Sort jobs">
-                    <option value="latest" <?= $sort==='latest'?'selected':'' ?>>Latest</option>
-                    <option value="relevant" <?= $sort==='relevant'?'selected':'' ?>>Most Relevant</option>
-                    <option value="salary_high" <?= $sort==='salary_high'?'selected':'' ?>>Salary: High to Low</option>
-                    <option value="salary_low" <?= $sort==='salary_low'?'selected':'' ?>>Salary: Low to High</option>
+                <select id="sortJobsLinks" aria-label="Sort jobs" onchange="location.href=this.value">
+                    <?php foreach (['latest' => 'Latest', 'relevant' => 'Most Relevant', 'salary_high' => 'Salary: High to Low', 'salary_low' => 'Salary: Low to High'] as $sv => $sl): ?>
+                    <option value="<?= h(plf_url($jbAction, $_GET, ['sort' => $sv === 'latest' ? null : $sv])) ?>"<?= $sort === $sv ? ' selected' : '' ?>><?= $sl ?></option>
+                    <?php endforeach; ?>
                 </select>
             </label>
+            <?= plf_toggle($jbGroups) ?>
         </div>
+        <?= plf_chips($jbGroups, $jbAction, $_GET, $jbKeep) ?>
 
         <?php if ($totalJobs > 0): ?>
         <div class="job-list" id="jobList">
@@ -209,20 +242,25 @@ $displayJobs = array_slice($filteredJobs, 0, 4);
             </article>
             <?php endforeach; ?>
         </div>
-        <?php if ($totalJobs > count($displayJobs)): ?>
-            <div class="load-more-wrap"><button class="btn btn-load" id="loadMoreJobs" type="button">Load More Jobs <i class="fa-solid fa-chevron-down"></i></button></div>
-            <script>window.peopleLinkJobResults = <?= json_encode(array_slice($filteredJobs, 4), JSON_HEX_TAG|JSON_HEX_APOS|JSON_HEX_QUOT|JSON_HEX_AMP) ?>;</script>
-        <?php endif; ?>
+        <?= plf_pager($jbAction, $jbPage, (int)$result['total_pages']) ?>
         <?php else: ?>
         <div class="empty-state">
             <div class="empty-icon"><i class="fa-solid fa-magnifying-glass"></i></div>
             <h3>No jobs found matching your search.</h3>
             <p>Try changing your keyword, location or job type to discover more opportunities.</p>
-            <div class="empty-actions"><a class="btn btn-primary" href="job-search.php"><i class="fa-solid fa-sliders"></i> Modify Filters</a><a class="btn btn-outline" href="job-search-results.php">View All Jobs</a></div>
+            <div class="empty-actions"><a class="btn btn-primary" href="#plfPanel" data-plf-open="plfPanel"><i class="fa-solid fa-sliders"></i> Modify Filters</a><a class="btn btn-outline" href="job-search-results.php">View All Jobs</a></div>
         </div>
         <?php endif; ?>
+        </div>
+        </div>
     </section>
 </main>
+<style>
+.jb-layout { display: grid; grid-template-columns: 310px minmax(0, 1fr); gap: 24px; align-items: start; margin-top: 8px; }
+.jb-main { min-width: 0; }
+.jb-main .results-toolbar { flex-wrap: wrap; gap: 12px; }
+@media (max-width: 960px) { .jb-layout { grid-template-columns: 1fr; } }
+</style>
 
     <!-- =====================================================
          MAIN FOOTER
@@ -247,7 +285,7 @@ $displayJobs = array_slice($filteredJobs, 0, 4);
                     >
 
                         <img
-                            src="images/logo.jpeg?v=plc1"
+                            src="images/logo.jpeg?v=plc2"
                             alt="PeopleLink"
                         >
 
@@ -634,6 +672,7 @@ $displayJobs = array_slice($filteredJobs, 0, 4);
          FOOTER BOTTOM
     ====================================================== -->
 
+    <?php include (is_file(__DIR__ . '/_parent_company.php') ? __DIR__ : (is_file(dirname(__DIR__) . '/_parent_company.php') ? dirname(__DIR__) : dirname(__DIR__, 3) . '/first')) . '/_parent_company.php'; /* Issue 14: parent company */ ?>
     <div class="pl-footer-bottom">
 
         <div class="pl-footer-container">

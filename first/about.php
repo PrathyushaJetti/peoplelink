@@ -36,7 +36,7 @@ $abServices = [
     <div class="ab-wrap ab-hero-grid">
         <div class="ab-hero-text">
             <nav class="ab-crumb" aria-label="Breadcrumb"><a href="index.php">Home</a> <i class="fa-solid fa-chevron-right"></i> <span>About Us</span></nav>
-            <span class="ab-eyebrow light"><i class="fa-solid fa-circle-nodes"></i> About PeopleLink Technologies</span>
+            <span class="ab-eyebrow light"><i class="fa-solid fa-circle-nodes"></i> About PeopleLink Communities</span>
             <h1>Connecting Communities Through <em>One Trusted Digital Platform</em></h1>
             <p>PeopleLink brings families, professionals, businesses and community organisations together, giving every community its own secure digital home while keeping everyone connected.</p>
             <div class="ab-hero-btns">
@@ -61,14 +61,14 @@ $abServices = [
 <section class="ab-sec">
     <div class="ab-wrap ab-split">
         <div class="ab-photo-stack">
-            <img src="https://images.unsplash.com/photo-1497366754035-f200968a6e72?auto=format&fit=crop&w=900&q=80" alt="The PeopleLink Technologies workspace" loading="lazy">
-            <div class="ab-photo-tag"><img src="images/peoplelink-logo.png?v=plc1" alt="PeopleLink"><span>PeopleLink Technologies</span></div>
+            <img src="https://images.unsplash.com/photo-1497366754035-f200968a6e72?auto=format&fit=crop&w=900&q=80" alt="The PeopleLink Communities team at work" loading="lazy">
+            <div class="ab-photo-tag"><img src="images/plc-mark.png" alt="PeopleLink Communities logo"><span>PeopleLink Communities</span></div>
         </div>
         <div>
-            <span class="ab-eyebrow"><i class="fa-solid fa-building"></i> Who We Are</span>
-            <h2>About <em>PeopleLink Technologies</em></h2>
-            <p class="ab-lead">PeopleLink Technologies builds digital platforms that help communities stay connected, organised and supportive of one another.</p>
-            <p>Our flagship platform, <strong>PeopleLink</strong>, is a multi-community digital ecosystem. Each community gets its own dedicated environment with its own members, families, leaders, services and announcements, all running on one shared, secure technology foundation.</p>
+            <span class="ab-eyebrow"><i class="fa-solid fa-layer-group"></i> Our Product</span>
+            <h2>About <em>PeopleLink Communities</em></h2>
+            <p class="ab-lead">PeopleLink Communities (PLC) is a multi-community digital platform that helps communities stay connected, organised and supportive of one another.</p>
+            <p>Each community gets its own dedicated environment with its own members, families, leaders, services and announcements, all running on one shared, secure technology foundation.</p>
             <p>From finding a life partner and building a family tree to discovering jobs, trusted professionals, local businesses and emergency help, PeopleLink brings the everyday needs of a community into one simple place on the web and on mobile.</p>
             <ul class="ab-ticks">
                 <li><i class="fa-solid fa-circle-check"></i> One account for every service</li>
@@ -76,6 +76,11 @@ $abServices = [
                 <li><i class="fa-solid fa-circle-check"></i> Verified members and families</li>
                 <li><i class="fa-solid fa-circle-check"></i> Built for India, ready for the world</li>
             </ul>
+            <!-- Issue 14: the parent company, shown separately from the product -->
+            <div class="ab-company">
+                <img src="images/plt-logo.jpeg" alt="PeopleLink Technologies Private Limited logo">
+                <div><small>Developed &amp; owned by</small><b>PeopleLink Technologies Private Limited (PLT)</b><span>PeopleLink Communities is a product of PeopleLink Technologies Private Limited.</span></div>
+            </div>
         </div>
     </div>
 </section>
@@ -306,6 +311,12 @@ $abServices = [
 .ab-photo-tag{position:absolute;right:20px;bottom:-22px;display:flex;align-items:center;gap:10px;background:#fff;padding:10px 16px;border-radius:14px;box-shadow:0 14px 30px rgba(9,43,76,.15);font-weight:800;font-size:14px}
 .ab-photo-tag img{height:36px}
 .ab-ticks{list-style:none;padding:0;margin:20px 0 0;display:grid;grid-template-columns:1fr 1fr;gap:10px 18px}
+.ab-company{display:flex;align-items:center;gap:16px;margin-top:24px;padding:14px 18px;border:1px solid var(--bd);border-left:4px solid #0d2f7a;border-radius:16px;background:#f7fafc}
+.ab-company img{width:118px;height:auto;flex:none;border-radius:10px;background:#fff;mix-blend-mode:multiply}
+.ab-company small{display:block;font-size:11px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--tx)}
+.ab-company b{display:block;font:800 16px/1.3 Manrope,Inter,sans-serif;color:var(--dk);margin:2px 0 4px}
+.ab-company span{font-size:13.5px;color:var(--tx);line-height:1.5}
+@media(max-width:480px){.ab-company{flex-direction:column;align-items:flex-start}}
 .ab-ticks li{font-weight:600;font-size:14.5px;display:flex;gap:8px;align-items:flex-start}
 .ab-ticks i{color:var(--g);margin-top:3px}
 
