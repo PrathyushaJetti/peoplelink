@@ -19,3 +19,15 @@ pl_action('payment_receipt', function ($x) {
 }, false, false);
 pl_action('payment_active_packages', fn($x) => ['packages' => pl_user_packages($x['uid'], isset(PL_PACKAGE_MODULES[$_GET['module'] ?? '']) ? $_GET['module'] : null)], false, false);
 foreach (['payment_history', 'payment_status', 'payment_receipt', 'payment_active_packages', 'payment_verify'] as $__a) pl_action_nocomm($__a);
+
+/* Issue 20: UPI QR. payment_qr_create (POST transaction_id from payment_create_order) -> show qr_image -> poll payment_qr_status until status = paid.
+   Payment is verified on the server with Razorpay (and by the qr_code.credited webhook); the app never decides that it is paid. */
+pl_action('payment_qr_create', fn($x) => pl_qr_create($x['uid'], (int)($_POST['transaction_id'] ?? 0)));
+pl_action('payment_qr_status', function ($x) {
+    $t = rows('SELECT * FROM transactions WHERE id=? AND user_id=?', [(int)($_REQUEST['transaction_id'] ?? 0), $x['uid']])[0] ?? null;
+    if (!$t) return ['error' => 'Transaction not found.', 'code' => 'NOT_FOUND', '_code' => 404];
+    $k = 'qr_check_' . $t['id']; // ask Razorpay at most every 4 seconds per transaction
+    if ($t['status'] !== 'paid' && time() - (int)($_SESSION[$k] ?? 0) >= 4) { $_SESSION[$k] = time(); return pl_qr_check($t); }
+    return pl_qr_state($t);
+}, false, false);
+foreach (['payment_qr_create', 'payment_qr_status'] as $__a) pl_action_nocomm($__a);

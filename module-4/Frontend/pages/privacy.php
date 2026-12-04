@@ -28,6 +28,15 @@ include __DIR__ . '/../components/header.php';
       <label class="mat-check"><input type="checkbox" name="notify_contacts" value="1"<?= $chk('notifyContacts') ?>><span><b>Contact requests</b></span></label>
       <label class="mat-check"><input type="checkbox" name="notify_packages" value="1"<?= $chk('notifyPackages') ?>><span><b>Package & payment</b></span></label>
       <label class="mat-check"><input type="checkbox" name="notify_profile" value="1"<?= $chk('notifyProfile') ?>><span><b>Profile approval</b></span></label>
+      <?php $ep = pl_mat_email_prefs($me); ?>
+      <h2 style="margin-top:18px" id="email"><i class="fa-solid fa-envelope"></i> Email notifications</h2>
+      <input type="hidden" name="email_form" value="1">
+      <label class="mat-check mat-email-all"><input type="checkbox" name="email_all" value="1"<?= $ep['all'] ? ' checked' : '' ?>><span><b>Send me matrimony emails</b><small>Turn off to stop all matrimony emails<?= !empty($me['email']) ? ' to ' . e($me['email']) : '' ?>.</small></span></label>
+      <div class="mat-email-list"<?= $ep['all'] ? '' : ' hidden' ?>>
+      <?php foreach (PL_MAT_EMAIL_EVENTS as $k => [$l, $help]): ?>
+        <label class="mat-check"><input type="checkbox" name="email_<?= $k ?>" value="1"<?= $ep[$k] ? ' checked' : '' ?>><span><b><?= e($l) ?></b><small><?= e($help) ?></small></span></label>
+      <?php endforeach; ?>
+      </div>
       <div class="mat-actions"><button class="mat-btn" type="submit" data-busy="Saving"><i class="fa-solid fa-floppy-disk"></i> Save settings</button></div>
     </form>
     <aside class="mat-panel"><h2><i class="fa-solid fa-ban"></i> Blocked profiles</h2><div id="blocked">Loading…</div></aside>

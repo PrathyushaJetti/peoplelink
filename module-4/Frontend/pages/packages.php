@@ -13,4 +13,5 @@ include __DIR__ . '/../components/header.php';
   <?php endif; ?>
 </div>
 <script src="https://checkout.razorpay.com/v1/checkout.js" defer></script>
+<script src="/peoplelink/first/payment/pl-pay.js?v=1" defer></script>
 <?php include __DIR__ . '/../components/footer.php'; ?>

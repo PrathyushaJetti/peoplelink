@@ -133,10 +133,14 @@ include __DIR__ . '/header.php';
           modal: { ondismiss: function () { btn.disabled = false; } }
         });
         rz.on('payment.failed', function (e) { fail((e && e.error && e.error.description) || 'Payment failed. Please try again.'); });
-        rz.open();
+        // Issue 20: "Scan UPI QR" or online checkout
+        if (window.PLPay) PLPay.open(o, { post: post, checkout: function () { rz.open(); }, onClose: function () { btn.disabled = false; },
+          onPaid: function () { document.getElementById('rfDone').hidden = false; btn.hidden = true; setTimeout(function () { location.href = next; }, 1200); } });
+        else rz.open();
       });
     }).catch(function (e) { fail(e.message || 'Payment could not be started.'); });
   });
 })();
 </script>
+<script src="pl-pay.js?v=1"></script>
 <?php include __DIR__ . '/footer.php'; ?>

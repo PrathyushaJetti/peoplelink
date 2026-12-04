@@ -57,9 +57,17 @@ pl_action('register', function ($x) {
     if (strlen($pw) < 6) return ['error' => 'Password must be at least 6 characters.', 'code' => 'VALIDATION_ERROR'];
     if (isset($_POST['confirm']) && $pw !== (string)$_POST['confirm']) return ['error' => 'Passwords do not match.', 'code' => 'VALIDATION_ERROR'];
     if (scalar('SELECT COUNT(*) FROM users WHERE email=?', [$email])) return ['error' => 'This email is already registered.', 'code' => 'EMAIL_EXISTS', '_code' => 409];
+    // Issue 20: mobile OTP (phone_otp_send first); checked when the app sends "otp" or when the admin made it required for the app
+    if (pl_signup_otp_required(true) || trim((string)($_POST['otp'] ?? '')) !== '') {
+        if (pl_phone10($phone) === '') return ['error' => 'Enter a valid 10-digit mobile number.', 'code' => 'VALIDATION_ERROR'];
+        $v = pl_phone_otp_verify($phone, (string)($_POST['otp'] ?? ''), 'signup');
+        if (!empty($v['error'])) return $v + ['_code' => 422];
+        $phone = pl_phone10($phone);
+    }
     db()->prepare('INSERT INTO users (name,email,phone,password_hash,role) VALUES (?,?,?,?,?)')->execute([mb_substr($name, 0, 120), $email, mb_substr($phone, 0, 30), password_hash($pw, PASSWORD_DEFAULT), SIGNUP_ROLE]);
     $newId = (int)db()->lastInsertId();
     pl_reg_fee_mark_new($newId); // one-time registration fee
+    admin_notify('user', 'New user registration (app)', mb_substr($name, 0, 120) . ' (' . $email . ') registered from the mobile app.', 'admin/users.php?view=' . $newId, null, 'users', $newId); // Issue 21
     $u = rows('SELECT * FROM users WHERE id=?', [$newId])[0];
     pl_auth_start($u);
     $out = pl_auth_payload($u, 'Account created.');

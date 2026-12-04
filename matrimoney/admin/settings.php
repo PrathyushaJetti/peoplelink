@@ -35,11 +35,11 @@ render_header('Settings', 'auto', $user, $comm); ?>
     <form method="post"><?= pl_csrf_field() ?><input type="hidden" name="ret" value="settings.php">
       <?php foreach ($S as $k => $def): ?><div class="mt"><?= pl_setting_control($k, $def) ?></div><?php endforeach; ?>
       <button class="btn btn-primary mt"><?= icon('fa-floppy-disk') ?> Save settings</button></form></div>
-  <div class="card"><div class="card-h"><h3>Connections (config.php)</h3></div><div class="kv one">
-    <div><span>Razorpay keys</span><b><?= RAZORPAY_KEY_ID !== '' && RAZORPAY_KEY_SECRET !== '' ? badge('approved', 'set') : badge('pending', 'not set') ?></b></div>
-    <div><span>Razorpay webhook</span><b><?= RAZORPAY_WEBHOOK_SECRET !== '' ? badge('approved', 'set') : badge('pending', 'not set') ?><br><small><?= e(DASHBOARD_URL . 'razorpay-webhook.php') ?></small></b></div>
+  <div class="card"><div class="card-h"><h3>Connections</h3><a class="btn btn-sm btn-line" href="integrations.php"><?= icon('fa-plug') ?> Payments &amp; SMS Setup</a></div><div class="kv one">
+    <div><span>Razorpay keys</span><b><?= pl_rzp_ready() ? badge('approved', 'set') : badge('pending', 'not set') ?></b></div>
+    <div><span>Razorpay webhook</span><b><?= pl_rzp_webhook_secret() !== '' ? badge('approved', 'set') : badge('pending', 'not set') ?><br><small><?= e(DASHBOARD_URL . 'razorpay-webhook.php') ?></small></b></div>
     <div><span>FCM push</span><b><?= FCM_SERVICE_ACCOUNT_FILE !== '' && is_file(FCM_SERVICE_ACCOUNT_FILE) ? badge('approved', 'ready') : badge('pending', 'not set') ?></b></div>
-    <div><span>SMS provider</span><b><?= SMS_API_URL !== '' ? badge('approved', 'set') : badge('pending', 'not set') ?></b></div>
+    <div><span>SMS provider</span><b><?= pl_sms_ready() ? badge('approved', 'set') : badge('pending', 'not set') ?></b></div>
     <div><span>Upload folder</span><b><?= is_writable(dirname(PL_FILES_DIR)) ? badge('approved', 'writable') : badge('rejected', 'not writable') ?></b></div>
   </div></div>
 </div>

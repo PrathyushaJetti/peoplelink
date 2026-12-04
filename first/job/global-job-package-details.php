@@ -843,7 +843,7 @@ if ($webUser) {
 ====================================================== -->
 
 <script src="header.js"></script>
-<?= web_js_boot() ?><script>window.P45_PACKAGE=<?= json_encode($p45Js, JSON_HEX_TAG | JSON_HEX_AMP) ?>;window.P45_CURRENT=<?= json_encode($p45Cur, JSON_HEX_TAG | JSON_HEX_AMP) ?>;</script><script src="global-job-package-details.js?v=2"></script>
+<?= web_js_boot() ?><script>window.P45_PACKAGE=<?= json_encode($p45Js, JSON_HEX_TAG | JSON_HEX_AMP) ?>;window.P45_CURRENT=<?= json_encode($p45Cur, JSON_HEX_TAG | JSON_HEX_AMP) ?>;</script><script src="/peoplelink/first/payment/pl-pay.js?v=1"></script><script src="global-job-package-details.js?v=3"></script>
 
 <script>
 document.addEventListener("DOMContentLoaded", function () {

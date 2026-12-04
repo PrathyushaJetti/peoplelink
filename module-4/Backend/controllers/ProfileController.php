@@ -104,6 +104,7 @@ pl_action('report_profile', function ($x) {
     if (scalar("SELECT COUNT(*) FROM matrimony_reports WHERE reported_profile_id=? AND reporter_user_id=? AND status='open'", [$pid, $x['uid']])) return mat_err('You have already reported this profile. Our team is reviewing it.', 'ALREADY_REPORTED', 409);
     $text = mb_substr($reason . ($details !== '' ? ' — ' . $details : ''), 0, 255);
     db()->prepare('INSERT INTO matrimony_reports (community_id, reported_profile_id, reporter_name, reporter_user_id, reason) VALUES (?,?,?,?,?)')->execute([$x['cid'], $pid, $x['user']['name'], $x['uid'], $text]);
+    admin_notify('complaint', 'Matrimony profile reported', $x['user']['name'] . ' reported profile #' . $pid . '.', 'matrimony/reports-profiles.php', (int)$x['cid'], 'matrimony_reports', (int)db()->lastInsertId()); // Issue 21
     if (!empty($_POST['also_block'])) pl_block_profile($x['uid'], $x['cid'], $pid, true);
     return ['message' => 'Report submitted. Our team will review it.' . (!empty($_POST['also_block']) ? ' The profile is also blocked.' : '')];
 });
@@ -129,12 +130,20 @@ pl_action('mat_register', function ($x) {
     if (!filter_var($email, FILTER_VALIDATE_EMAIL)) return mat_err('Please enter a valid email address.');
     if (!preg_match('/^[6-9]\d{9}$/', $phone)) return mat_err('Please enter a valid 10-digit mobile number.');
     if ($p = pl_password_problem((string)($_POST['password'] ?? ''), (string)($_POST['confirm'] ?? ''))) return mat_err($p);
+    // no community chosen yet (visitor straight from the matrimony home page): the popup asks for one
+    if (!$x['cid']) {
+        $pick = (int)($_POST['community_id'] ?? 0);
+        $c = $pick ? (rows('SELECT * FROM communities WHERE id=? AND is_active=1', [$pick])[0] ?? null) : null;
+        if (!$c) return mat_err('Please choose your community.');
+        $x['cid'] = (int)$c['id']; $x['comm'] = $c;
+    }
     $_POST['phone'] = $phone; $_POST['email'] = $email; $_POST['name'] = $name;
     $r = $__register($x);
     if (!empty($r['error'])) return $r;
     // join the community being viewed (a member account belongs to one community)
     if ($x['cid'] && ($uid = (int)($_SESSION['uid'] ?? $_SESSION['user_id'] ?? 0) ?: (int)scalar('SELECT id FROM users WHERE email=?', [$email]))) {
         db()->prepare('UPDATE users SET community_id=? WHERE id=? AND community_id IS NULL')->execute([$x['cid'], $uid]);
+        if (!empty($x['comm']['slug'])) $_SESSION['community_slug'] = $x['comm']['slug']; // the new member now browses their own community
     }
     $_SESSION['mat_signup'] = ['profile_created_by' => $forMap[$for], 'gender' => $gender, 'full_name' => $name, 'date_of_birth' => $dob,
         'religion' => $in('religion'), 'mother_tongue' => $in('mother_tongue')];
@@ -142,3 +151,4 @@ pl_action('mat_register', function ($x) {
     if (!empty($r['registration_fee_due'])) $next = PL_REG_FEE_PAGE . '?next=' . urlencode($next); // pay the one-time fee first
     return ['message' => 'Account created.', 'next' => $next];
 }, true, true);
+pl_action_nocomm('mat_register'); // the community comes from the popup when none is selected yet

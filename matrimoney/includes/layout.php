@@ -28,6 +28,7 @@ function menu_items(array $community = []): array {
             ['Payments', 'matrimony/payments.php', 'fa-credit-card'],
             ['Reported Profiles', 'matrimony/reports-profiles.php', 'fa-flag'],
             ['Notifications', 'matrimony/notifications.php', 'fa-bell'],
+            ['Email Logs', 'matrimony/email-logs.php', 'fa-envelope-circle-check'],
             ['Support Requests', 'matrimony/support.php', 'fa-headset'],
             ['Reports', 'matrimony/reports.php', 'fa-chart-line'],
         ]],
@@ -116,17 +117,21 @@ function menu_items(array $community = []): array {
             ['Pending / Failed', 'admin/transactions.php?status=created', 'fa-triangle-exclamation'],
             ['Active Packages', 'admin/transactions.php?tab=packages', 'fa-box-open'],
             ['Packages & Pricing', $m('package'), 'fa-gift'],
+            ['Daily / Monthly Reports', 'admin/payment-reports.php', 'fa-chart-column'],
         ]],
         'Notifications' => ['fa-bell', [
+            ['Admin Alerts (Bell)', 'admin/activity.php', 'fa-bell'],
             ['Send Notification', 'admin/notifications.php', 'fa-paper-plane'],
         ]],
         'Reports' => ['fa-chart-line', [
             ['Module Reports', 'admin/reports.php', 'fa-chart-line'],
             ['Reported Content', 'admin/reports.php?tab=reported', 'fa-flag', ['_reports', '']],
+            ['OTP & SMS Delivery', 'admin/sms-logs.php', 'fa-comment-sms'],
             ['Audit Log', 'admin/audit-log.php', 'fa-clock-rotate-left'],
         ]],
         'Settings' => ['fa-gear', [
             ['General Settings', 'admin/settings.php', 'fa-sliders'],
+            ['Payments & SMS Setup', 'admin/integrations.php', 'fa-plug'],
             ['Master Data (Dropdown Values)', 'admin/master-data.php', 'fa-list-check'],
         ]],
     ];
@@ -194,12 +199,23 @@ function render_header(string $title, string $active, array $user, array $commun
   <header class="top">
     <div class="top-l"><button class="menu-btn" id="menuBtn" aria-label="Menu"><?= icon('fa-bars') ?></button>
       <div><h2><?= e($title) ?></h2><div class="crumb"><?= e($community['name']) ?> › <?= e(str_replace('/', ' › ', $active ?: $title)) ?></div></div></div>
+    <div class="top-r">
+    <?php $anUnread = function_exists('pl_an_unread') ? (function () use ($user) { try { return pl_an_unread((int)$user['id']); } catch (Throwable $e) { return 0; } })() : 0; /* Issue 21: notification bell */ ?>
+    <div class="bell" id="plBell" data-feed="<?= e($root . 'admin/notify-feed.php') ?>" data-all="<?= e($root . 'admin/activity.php') ?>" data-csrf="<?= e(csrf_token()) ?>">
+      <button type="button" class="bell-btn" aria-label="Notifications<?= $anUnread ? ' (' . (int)$anUnread . ' unread)' : '' ?>" aria-haspopup="true" aria-expanded="false"><?= icon('fa-bell') ?><span class="bell-n"<?= $anUnread ? '' : ' hidden' ?>><?= $anUnread > 99 ? '99+' : (int)$anUnread ?></span></button>
+      <div class="bell-panel" hidden role="dialog" aria-label="Notifications">
+        <div class="bell-h"><b>Notifications</b><button type="button" class="bell-all">Mark all as read</button></div>
+        <div class="bell-list"><div class="bell-empty">Loading…</div></div>
+        <a class="bell-f" href="<?= e($root . 'admin/activity.php') ?>">View all notifications <?= icon('fa-arrow-right') ?></a>
+      </div>
+    </div>
     <div class="who"><span><?= e($user['name']) ?></span><div class="avatar"><?= e(strtoupper($user['name'][0])) ?></div></div>
+    </div>
   </header>
   <main class="content">
   <?php if ($flash): ?><div class="alert <?= e($flash[1]) ?>"><?= e($flash[0]) ?></div><?php endif;
 }
 
 function render_footer(): void { $root = $GLOBALS['ROOT']; ?>
-  </main></div></div><script src="<?= $root ?>assets/app.js"></script></body></html>
+  </main></div></div><script src="<?= $root ?>assets/app.js?v=<?= @filemtime(__DIR__ . "/../assets/app.js") ?: 1 ?>"></script></body></html>
 <?php }

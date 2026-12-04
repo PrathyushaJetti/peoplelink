@@ -31,6 +31,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         db()->prepare("INSERT INTO enquiries (entity, entity_id, community_id, user_id, owner_user_id, kind, name, phone, email, message, status) VALUES ('families',?,?,?,?, 'tree_request', ?,?,?,?, 'new')")
             ->execute([(int)$fam['id'], $mfCid, $mfUid, (int)$fam['user_id'], $in('contact_name', 120), $mobile, $email, implode("\n", $lines)]);
         $rid = (int)db()->lastInsertId();
+        admin_notify('member', 'New family tree request', $in('contact_name', 120) . ' sent a family tree ' . str_replace('_', ' ', (string)$type) . ' request.', 'admin/enquiries.php', $mfCid, 'enquiries', $rid); // Issue 21
         // the tree goes to review: keep the request in the family's tree information too
         $d = json_decode($fam['details'] ?? '', true) ?: [];
         $d['tree_info']['last_request'] = ['id' => $rid, 'type' => $type, 'at' => date('c')]; $d['tree_submitted_at'] = date('c');

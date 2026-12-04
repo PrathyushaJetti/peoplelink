@@ -21,6 +21,7 @@ $suIntro = $suJoin ? trim(preg_replace('/\s+/', ' ', (string)$suJoin['about'])) 
 if ($suIntro !== '' && mb_strlen($suIntro) > 170) $suIntro = rtrim(mb_substr($suIntro, 0, 170)) . '…';
 if ($suJoin && $suIntro === '') $suIntro = 'Connect with families, members, opportunities and services of the ' . $suJoin['name'] . ' community on PeopleLink.';
 $suChange = FRONTEND_URL . 'community-page.php?join=1';
+$suOtp = pl_signup_otp_required(); // Issue 20: the mobile number is verified with an SMS OTP before the account is made
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_check();
     $name = trim($_POST['name'] ?? ''); $email = strtolower(trim($_POST['email'] ?? ''));
@@ -35,6 +36,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     else {
         $chk = db()->prepare('SELECT id FROM users WHERE email = ?'); $chk->execute([$email]);
         if ($chk->fetch()) $error = 'This email is already registered. Please login, or use Forgot password.';
+        elseif ($suOtp && !empty($otpErr = pl_phone_otp_verify($phone, (string)($_POST['otp'] ?? ''), 'signup')['error'] ?? null)) $error = $otpErr;
         else {
             // the account belongs to the chosen community; the sub-community is kept with the account until the member profile is saved
             $isMember = SIGNUP_ROLE === 'member';
@@ -42,6 +44,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 ->execute([$name, $email, $phone, password_hash($pw, PASSWORD_DEFAULT), SIGNUP_ROLE, $isMember ? (int)$suComm['id'] : null, json_encode($suSub !== '' ? ['sub_community' => $suSub] : [], JSON_UNESCAPED_UNICODE)]);
             $newId = (int)db()->lastInsertId();
             if ($isMember) pl_reg_fee_mark_new($newId); // registration completes after the one-time fee
+            admin_notify('user', 'New user registration', $name . ' (' . $email . ') joined the ' . $suComm['name'] . ' community.', 'admin/users.php?view=' . $newId, (int)$suComm['id'], 'users', $newId); // Issue 21
             if ($suSub !== '') pl_master_learn(['sub_community' => $suSub], (int)$suComm['id'], $newId); // reused by the next member
             pl_session_login(['id' => $newId, 'role' => SIGNUP_ROLE]);
             if ($isMember) $_SESSION['community_slug'] = $suComm['slug'];
@@ -72,7 +75,8 @@ $pageTitle = $suJoin ? 'Join the ' . $suJoin['name'] . ' Family' : 'Sign up'; in
 <form method="post" id="signupForm"><input type="hidden" name="csrf" value="<?= csrf_token() ?>"><input type="hidden" name="next" value="<?= e($next) ?>"><?php if ($suJoin): ?><input type="hidden" name="c" value="<?= e($suJoin['slug']) ?>"><?php endif; ?>
   <div class="su-grid"><!-- two fields per row on large screens, one per row on tablets and phones -->
   <div class="su-f"><label for="suName">Full name</label><input name="name" id="suName" required maxlength="100" autocomplete="name" value="<?= e($_POST['name'] ?? '') ?>"></div>
-  <div class="su-f"><label for="suPhone">Mobile number</label><input type="tel" name="phone" id="suPhone" required inputmode="numeric" maxlength="10" pattern="[6-9][0-9]{9}" placeholder="10-digit mobile number" title="10-digit mobile number" autocomplete="tel" value="<?= e($_POST['phone'] ?? '') ?>"></div>
+  <div class="su-f"><label for="suPhone">Mobile number</label><?php if ($suOtp): ?><div class="su-otp-row"><?php endif; ?><input type="tel" name="phone" id="suPhone" required inputmode="numeric" maxlength="10" pattern="[6-9][0-9]{9}" placeholder="10-digit mobile number" title="10-digit mobile number" autocomplete="tel" value="<?= e($_POST['phone'] ?? '') ?>"><?php if ($suOtp): ?><button type="button" class="su-otp-btn" id="suOtpSend">Send OTP</button></div><?php endif; ?></div>
+  <?php if ($suOtp): ?><div class="su-f su-wide su-otp" id="suOtpBox"<?= !empty($_POST['otp']) || pl_phone_verified((string)($_POST['phone'] ?? '')) ? '' : ' hidden' ?>><label for="suOtp">Enter the OTP sent to your mobile</label><input name="otp" id="suOtp" inputmode="numeric" maxlength="6" pattern="[0-9]{6}" autocomplete="one-time-code" placeholder="6-digit OTP" value="<?= e($_POST['otp'] ?? '') ?>"><small class="auth-hint" id="suOtpMsg">The OTP is valid for 10 minutes.</small></div><?php endif; ?>
   <div class="su-f su-wide"><label for="suEmail">Email</label><input type="email" name="email" id="suEmail" required autocomplete="email" value="<?= e($_POST['email'] ?? '') ?>"></div>
   <?php if ($suJoin): /* community already chosen: no need to pick it again */ ?>
   <input type="hidden" name="community_id" id="suComm" value="<?= (int)$suJoin['id'] ?>">
@@ -105,7 +109,7 @@ $pageTitle = $suJoin ? 'Join the ' . $suJoin['name'] . ' Family' : 'Sign up'; in
 .su-comm-change:hover{background:#eef5fc}
 @media(max-width:560px){.su-comm{grid-template-columns:auto 1fr}.su-comm-change{grid-column:1/-1;justify-self:start}}
 </style>
-<style>.su-fee{border:1px solid #d7e6f3;border-radius:14px;overflow:hidden;margin:0 0 18px}.su-fee-top{display:flex;align-items:center;gap:12px;padding:10px 14px;background:linear-gradient(120deg,#07579D,#1689CF);color:#fff}.su-fee-amt{font:800 1.6rem Manrope,Inter,sans-serif;line-height:1}.su-fee-top b{display:block;font-size:.92rem}.su-fee-top small{display:block;font-size:.76rem;opacity:.9}.su-fee-free{padding:10px 14px;background:#f2fbf6}.su-free-tag{display:inline-flex;align-items:center;gap:6px;background:#1fa37a;color:#fff;border-radius:20px;padding:3px 10px;font-size:.74rem;font-weight:700}.su-fee-free ul{list-style:none;margin:8px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:6px}.su-fee-free li{font-size:.78rem;color:#13563f;background:#fff;border:1px solid #cdeedd;border-radius:20px;padding:3px 9px}.su-fee-free li i{color:#1fa37a;margin-right:3px}@media (min-width:1180px){.auth-card:has(#signupForm){max-width:600px}.su-grid{display:grid;grid-template-columns:1fr 1fr;column-gap:16px;align-items:start}.su-wide{grid-column:1/-1}}.su-f select,.su-f input{width:100%}.auth-opt{font-weight:400;color:#64748b;font-size:.85em}select#suComm{width:100%}.auth-hint{display:block;margin:6px 0 12px;color:#64748b;font-size:.82rem}.auth-hint.bad{color:#c0264f}.auth-hint.ok{color:#15803d}</style>
+<style>.su-fee{border:1px solid #d7e6f3;border-radius:14px;overflow:hidden;margin:0 0 18px}.su-fee-top{display:flex;align-items:center;gap:12px;padding:10px 14px;background:linear-gradient(120deg,#07579D,#1689CF);color:#fff}.su-fee-amt{font:800 1.6rem Manrope,Inter,sans-serif;line-height:1}.su-fee-top b{display:block;font-size:.92rem}.su-fee-top small{display:block;font-size:.76rem;opacity:.9}.su-fee-free{padding:10px 14px;background:#f2fbf6}.su-free-tag{display:inline-flex;align-items:center;gap:6px;background:#1fa37a;color:#fff;border-radius:20px;padding:3px 10px;font-size:.74rem;font-weight:700}.su-fee-free ul{list-style:none;margin:8px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:6px}.su-fee-free li{font-size:.78rem;color:#13563f;background:#fff;border:1px solid #cdeedd;border-radius:20px;padding:3px 9px}.su-fee-free li i{color:#1fa37a;margin-right:3px}@media (min-width:1180px){.auth-card:has(#signupForm){max-width:600px}.su-grid{display:grid;grid-template-columns:1fr 1fr;column-gap:16px;align-items:start}.su-wide{grid-column:1/-1}}.su-f select,.su-f input{width:100%}.auth-opt{font-weight:400;color:#64748b;font-size:.85em}select#suComm{width:100%}.auth-hint{display:block;margin:6px 0 12px;color:#64748b;font-size:.82rem}.auth-hint.bad{color:#c0264f}.auth-hint.ok{color:#15803d}.su-otp-row{display:flex;gap:8px}.su-otp-row input{flex:1;min-width:0}.su-otp-btn{flex:none;border:1px solid var(--blue,#07579D);background:#fff;color:var(--blue,#07579D);font-weight:700;border-radius:10px;padding:0 14px;cursor:pointer;white-space:nowrap}.su-otp-btn:disabled{opacity:.6;cursor:default}.su-otp input{letter-spacing:.3em;font-weight:700}</style>
 <script>
 (function () {
   var f = document.getElementById('signupForm'); if (!f) return;
@@ -126,6 +130,26 @@ $pageTitle = $suJoin ? 'Join the ' . $suJoin['name'] . ' Family' : 'Sign up'; in
     f.sub_community.placeholder = f.community_id.value ? (list.length ? 'Type or choose your sub-community' : 'Type your sub-community') : 'Select your community first';
   }
   if (f.community_id.tagName === 'SELECT') f.community_id.addEventListener('change', fillSubs); fillSubs();
+  // Issue 20: Send OTP / Resend OTP (30 s wait), 10-minute validity
+  var send = document.getElementById('suOtpSend'); if (!send) return;
+  var box = document.getElementById('suOtpBox'), om = document.getElementById('suOtpMsg'), timer = null;
+  var api = <?= json_encode(DASHBOARD_URL . 'api.php') ?>, csrf = <?= json_encode(csrf_token()) ?>;
+  function note(t, cls) { om.textContent = t; om.className = 'auth-hint' + (cls ? ' ' + cls : ''); }
+  function wait(s) { clearInterval(timer); send.disabled = true; (function tick() { send.textContent = 'Resend in ' + s + 's'; if (s-- <= 0) { clearInterval(timer); send.disabled = false; send.textContent = 'Resend OTP'; } })(); timer = setInterval(function () { if (s <= 0) { clearInterval(timer); send.disabled = false; send.textContent = 'Resend OTP'; return; } send.textContent = 'Resend in ' + (s--) + 's'; }, 1000); }
+  send.addEventListener('click', function () {
+    if (!/^[6-9][0-9]{9}$/.test(f.phone.value)) { f.phone.reportValidity(); return; }
+    send.disabled = true; send.textContent = 'Sending…';
+    var fd = new FormData(); fd.set('action', 'phone_otp_send'); fd.set('csrf', csrf); fd.set('phone', f.phone.value);
+    fetch(api, { method: 'POST', body: fd, credentials: 'same-origin', headers: { Accept: 'application/json' } }).then(function (r) { return r.json(); }).catch(function () { return { ok: false, error: 'Network error. Please try again.' }; }).then(function (r) {
+      box.hidden = false;
+      if (!r || r.ok === false || r.error) { note((r && r.error) || 'The OTP could not be sent.', 'bad'); if (r && r.wait) wait(r.wait); else { send.disabled = false; send.textContent = 'Send OTP'; } return; }
+      note('OTP sent to ' + r.to + '. It is valid for 10 minutes.' + (r.dev_code ? ' (Test code on this computer: ' + r.dev_code + ')' : ''), 'ok');
+      f.otp.focus(); wait(r.wait || 30);
+    });
+  });
+  f.phone.addEventListener('change', function () { f.otp.value = ''; });
+  f.otp.addEventListener('input', function () { this.value = this.value.replace(/\D/g, '').slice(0, 6); });
+  f.addEventListener('submit', function (e) { if (!/^[0-9]{6}$/.test(f.otp.value)) { e.preventDefault(); box.hidden = false; note(send.textContent === 'Send OTP' ? 'Tap "Send OTP" to verify your mobile number.' : 'Enter the 6-digit OTP sent to your mobile.', 'bad'); f.otp.focus(); } });
 })();
 </script>
 <?php include __DIR__ . '/includes/auth_bottom.php';

@@ -35,7 +35,8 @@
         "<select name='yy' aria-label='Year'>" + opts(range(yNow - 70, yNow - 18).reverse().map((y) => [String(y), y]), "Year") + "</select></div></div>" +
       // step 3
       "<div class='ms-step' data-step='3' hidden><b class='ms-q'>Religion</b><div class='ml-row'><select name='religion'>" + opts(["Hindu", "Muslim", "Christian", "Sikh", "Jain", "Buddhist", "Other"].map((r) => [r, r]), "Select religion").replace("value='Hindu'", "value='Hindu' selected") + "</select></div>" +
-        "<b class='ms-q'>Community</b><div class='ml-row'><input value='" + esc(M.community ? M.community.name : "You can choose after signing up") + "' disabled></div>" +
+        "<b class='ms-q'>Community</b><div class='ml-row'>" + (M.community ? "<input value='" + esc(M.community.name) + "' disabled>"
+          : "<select name='community_id' aria-label='Community'><option value=''>Loading communities…</option></select>") + "</div>" +
         "<b class='ms-q'>Mother tongue</b><div class='ml-row'><select name='mother_tongue'>" + opts(["Telugu", "Hindi", "Tamil", "Kannada", "Malayalam", "Marathi", "Urdu", "English", "Other"].map((r) => [r, r]), "Select mother tongue") + "</select></div></div>" +
       // step 4
       "<div class='ms-step' data-step='4' hidden><b class='ms-q'>Mobile number</b><div class='ml-row'><span class='ml-cc'>+91</span><input name='phone' type='tel' inputmode='numeric' maxlength='10' autocomplete='tel-national' placeholder='Mobile no.'></div>" +
@@ -75,6 +76,17 @@
       this.innerHTML = "<i class='fa-regular fa-eye" + (on ? "-slash" : "") + "'></i>";
     });
     f.phone.addEventListener("input", () => (f.phone.value = f.phone.value.replace(/\D/g, "").slice(0, 10)));
+    // no community selected yet: let the visitor pick one (list from the API, A to Z)
+    if (f.community_id) {
+      const sel = f.community_id;
+      const load = () => fetch(M.api + (M.api.includes("?") ? "&" : "?") + "action=communities", { credentials: "same-origin", headers: { Accept: "application/json" } })
+        .then((r) => r.json()).then((d) => {
+          const list = ((d && d.communities) || []).slice().sort((a, b) => String(a.name).localeCompare(String(b.name)));
+          if (!list.length) throw new Error("empty");
+          sel.innerHTML = opts(list.map((c) => [c.id, c.name]), "Select your community");
+        }).catch(() => { sel.innerHTML = "<option value=''>Could not load communities - tap to retry</option>"; sel.addEventListener("focus", load, { once: true }); });
+      load();
+    }
 
     function check(n) {
       if (n === 1) { if (!data.profile_for) return "Please choose who this profile is for."; if (!data.gender) return "Please choose the gender."; }
@@ -86,7 +98,11 @@
         const age = (Date.now() - d.getTime()) / (365.25 * 864e5);
         if (age < 18) return "The person must be at least 18 years old.";
       }
-      if (n === 3) { if (!f.religion.value) return "Please choose the religion."; if (!f.mother_tongue.value) return "Please choose the mother tongue."; }
+      if (n === 3) {
+        if (!f.religion.value) return "Please choose the religion.";
+        if (f.community_id && !f.community_id.value) return "Please choose your community.";
+        if (!f.mother_tongue.value) return "Please choose the mother tongue.";
+      }
       if (n === 4) {
         if (!/^[6-9]\d{9}$/.test(f.phone.value)) return "Enter a valid 10-digit mobile number.";
         if (!/^\S+@\S+\.\S+$/.test(f.email.value.trim())) return "Enter a valid email address.";
@@ -114,6 +130,7 @@
       fd.set("action", "mat_register"); fd.set("csrf", M.csrf || "");
       fd.set("profile_for", data.profile_for); fd.set("gender", data.gender); fd.set("name", f.name.value.trim());
       fd.set("dob", f.yy.value + "-" + f.mm.value + "-" + f.dd.value); fd.set("religion", f.religion.value); fd.set("mother_tongue", f.mother_tongue.value);
+      if (f.community_id) fd.set("community_id", f.community_id.value);
       fd.set("phone", f.phone.value); fd.set("email", f.email.value.trim()); fd.set("password", f.password.value); fd.set("confirm", f.confirm.value);
       const btn = box.querySelector(".ms-next"); btn.disabled = true; btn.textContent = "Creating account…";
       let r;
