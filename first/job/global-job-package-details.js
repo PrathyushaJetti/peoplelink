@@ -289,7 +289,14 @@ document.addEventListener("DOMContentLoaded", function () {
                 modal: { ondismiss: function () { setBusy(false); } }
             });
             rz.on("payment.failed", function (e) { alert((e && e.error && e.error.description) || "Payment failed. Please try again."); });
-            rz.open();
+            // Issue 20: "Scan UPI QR" or online checkout
+            if (window.PLPay) PLPay.open(order, { post: PL.post, checkout: function () { rz.open(); },
+                onPaid: function (v) {
+                    const today = new Date(); const exp = new Date(); exp.setDate(exp.getDate() + Number(selectedPackage.validity || 0));
+                    window.showVerifiedPackageSuccess({ verified: true, transactionId: v.txn_code || order.txn_code, packageName: selectedPackage.name,
+                        amountPaid: selectedPackage.price, activationDate: formatDate(today), expiryDate: formatDate(exp), postsAvailable: selectedPackage.posts });
+                } });
+            else rz.open();
         } catch (err) {
             if (err && err.message !== "login") alert(err.message || "Payment could not be started.");
         } finally { setBusy(false); }

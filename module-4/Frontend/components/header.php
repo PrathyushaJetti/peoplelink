@@ -27,7 +27,7 @@ elseif (!$me) $__menu['me'] = ['profile-form.php?first=1', 'fa-user-plus', 'Crea
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
 <link rel="stylesheet" href="<?= $F ?>header.css?v=8">
 <link rel="stylesheet" href="<?= $F ?>footer.css">
-<link rel="stylesheet" href="../css/matrimony.css?v=26">
+<link rel="stylesheet" href="../css/matrimony.css?v=28">
 <script>
 window.MAT = <?= json_encode([
     'api' => DASHBOARD_URL . 'api.php',

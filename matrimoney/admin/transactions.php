@@ -63,7 +63,7 @@ if ($tab === 'txn'):
 <div class="tabs anim"><a class="on" href="transactions.php">Transactions</a><a href="transactions.php?tab=packages">Active packages</a><a href="manage.php?e=package">Packages & pricing</a></div>
 <div class="tabs anim"><?php foreach (['' => 'All', 'paid' => 'Successful', 'created' => 'Pending', 'failed' => 'Failed', 'refunded' => 'Refunded'] as $s => $l): ?><a class="<?= $status === $s ? 'on' : '' ?>" href="<?= e(pl_url($keep + ['status' => $s], 'transactions.php')) ?>"><?= $l ?></a><?php endforeach; ?></div>
 <div class="card anim">
-  <?php if (RAZORPAY_KEY_ID === ''): ?><div class="alert error">Razorpay keys are not set yet — add RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET and RAZORPAY_WEBHOOK_SECRET in config.php.</div><?php endif; ?>
+  <?php if (!pl_rzp_ready()): ?><div class="alert error">Razorpay keys are not set yet — add them in <a class="lnk" href="integrations.php">Settings › Payments &amp; SMS Setup</a>.</div><?php endif; ?>
   <form class="toolbar" method="get"><input type="hidden" name="status" value="<?= e($status) ?>"><input class="grow" name="q" value="<?= e($q) ?>" placeholder="Transaction ID, Razorpay order / payment ID, user">
     <select name="module"><option value="">All modules</option><?php foreach (PL_PACKAGE_MODULES as $k => $l): ?><option value="<?= $k ?>" <?= $mod === $k ? 'selected' : '' ?>><?= e($l) ?></option><?php endforeach; ?></select>
     <?= pl_community_select('cf', $cf === '' ? (string)$cid : $cf, true) ?><button class="btn btn-primary"><?= icon('fa-magnifying-glass') ?> Search</button></form>

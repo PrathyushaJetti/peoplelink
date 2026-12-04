@@ -19,7 +19,7 @@ function pay_retry_url(?string $k): string {
         'marketplace' => '/peoplelink/first/marketplace/marketplace-home.php', 'events' => '/peoplelink/first/events-ads.php', 'ads' => '/peoplelink/first/events-ads.php',
         'directory' => '/peoplelink/first/professional-and-business-directory.php'][$k ?? ''] ?? '/peoplelink/first/index.php';
 }
-function pay_method(?string $m): string { return ['upi' => 'UPI', 'card' => 'Card', 'netbanking' => 'Net Banking', 'wallet' => 'Wallet', 'emi' => 'EMI'][strtolower((string)$m)] ?? ($m ? ucfirst($m) : '—'); }
+function pay_method(?string $m): string { return ['upi' => 'UPI', 'upi_qr' => 'UPI QR', 'card' => 'Card', 'netbanking' => 'Net Banking', 'wallet' => 'Wallet', 'emi' => 'EMI'][strtolower((string)$m)] ?? ($m ? ucfirst($m) : '—'); }
 /* one transaction in the shape of the design arrays */
 function pay_row(array $t, string $userName): array {
     return ['db_id' => (int)$t['id'], 'id' => $t['txn_code'] ?: 'TXN-' . $t['id'], 'user' => $userName, 'module' => pay_module($t['module_key']), 'package' => $t['package_name'] ?: '—',

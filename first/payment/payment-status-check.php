@@ -18,7 +18,7 @@ $t = rows('SELECT * FROM transactions WHERE user_id=? AND (txn_code=? OR razorpa
 if (!$t) $out(404, ['error' => 'Transaction not found.']);
 
 // ask Razorpay again for unfinished payments, at most every 15 seconds per user
-if (in_array($t['status'], ['created', 'pending'], true) && RAZORPAY_KEY_ID !== '' && (time() - (int)($_SESSION['pay_check_at'] ?? 0)) >= 15) {
+if (in_array($t['status'], ['created', 'pending'], true) && pl_rzp_ready() && (time() - (int)($_SESSION['pay_check_at'] ?? 0)) >= 15) {
     $_SESSION['pay_check_at'] = time();
     try { pl_txn_reconcile($t); } catch (Throwable $e) { error_log('PL pay check: ' . $e->getMessage()); }
     $t = pl_txn($t['id']);

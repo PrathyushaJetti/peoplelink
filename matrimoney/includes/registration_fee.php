@@ -40,7 +40,7 @@ function pl_reg_fee_amount(): float { $p = pl_reg_fee_package(); return $p && (f
 
 /* collecting the fee right now? (Razorpay keys set + admin setting on + package active) */
 function pl_reg_fee_on(): bool {
-    if (!defined('RAZORPAY_KEY_ID') || RAZORPAY_KEY_ID === '' || RAZORPAY_KEY_SECRET === '') return false;
+    if (!pl_rzp_ready()) return false;
     if (!pl_setting('registration_fee_enabled')) return false;
     $p = pl_reg_fee_package();
     return $p && (int)$p['is_active'] === 1 && (float)$p['price'] > 0;
@@ -77,5 +77,5 @@ function pl_registration_gate(?array $u): void {
 /* API: what an unpaid new member may still call (account, session and paying the fee) */
 const PL_REG_FEE_API_OPEN = ['session', 'logout', 'login', 'register', 'communities', 'community_select', 'community_selected', 'community_details',
     'payment_create_order', 'payment_verify', 'payment_status', 'payment_receipt', 'payment_history', 'registration_fee', 'save_device_token', 'remove_device_token',
-    'change_password', 'forgot_password', 'reset_password', 'login_otp', 'resend_otp', 'verify_otp'];
+    'change_password', 'forgot_password', 'reset_password', 'login_otp', 'resend_otp', 'verify_otp', 'payment_qr_create', 'payment_qr_status', 'phone_otp_send', 'phone_otp_verify'];
 

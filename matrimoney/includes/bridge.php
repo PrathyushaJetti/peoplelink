@@ -151,6 +151,8 @@ function pl_create_profile(int $uid, int $cid, array $in): array {
     $id = (int)db()->lastInsertId();
     db()->prepare('UPDATE matrimony_profiles SET profile_code=? WHERE id=?')->execute(['PL-MAT-' . (1000 + $id), $id]);
     notify($cid, 'Profile submitted', $c['full_name'] . ' — your matrimony profile is submitted and waiting for approval.', 'approval', 'profile:' . $id);
+    pl_mat_email_registered($id); // Issue 18
+    admin_notify('matrimony', 'New matrimony profile waiting for approval', $c['full_name'] . ' (PL-MAT-' . (1000 + $id) . ', ' . ($c['gender'] ?? '') . ') registered a matrimony profile.', 'matrimony/profiles.php?status=pending&q=' . urlencode('PL-MAT-' . (1000 + $id)), $cid, 'matrimony_profiles', $id); // Issue 21
     if (!empty($in['partner_age_min']) || !empty($in['partner_education']) || !empty($in['partner_location']) || !empty($in['other_preferences'])) pl_save_prefs($uid, $cid, $in);
     return ['id' => $id, 'profile_code' => 'PL-MAT-' . (1000 + $id), 'message' => 'Profile submitted for approval.'];
 }
@@ -166,6 +168,7 @@ function pl_update_profile(int $uid, int $cid, array $in): array {
     $set = implode(',', array_map(fn($k) => "$k=?", array_keys($c)));
     $status = $p['status'] === 'approved' ? ", status='pending'" : '';
     db()->prepare("UPDATE matrimony_profiles SET $set$status WHERE id=?")->execute(array_merge(array_values($c), [$p['id']]));
+    admin_notify('update', $status ? 'Matrimony profile changed — needs re-approval' : 'Matrimony profile updated', $p['full_name'] . ' (' . $p['profile_code'] . ') updated the matrimony profile.', 'matrimony/profiles.php?' . ($status ? 'status=pending&' : '') . 'q=' . urlencode($p['profile_code']), $cid, 'matrimony_profiles', (int)$p['id'], 1800); // Issue 21
     if (!empty($in['partner_age_min']) || !empty($in['partner_education']) || !empty($in['partner_location']) || !empty($in['other_preferences'])) pl_save_prefs($uid, $cid, $in);
     return ['id' => (int)$p['id'], 'message' => $status ? 'Profile updated and sent for re-approval.' : 'Profile updated.'];
 }
@@ -276,6 +279,7 @@ function pl_add_photos(int $uid, int $cid, array $files): array {
         db()->prepare("INSERT INTO matrimony_photos (profile_id,image_url,status,is_primary) VALUES (?,?, 'pending', ?)")->execute([$p['id'], PL_UPLOAD_URL . $name, $primary]);
         $added++;
     }
+    if ($added) admin_notify('matrimony', 'Matrimony photo' . ($added > 1 ? 's' : '') . ' waiting for approval', $p['full_name'] . ' (' . $p['profile_code'] . ') uploaded ' . $added . ' photo' . ($added > 1 ? 's' : '') . '.', 'matrimony/photo-approval.php', (int)$p['community_id'], 'matrimony_photos', (int)$p['id'], 300); // Issue 21
     return ['message' => $added . ' photo' . ($added === 1 ? '' : 's') . ' uploaded for approval.', 'added' => $added, 'photos' => pl_photos((int)$p['id'], false)];
 }
 
@@ -486,6 +490,7 @@ function pl_report(array $user, int $cid, int $profileId, string $reason): array
     if ($reason === '') return ['error' => 'Please enter a reason.'];
     if (!scalar('SELECT COUNT(*) FROM matrimony_profiles WHERE id=? AND community_id=?', [$profileId, $cid])) return ['error' => 'Profile not found.'];
     db()->prepare('INSERT INTO matrimony_reports (community_id,reported_profile_id,reporter_name,reason) VALUES (?,?,?,?)')->execute([$cid, $profileId, $user['name'], $reason]);
+    admin_notify('complaint', 'Matrimony profile reported', $user['name'] . ' reported profile #' . $profileId . ': ' . mb_substr($reason, 0, 200), 'matrimony/reports-profiles.php', $cid, 'matrimony_reports', (int)db()->lastInsertId()); // Issue 21
     return ['message' => 'Report submitted. Our team will review it.'];
 }
 
@@ -519,6 +524,10 @@ function pl_save_mat_privacy(int $uid, int $cid, array $in): array {
     foreach (['receiveInterests' => 'receive_interests', 'allowContactRequests' => 'allow_contact_requests', 'profileRecommendations' => 'profile_recommendations',
         'notifyInterests' => 'notify_interests', 'notifyContacts' => 'notify_contacts', 'notifyPackages' => 'notify_packages', 'notifyProfile' => 'notify_profile'] as $k => $f) $priv[$k] = !empty($in[$f]);
     $d = pl_details($p); $d['privacy'] = $priv;
+    if (!empty($in['email_form'])) { // Issue 18: email notification settings, saved with the privacy form
+        $d['email_prefs'] = ['all' => !empty($in['email_all'])];
+        foreach (PL_MAT_EMAIL_EVENTS as $k => $_) $d['email_prefs'][$k] = !empty($in['email_' . $k]);
+    }
     db()->prepare('UPDATE matrimony_profiles SET details=?, is_active=? WHERE id=?')->execute([json_encode($d, JSON_UNESCAPED_UNICODE), $vis === 'visible' ? 1 : 0, $p['id']]);
     return ['message' => 'Privacy settings saved.' . ($vis === 'visible' ? '' : ' Your profile is now hidden from other members.'), 'privacy' => $priv];
 }
@@ -576,6 +585,7 @@ function pl_support_request(array $user, ?int $cid, array $in): array {
     db()->prepare('INSERT INTO matrimony_support (community_id,user_id,title,category,assistance_type,contact_name,phone,email,location,required_by,visibility,description,data) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)')
         ->execute([$cid, $user['id'], $title, $d['support_category'] ?? '', $d['assistance_type'] ?? '', $d['contact_name'] ?? $user['name'], $d['phone'] ?? '', $d['email'] ?? '', $d['location'] ?? '', $req, $d['visibility'] ?? '', $desc, json_encode($d, JSON_UNESCAPED_UNICODE)]);
     $id = (int)db()->lastInsertId();
+    admin_notify('support', 'New support request PLM-SUP-' . (10000 + $id), $user['name'] . ': ' . $title . (!empty($d['support_category']) ? ' (' . $d['support_category'] . ')' : '') . '.', 'matrimony/support.php', $cid, 'matrimony_support', $id); // Issue 21
     return ['message' => 'Support request submitted. Your ticket number is PLM-SUP-' . (10000 + $id) . '.', 'request_id' => $id, 'ticket' => 'PLM-SUP-' . (10000 + $id)];
 }
 
@@ -644,6 +654,9 @@ require_once __DIR__ . '/modules.php';
 require_once __DIR__ . '/registration_fee.php';
 require_once __DIR__ . '/master_data.php';
 require_once __DIR__ . '/filters.php'; // Issue 16: advanced filters shared by every search
+require_once __DIR__ . '/mat_email.php'; // Issue 18: automatic matrimony emails + delivery log
+require_once __DIR__ . '/integrations.php';
+require_once __DIR__ . '/admin_notify.php'; // Issue 21: admin notification bell // Issue 20: Razorpay / SMS (Airtel DLT) credentials, SMS log, mobile OTP
 require_once __DIR__ . '/migrations.php';
 require_once __DIR__ . '/community_icons.php';
 require_once __DIR__ . '/login_otp.php'; // OTP login by email / mobile

@@ -12,6 +12,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     } elseif ($act === 'toggle' && $id) {
         db()->prepare('UPDATE matrimony_packages SET is_active = 1 - is_active WHERE id=? AND community_id=?')->execute([$id, $cid]); flash('Package status changed');
     }
+    // Issue 18: a new / changed active plan is emailed to the community's members (once per name + price + validity)
+    $pid = $act === 'save' && !$id ? (int)db()->lastInsertId() : $id;
+    if ($pid && in_array($act, ['save', 'toggle'], true) && ($pk = rows('SELECT * FROM matrimony_packages WHERE id=? AND community_id=?', [$pid, $cid])[0] ?? null))
+        pl_mat_email_offer(['id' => 'm' . $pk['id'], 'visibility_type' => 'community'] + $pk);
     back();
 }
 $list = rows('SELECT pk.*, (SELECT COUNT(*) FROM matrimony_payments py WHERE py.package_id=pk.id AND py.status=\'paid\') sold FROM matrimony_packages pk WHERE community_id=? ORDER BY price', [$cid]);

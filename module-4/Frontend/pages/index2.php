@@ -139,7 +139,7 @@ include __DIR__ . '/../components/header.php';
   <!-- About -->
   <section class="mh-about">
     <h2>About PeopleLink Matrimony</h2>
-    <p>PeopleLink Matrimony is a community-first matchmaking service from PeopleLink Technologies. Instead of searching across millions of unrelated profiles, members meet people from their own community, where family values, traditions and native places are understood and respected.</p>
+    <p>PeopleLink Matrimony is a community-first matchmaking service. Instead of searching across millions of unrelated profiles, members meet people from their own community, where family values, traditions and native places are understood and respected.</p>
     <p>Every profile is reviewed by our team, photos stay private until you choose to share them, and contact details are exchanged only when both sides agree. Families can stay involved at every step — from creating the profile to linking it with the PeopleLink family profile and family tree.</p>
     <p>Create your profile free today, explore matches in <?= e($mhCommName) ?>, and take the first step towards a meaningful relationship.</p>
   </section>

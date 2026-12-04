@@ -14,7 +14,7 @@ const PL_OTP_MAX_TRIES = 5;
 const PL_OTP_RESEND_SECONDS = 30;
 
 /* SMS is available once the provider URL is set in config.php (SMS_API_URL) */
-function pl_otp_sms_ready(): bool { return defined('SMS_API_URL') && SMS_API_URL !== ''; }
+function pl_otp_sms_ready(): bool { return pl_sms_ready(); } // Issue 20: Airtel DLT / SMS settings (includes/integrations.php)
 
 /* 'email' + address or 'mobile' + 10-digit number -> ['user'=>row|null] or ['error'=>...] */
 function pl_otp_find_user(string $type, string $value): array {
@@ -59,10 +59,8 @@ function pl_otp_send(string $type, string $value): array {
             ->execute([(int)$u['id'], $type === 'mobile' ? 'sms' : 'email', password_hash($code, PASSWORD_DEFAULT), $ip]);
         $msg = "$code is your PeopleLink login code. It is valid for " . PL_OTP_MINUTES . " minutes. Do not share it with anyone.";
         if ($type === 'mobile') {
-            if (pl_otp_sms_ready()) {
-                $ch = curl_init(str_replace(['{phone}', '{message}'], [rawurlencode('91' . $f['value']), rawurlencode($msg)], SMS_API_URL));
-                curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 8]); curl_exec($ch); curl_close($ch);
-            }
+            // DLT template "otp_login"; the send is logged (Admin > Reports > OTP & SMS Delivery) without the code
+            if (pl_otp_sms_ready()) pl_sms_send($f['value'], 'otp_login', [$code], (int)$u['id'], $code);
         } else {
             @mail($u['email'], 'Your PeopleLink login code: ' . $code, "Hello {$u['name']},\n\n$msg\n\nIf you did not try to log in, you can ignore this email.\n\nPeopleLink",
                 "From: PeopleLink <no-reply@" . BASE_DOMAIN . ">\r\nContent-Type: text/plain; charset=UTF-8");

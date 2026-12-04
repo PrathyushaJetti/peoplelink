@@ -10,8 +10,6 @@ $mhCities = $cid ? rows("SELECT city, COUNT(*) n FROM matrimony_profiles WHERE c
 $mhStates = $cid ? rows("SELECT state, COUNT(*) n FROM matrimony_profiles WHERE community_id=? AND status='approved' AND is_active=1 AND state<>'' GROUP BY state ORDER BY n DESC LIMIT 12", [$cid]) : [];
 $mhPlan = $cid ? (rows('SELECT name, price, validity_days FROM matrimony_packages WHERE community_id=? AND is_active=1 ORDER BY price LIMIT 1', [$cid])[0] ?? null) : null;
 $mhCommName = $comm['name'] ?? 'your community';
-// Founder photo (first/images/Srinivas-fonder.jpeg); the logo shows instead if the file is missing
-$mhFounderImg = is_file(__DIR__ . '/../../../first/images/Srinivas-fonder.jpeg') ? $F . 'images/Srinivas-fonder.jpeg' : '';
 // City list for the hero search, straight from approved profiles (no extra request)
 $mhCityAll = $cid ? array_column(rows("SELECT MIN(TRIM(city)) v FROM matrimony_profiles WHERE community_id=? AND status='approved' AND is_active=1 AND TRIM(COALESCE(city,''))<>'' GROUP BY LOWER(TRIM(city)) ORDER BY v", [$cid]), 'v') : [];
 $mhSignup = DASHBOARD_URL . 'signup.php?next=' . urlencode(MAT_URL . 'profile-form.php');
@@ -93,21 +91,32 @@ $mhRegister = !$user ? DASHBOARD_URL . 'signup.php?next=' . urlencode(MAT_URL . 
   <?php endif; ?>
 </div>
 
-<!-- ================= FOUNDER / MISSION ================= -->
-<section class="mx-founder">
-  <div class="mat-wrap mx-founder-in">
-    <div class="mx-founder-copy">
-      <span class="mx-quote" aria-hidden="true">&ldquo;</span>
-      <blockquote>At PeopleLink, our mission is to use technology to keep communities connected and help families find meaningful, lasting relationships.</blockquote>
-      <p class="mx-founder-by">— <strong>Srinivas</strong>, Founder, PeopleLink Technologies</p>
+<?php /* Issue 19: matchmaking promise band. Matrimony shows only matchmaking; the founder is on the main About Us page (first/about.php). */ ?>
+<section class="mx-begin">
+  <div class="mat-wrap mx-begin-in">
+    <div class="mx-begin-copy">
+      <span class="mx-eyebrow"><i class="fa-solid fa-heart"></i> Matchmaking in <?= e($mhCommName) ?></span>
+      <h2>Find your life partner within your own community</h2>
+      <p>Meet brides and grooms who share your traditions, family values and native roots, with your family involved at every step.</p>
+      <ul class="mx-begin-list">
+        <li><i class="fa-solid fa-user-check"></i><span><b>Reviewed profiles</b> Every bride and groom profile is checked before it goes live.</span></li>
+        <li><i class="fa-solid fa-people-roof"></i><span><b>Community-first matches</b> See profiles from your community, filtered by your preferences.</span></li>
+        <li><i class="fa-solid fa-lock"></i><span><b>Your privacy, your choice</b> Photos and contact details are shared only when you agree.</span></li>
+      </ul>
       <a class="mx-btn" href="<?= e($mhRegister) ?>"><?= !$user ? 'Register Free' : (!$me ? 'Create Matrimony Profile' : 'Go to My Dashboard') ?></a>
     </div>
-    <div class="mx-founder-art">
-      <?php if ($mhFounderImg): ?>
-        <img src="<?= e($mhFounderImg) ?>" alt="Srinivas, Founder of PeopleLink" loading="lazy">
-      <?php else: ?>
-        <div class="mx-founder-ph" aria-hidden="true"><img src="<?= $F ?>images/peoplelink-logo.png?v=plc1" alt=""><span><i class="fa-solid fa-heart"></i></span></div>
-      <?php endif; ?>
+    <div class="mx-begin-art">
+      <figure class="mx-begin-photo">
+        <img src="<?= $F ?>matrimony/images/community-wedding.jpg?v=1" alt="A bride and groom at their wedding, surrounded by their families" loading="lazy" width="1200" height="675">
+      </figure>
+      <div class="mx-begin-card c1" aria-hidden="true">
+        <span class="mx-begin-ic"><i class="fa-solid fa-heart"></i></span>
+        <span><b>Interest accepted</b><small>Both families can now connect</small></span>
+      </div>
+      <div class="mx-begin-card c2" aria-hidden="true">
+        <span class="mx-begin-ic blue"><i class="fa-solid fa-shield-heart"></i></span>
+        <span><b>Verified profile</b><small class="mx-begin-bar"><i style="width:90%"></i></small><small>90% match with your preferences</small></span>
+      </div>
     </div>
   </div>
 </section>
