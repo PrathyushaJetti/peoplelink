@@ -23,6 +23,7 @@ $drGroups = [
         'category' => ['Business category', 'select', $drTop],
         'subcategory' => ['Sub-category', 'select', $drSubs],
         'business_type' => ['Business type', 'text', 'off', 'e.g. Retail, Manufacturer'],
+        'verified' => ['Verification', 'select', ['1' => 'Verified only']],
     ]],
     ['title' => 'Location', 'icon' => 'fa-location-dot', 'fields' => ['state', 'district', 'mandal', 'village', 'city', 'area', 'pincode']],
     ['title' => 'Education & Experience', 'icon' => 'fa-graduation-cap', 'fields' => ['qualification', 'specialization', 'designation', 'experience']],
@@ -36,6 +37,7 @@ $drArgs = [];
 $drExtra = preg_replace('/^ AND /', '', pl_flt_sql(pl_flt_directory(), $_GET, $drArgs)) ?: null;
 $drLoc = $g('location');
 if ($drLoc !== '') { $drExtra = ($drExtra ? "$drExtra AND " : '') . '(t.city LIKE ? OR t.area LIKE ? OR t.state LIKE ? OR t.pincode LIKE ?)'; array_push($drArgs, ...array_fill(0, 4, '%' . addcslashes($drLoc, '%_\\') . '%')); }
+if ($g('verified') === '1') $drExtra = ($drExtra ? "$drExtra AND " : '') . 't.is_verified=1'; // Admin-verified profiles only
 $drRes = pl_ent_list(pl_entity('directory'), $webCid, $drFilters, $webUid, $drPage, 20, $drExtra, $drArgs);
 $drItems = array_map('web_dir_card', $drRes['items']);
 $drTotal = (int)$drRes['total'];
@@ -141,7 +143,7 @@ include 'header.php'; ?>
                         <span class="pl-results-help-icon"><i class="bi bi-person-plus" aria-hidden="true"></i></span>
                         <h3>Grow your network</h3>
                         <p>Help your community discover your professional skills or business.</p>
-                        <a href="professional-business-profile.php">Create a Listing <i class="bi bi-arrow-up-right" aria-hidden="true"></i></a>
+                        <a href="submit-professional-business-listing.php">Create a Listing <i class="bi bi-arrow-up-right" aria-hidden="true"></i></a>
                     </div>
                 </aside>
 
@@ -160,12 +162,15 @@ include 'header.php'; ?>
                 <div class="pl-directory-card-avatar<?= $d['is_business'] ? ' is-business' : '' ?>"><span><?php if ($d['image']): ?><img src="<?= h($d['image']) ?>" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:inherit"><?php elseif ($d['is_business']): ?><i class="bi bi-building" aria-hidden="true"></i><?php else: ?><?= h($d['initials']) ?><?php endif; ?></span><span class="pl-directory-type-mark"><i class="bi <?= $d['is_business'] ? 'bi-building' : 'bi-person-badge' ?>" aria-hidden="true"></i></span></div>
                 <div class="pl-directory-card-body">
                     <div class="pl-directory-card-topline"><span class="pl-directory-category"><?= h($d['category_text']) ?></span><button class="pl-directory-save" type="button" data-live="1" data-save-id="<?= (int)$d['id'] ?>" data-saved="<?= !empty($d['saved']) ? '1' : '0' ?>" aria-pressed="<?= !empty($d['saved']) ? 'true' : 'false' ?>"><i class="bi <?= !empty($d['saved']) ? 'bi-bookmark-check-fill' : 'bi-bookmark' ?>" aria-hidden="true"></i><span><?= !empty($d['saved']) ? 'Saved' : 'Save' ?></span></button></div>
-                    <h3><?= h($d['title']) ?></h3>
+                    <h3><?= h($d['title']) ?><?php if (!empty($d['is_verified'])): ?> <span class="pl-badge-verified" title="Verified by the PeopleLink admin"><i class="bi bi-patch-check-fill" aria-hidden="true"></i> Verified</span><?php endif; ?></h3>
                     <p class="pl-directory-specialization"><?= h(implode(', ', array_slice($d['services_list'], 0, 3)) ?: ($d['qualification'] ?? '')) ?></p>
                     <div class="pl-directory-meta"><span><i class="bi bi-geo-alt" aria-hidden="true"></i><?= h($d['location_text']) ?></span><?php if (!empty($d['experience_years'])): ?><span><i class="bi bi-award" aria-hidden="true"></i><?= (int)$d['experience_years'] ?> years <?= $d['is_business'] ? 'in business' : 'of experience' ?></span><?php endif; ?></div>
                     <p class="pl-directory-description"><?= h(mb_strimwidth((string)$d['description'], 0, 150, '…')) ?></p>
                     <?php if (!empty($d['community_name'])): ?><div class="pl-directory-community"><i class="bi bi-people" aria-hidden="true"></i> <?= h($d['community_name']) ?> Community</div><?php endif; ?>
-                    <div class="pl-directory-card-actions"><a class="pl-directory-view" href="professional-business-profile-details.php?id=<?= (int)$d['id'] ?>">View Profile <i class="bi bi-arrow-up-right" aria-hidden="true"></i></a><a class="pl-directory-contact" href="enquiry-contact.php?id=<?= (int)$d['id'] ?>"><i class="bi bi-chat-dots" aria-hidden="true"></i> Contact / Enquire</a></div>
+                    <div class="pl-directory-card-actions"><a class="pl-directory-view" href="professional-business-profile-details.php?id=<?= (int)$d['id'] ?>">View Profile <i class="bi bi-arrow-up-right" aria-hidden="true"></i></a><a class="pl-directory-contact" href="enquiry-contact.php?id=<?= (int)$d['id'] ?>"><i class="bi bi-chat-dots" aria-hidden="true"></i> Contact / Enquire</a><?php
+                        $cTel = preg_replace('/[^\d+]/', '', (string)($d['phone'] ?? '')); $cWa = preg_replace('/\D/', '', (string)($d['whatsapp'] ?? '')); if (strlen($cWa) === 10) $cWa = '91' . $cWa;
+                        if ($cTel && empty($d['is_own'])): ?><a class="pl-directory-contact" href="tel:<?= h($cTel) ?>"><i class="bi bi-telephone" aria-hidden="true"></i> Call</a><?php endif;
+                        if ($cWa && empty($d['is_own'])): ?><a class="pl-directory-contact" href="https://wa.me/<?= h($cWa) ?>" target="_blank" rel="noopener"><i class="bi bi-whatsapp" aria-hidden="true"></i> WhatsApp</a><?php endif; ?></div>
                 </div>
             </article>
             <?php endforeach; ?>

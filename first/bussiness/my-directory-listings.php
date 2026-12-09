@@ -3,14 +3,19 @@
 require_once dirname(__DIR__) . '/_web.php';
 web_require_login();
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['do'] ?? '') === 'delete') web_post('directory_delete', 'my-directory-listings.php');
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['do'] ?? '') === 'active') { // Owner pause / activate
+    $mdlBack = ($_POST['back'] ?? '') === 'details' ? 'professional-business-profile-details.php?id=' . (int)($_POST['id'] ?? 0) : 'my-directory-listings.php';
+    web_post('directory_set_active', $mdlBack, $mdlBack);
+}
 $_REQUEST['per'] = 50; $_REQUEST['page'] = 1;
 $myItems = array_map('web_dir_card', web_call('directory_my', ['per' => 50])['items'] ?? []);
 $myIds = array_map('intval', array_column($myItems, 'id'));
-$myRows = $myIds ? array_column(rows('SELECT id, status, is_active, views, admin_notes FROM directory_profiles WHERE id IN (' . implode(',', $myIds) . ')'), null, 'id') : [];
+$myRows = $myIds ? array_column(rows('SELECT id, status, is_active, is_paused, is_verified, views, admin_notes FROM directory_profiles WHERE id IN (' . implode(',', $myIds) . ')'), null, 'id') : [];
 $myEnq = web_call('directory_enquiries')['enquiries'] ?? [];
 function mdl_status(array $row): array {
     $s = $row['status'] ?? 'pending';
     if ($s === 'approved' && empty($row['is_active'])) return ['is-closed', 'Deactivated by admin'];
+    if ($s === 'approved' && !empty($row['is_paused'])) return ['is-pending', 'Paused by you'];
     return [['approved' => 'is-active', 'pending' => 'is-pending', 'rejected' => 'is-rejected'][$s] ?? 'is-closed',
             ['approved' => 'Active', 'pending' => 'Pending Approval', 'rejected' => 'Rejected'][$s] ?? ucfirst($s)];
 }
@@ -49,7 +54,7 @@ include 'header.php'; ?>
                     <div class="plv-item-top">
                         <div>
                             <span class="plv-eyebrow"><?= h($d['profile_type']) ?> · <?= h($d['category_text']) ?></span>
-                            <h3><?= h($d['title']) ?></h3>
+                            <h3><?= h($d['title']) ?><?php if (!empty($row['is_verified'])): ?> <span class="plv-status is-active" style="font-size:11px;vertical-align:middle">Verified</span><?php endif; ?></h3>
                         </div>
                         <span class="plv-status <?= $sc ?>"><?= h($sl) ?></span>
                     </div>
@@ -63,6 +68,9 @@ include 'header.php'; ?>
                     <div class="plv-actions">
                         <a class="plv-btn plv-btn-outline plv-btn-sm" href="professional-business-profile-details.php?id=<?= (int)$d['id'] ?>"><i class="fa-regular fa-eye"></i> View</a>
                         <a class="plv-btn plv-btn-primary plv-btn-sm" href="submit-professional-business-listing.php?edit=<?= (int)$d['id'] ?>"><i class="fa-regular fa-pen-to-square"></i> <?= ($row['status'] ?? '') === 'rejected' ? 'Edit &amp; Resubmit' : 'Edit' ?></a>
+                        <?php if (($row['status'] ?? '') === 'approved' && !empty($row['is_active'])): $paused = !empty($row['is_paused']); ?>
+                        <form method="post"<?= $paused ? '' : ' onsubmit="return confirm(\'Pause this profile? It will be hidden from the directory and Near Me until you activate it again.\')"' ?>><?= web_csrf_field() ?><input type="hidden" name="do" value="active"><input type="hidden" name="id" value="<?= (int)$d['id'] ?>"><input type="hidden" name="active" value="<?= $paused ? 1 : 0 ?>"><button type="submit" class="plv-btn plv-btn-outline plv-btn-sm"><i class="fa-regular <?= $paused ? 'fa-circle-play' : 'fa-circle-pause' ?>"></i> <?= $paused ? 'Activate' : 'Pause' ?></button></form>
+                        <?php endif; ?>
                         <form method="post" onsubmit="return confirm('Delete this profile permanently?')"><?= web_csrf_field() ?><input type="hidden" name="do" value="delete"><input type="hidden" name="id" value="<?= (int)$d['id'] ?>"><button type="submit" class="plv-btn plv-btn-danger plv-btn-sm"><i class="fa-regular fa-trash-can"></i> Delete</button></form>
                     </div>
                 </div>

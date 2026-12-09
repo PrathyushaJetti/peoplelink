@@ -4,6 +4,7 @@ require __DIR__ . '/_boot.php';
 $mods = ['marketplace' => 'Marketplace', 'directory' => 'Professional & Business Directory', 'events' => 'Events', 'support' => 'Community Support (assistance types)', 'jobs' => 'Jobs'];
 $m = isset($mods[$_GET['m'] ?? '']) ? $_GET['m'] : 'marketplace';
 $self = 'categories.php?m=' . $m;
+$forTypes = ['' => 'Professionals & Businesses', 'professional' => 'Professionals only', 'business' => 'Businesses only']; // directory only
 
 function pl_cat_usage(string $m, int $id): int {
     $n = 0;
@@ -21,15 +22,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if ($act === 'save') {
         $name = mb_substr(trim((string)($_POST['name'] ?? '')), 0, 120);
         $parent = (int)($_POST['parent_id'] ?? 0) ?: null;
+        $ft = (string)($_POST['for_type'] ?? '');
+        $ft = $m === 'directory' && !$parent && $ft !== '' && isset($forTypes[$ft]) ? $ft : null;
         if ($parent && !scalar('SELECT COUNT(*) FROM categories WHERE id=? AND module=? AND parent_id IS NULL', [$parent, $m])) $parent = null;
         if ($name === '') flash('Name is required.', 'error');
         elseif ($own) {
             if ($parent === $id || ($parent && scalar('SELECT COUNT(*) FROM categories WHERE parent_id=?', [$id]))) $parent = $own['parent_id'];
             db()->prepare('UPDATE categories SET name=?, slug=?, parent_id=?, sort_order=?, icon=? WHERE id=?')->execute([$name, pl_slugify($name), $parent, (int)($_POST['sort_order'] ?? 0), mb_substr(trim((string)($_POST['icon'] ?? '')), 0, 60), $id]);
+            if ($m === 'directory') db()->prepare('UPDATE categories SET for_type=? WHERE id=?')->execute([$ft, $id]);
             pl_audit('category_update', null, $id, $name); flash('Category saved');
         } else {
             db()->prepare('INSERT INTO categories (module, parent_id, name, slug, sort_order, icon) VALUES (?,?,?,?,?,?)')->execute([$m, $parent, $name, pl_slugify($name), (int)($_POST['sort_order'] ?? 0), mb_substr(trim((string)($_POST['icon'] ?? '')), 0, 60)]);
-            pl_audit('category_create', null, (int)db()->lastInsertId(), $name); flash('Category added');
+            $newId = (int)db()->lastInsertId();
+            if ($m === 'directory') db()->prepare('UPDATE categories SET for_type=? WHERE id=?')->execute([$ft, $newId]);
+            pl_audit('category_create', null, $newId, $name); flash('Category added');
         }
     } elseif ($own && $act === 'toggle') {
         db()->prepare('UPDATE categories SET is_active=? WHERE id=? OR parent_id=?')->execute([$own['is_active'] ? 0 : 1, $id, $own['parent_id'] ? -1 : $id]);
@@ -47,12 +53,13 @@ $cats = pl_categories($m, false);
 render_header('Categories — ' . $mods[$m], 'auto', $user, $comm); ?>
 <div class="tabs anim"><?php foreach ($mods as $k => $l): ?><a class="<?= $k === $m ? 'on' : '' ?>" href="?m=<?= $k ?>"><?= e($l) ?></a><?php endforeach; ?></div>
 <div class="grid2 anim">
-  <div class="card"><div class="card-h"><h3>Categories & subcategories</h3><button type="button" class="btn btn-sm btn-primary" data-open="catDlg" data-title="New category" data-fill="<?= e(json_encode(['id' => 0, 'name' => '', 'parent_id' => '', 'sort_order' => 0, 'icon' => ''])) ?>"><?= icon('fa-plus') ?> Add</button></div>
+  <div class="card"><div class="card-h"><h3>Categories & subcategories</h3><button type="button" class="btn btn-sm btn-primary" data-open="catDlg" data-title="New category" data-fill="<?= e(json_encode(['id' => 0, 'name' => '', 'parent_id' => '', 'sort_order' => 0, 'icon' => '', 'for_type' => ''])) ?>"><?= icon('fa-plus') ?> Add</button></div>
     <?php if (!$cats): ?><div class="empty"><?= icon('fa-tags', 'big') ?>No categories.</div><?php else: ?>
-    <div class="tw"><table class="rt"><thead><tr><th>Name</th><th>Order</th><th>Status</th><th>Actions</th></tr></thead><tbody>
+    <div class="tw"><table class="rt"><thead><tr><th>Name</th><?php if ($m === 'directory'): ?><th>Used for</th><?php endif; ?><th>Order</th><th>Status</th><th>Actions</th></tr></thead><tbody>
     <?php foreach ($cats as $c): foreach (array_merge([$c], $c['subcategories']) as $row): $isSub = (bool)$row['parent_id'];
-        $fill = e(json_encode(['id' => $row['id'], 'name' => $row['name'], 'parent_id' => $row['parent_id'] ?? '', 'sort_order' => $row['sort_order'], 'icon' => $row['icon'] ?? ''])); ?>
+        $fill = e(json_encode(['id' => $row['id'], 'name' => $row['name'], 'parent_id' => $row['parent_id'] ?? '', 'sort_order' => $row['sort_order'], 'icon' => $row['icon'] ?? '', 'for_type' => $row['for_type'] ?? ''])); ?>
       <tr><td data-label="Name"><?= $isSub ? '<span class="muted">└</span> ' . e($row['name']) : '<b>' . e($row['name']) . '</b> <small class="muted">(' . count($c['subcategories']) . ' sub)</small>' ?></td>
+        <?php if ($m === 'directory'): ?><td data-label="Used for"><?= $isSub ? '<span class="muted">same as main</span>' : e($forTypes[$row['for_type'] ?? ''] ?? $forTypes['']) ?></td><?php endif; ?>
         <td data-label="Order"><?= (int)$row['sort_order'] ?></td><td data-label="Status"><?= badge($row['is_active'] ? 'active' : 'inactive') ?></td>
         <td data-label="Actions"><div class="actions"><button type="button" class="btn btn-sm btn-line" data-open="catDlg" data-title="Edit category" data-fill="<?= $fill ?>"><?= icon('fa-pen') ?></button>
           <form class="inline" method="post"><?= pl_csrf_field() ?><input type="hidden" name="action" value="toggle"><input type="hidden" name="id" value="<?= (int)$row['id'] ?>"><button class="btn btn-sm <?= $row['is_active'] ? 'btn-orange' : 'btn-line' ?>"><?= $row['is_active'] ? 'Deactivate' : 'Activate' ?></button></form>
@@ -66,6 +73,7 @@ render_header('Categories — ' . $mods[$m], 'auto', $user, $comm); ?>
   <form method="post"><?= pl_csrf_field() ?><input type="hidden" name="action" value="save"><input type="hidden" name="id" value="0" data-keep>
     <label>Name</label><input name="name" required maxlength="120">
     <label>Parent (leave empty for a main category)</label><select name="parent_id"><option value="">— Main category —</option><?php foreach ($cats as $c): ?><option value="<?= (int)$c['id'] ?>"><?= e($c['name']) ?></option><?php endforeach; ?></select>
+    <?php if ($m === 'directory'): ?><label>Used for (main categories only)</label><select name="for_type"><?php foreach ($forTypes as $fk => $fl): ?><option value="<?= e($fk) ?>"><?= e($fl) ?></option><?php endforeach; ?></select><?php endif; ?>
     <div class="row2"><div><label>Display order</label><input type="number" name="sort_order" value="0"></div><div><label>Icon (Font Awesome, optional)</label><input name="icon" placeholder="fa-car"></div></div>
     <div class="dlg-actions"><button type="button" class="btn btn-line" data-close>Cancel</button><button class="btn btn-primary">Save</button></div></form></dialog>
 <?php render_footer();

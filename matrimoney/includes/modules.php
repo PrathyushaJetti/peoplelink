@@ -165,7 +165,11 @@ $GLOBALS['PL_ENTITIES'] = [
         'table' => 'directory_profiles', 'module' => 'directory', 'label' => 'Profile', 'plural' => 'Directory Profiles', 'icon' => 'fa-address-book',
         'scope' => 'community', 'approval' => true, 'featured' => true, 'cat' => 'directory', 'gallery' => 8, 'extras' => true,
         'api' => 'directory', 'user_post' => true, 'save' => true, 'enquiry' => true, 'report' => true,
-        'title' => 'name', 'sub' => 'business_name', 'thumb' => 'logo', 'list' => ['profile_type', 'category_id', 'city', 'phone'],
+        // Admin Verified badge, owner pause (hidden from public lists, still visible to the owner and admin), contact privacy
+        'verify' => true, 'contact_rule' => ['show_contact', 1], 'live_where' => 't.is_paused=0',
+        'reapprove_fields' => ['profile_type', 'name', 'business_name', 'category_id', 'subcategory_id', 'description', 'services', 'qualification', 'logo', 'banner'],
+        'tabs' => ['verified' => ['Verified', 't.is_verified=1'], 'paused' => ['Paused by owner', 't.is_paused=1']],
+        'title' => 'name', 'sub' => 'business_name', 'thumb' => 'logo', 'list' => ['profile_type', 'category_id', 'city', 'phone', 'is_verified'],
         'search' => ['name', 'business_name', 'description', 'services', 'city', 'area'],
         'fields' => [
             'profile_type' => ['Profile type', 'select', ['opts' => ['Professional', 'Business'], 'req' => 1, 'filter' => 1]],
@@ -190,7 +194,12 @@ $GLOBALS['PL_ENTITIES'] = [
             'whatsapp' => ['WhatsApp', 'phone', ['private' => 1]],
             'email' => ['Email', 'email', ['private' => 1]],
             'website' => ['Website', 'url'],
+            'show_contact' => ['Show phone / email to members', 'bool', ['default' => 1]],
+            'working_hours' => ['Working hours', 'textarea', ['help' => 'One line per day, e.g. "Monday: 09:00 - 18:00" or "Sunday: Closed".']],
             'logo' => ['Logo / Photo', 'image'],
+            'banner' => ['Banner image', 'image'],
+            'is_verified' => ['Verified', 'bool', ['admin' => 1, 'default' => 0]],
+            'is_paused' => ['Paused by owner', 'bool', ['admin' => 1, 'default' => 0]],
         ],
     ],
     'event' => [
@@ -442,7 +451,7 @@ function pl_entity(string $key): ?array {
     $E += ['scope' => 'community', 'approval' => false, 'featured' => false, 'closable' => false, 'expires' => null, 'cat' => null, 'gallery' => 0, 'files' => 0,
         'extras' => false, 'api' => null, 'user_post' => false, 'save' => false, 'enquiry' => false, 'report' => false, 'ordered' => false, 'fixed' => [],
         'children' => [], 'parent' => null, 'thumb' => null, 'sub' => null, 'list' => [], 'search' => [], 'tabs' => [], 'code' => null,
-        'status_col' => 'status', 'active_col' => 'is_active', 'contact_rule' => null, 'no_create' => false];
+        'status_col' => 'status', 'active_col' => 'is_active', 'contact_rule' => null, 'no_create' => false, 'verify' => false];
     if (empty($E['statuses'])) $E['statuses'] = $E['approval'] ? array_merge(['pending', 'approved', 'rejected'], $E['closable'] ? ['closed'] : []) : [];
     $E['public_statuses'] = $E['public_statuses'] ?? ($E['statuses'] ? ['approved'] : []);
     $fields = [];
@@ -501,6 +510,7 @@ function pl_register_module_schema(): void {
     $common = ' ENGINE=InnoDB DEFAULT CHARSET=utf8mb4';
     pl_need_table('categories', 'CREATE TABLE IF NOT EXISTS categories (id INT AUTO_INCREMENT PRIMARY KEY, module VARCHAR(40) NOT NULL, parent_id INT NULL, name VARCHAR(120) NOT NULL,
         slug VARCHAR(140) NULL, icon VARCHAR(60) NULL, sort_order INT DEFAULT 0, is_active TINYINT DEFAULT 1, created_at DATETIME DEFAULT CURRENT_TIMESTAMP, KEY idx_mod (module, parent_id))' . $common);
+    pl_need_column('categories', 'for_type', 'VARCHAR(20) NULL'); // A directory category is for Professionals, Businesses or both (NULL)
     pl_need_table('media', 'CREATE TABLE IF NOT EXISTS media (id INT AUTO_INCREMENT PRIMARY KEY, entity VARCHAR(60) NOT NULL, entity_id INT NOT NULL, kind VARCHAR(10) DEFAULT \'image\',
         url VARCHAR(500) NOT NULL, name VARCHAR(200) NULL, is_primary TINYINT DEFAULT 0, sort_order INT DEFAULT 0, user_id INT NULL, created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
         KEY idx_ent (entity, entity_id))' . $common);
@@ -577,7 +587,7 @@ function pl_seed_categories(string $module): void {
 
 function pl_categories(string $module, bool $activeOnly = true): array {
     pl_seed_categories($module);
-    $list = rows('SELECT id, parent_id, name, slug, icon, sort_order, is_active FROM categories WHERE module=?' . ($activeOnly ? ' AND is_active=1' : '') . ' ORDER BY sort_order, name', [$module]);
+    $list = rows('SELECT id, parent_id, name, slug, icon, sort_order, is_active, for_type FROM categories WHERE module=?' . ($activeOnly ? ' AND is_active=1' : '') . ' ORDER BY sort_order, name', [$module]);
     $top = [];
     foreach ($list as $c) if (!$c['parent_id']) $top[$c['id']] = $c + ['subcategories' => []];
     foreach ($list as $c) if ($c['parent_id'] && isset($top[$c['parent_id']])) $top[$c['parent_id']]['subcategories'][] = $c;

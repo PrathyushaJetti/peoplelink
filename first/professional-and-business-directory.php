@@ -4,6 +4,27 @@ require_once __DIR__ . '/_web.php';
 $dhAll = array_map('web_dir_card', web_ent_list('directory', ['sort' => 'recent'], 24)['items'] ?? []);
 $dhPros = array_slice(array_values(array_filter($dhAll, fn($d) => !$d['is_business'])), 0, 3);
 $dhBiz = array_slice(array_values(array_filter($dhAll, fn($d) => $d['is_business'])), 0, 4);
+// Categories from the admin (Professionals / Businesses / both), live counts and locations of the member's community
+$dhE = pl_entity('directory'); $dhA = []; $dhW = pl_ent_where($dhE, (int)$webCid, $dhA);
+$dhCount = []; foreach (rows("SELECT t.category_id, t.profile_type, COUNT(*) n FROM directory_profiles t WHERE $dhW GROUP BY t.category_id, t.profile_type", $dhA) as $r) $dhCount[(int)$r['category_id']][$r['profile_type']] = (int)$r['n'];
+$dhTotals = ['Professional' => 0, 'Business' => 0]; foreach ($dhCount as $c) foreach ($c as $t => $n) $dhTotals[$t] = ($dhTotals[$t] ?? 0) + $n;
+$dhCities = (int)scalar("SELECT COUNT(DISTINCT NULLIF(TRIM(t.city),'')) FROM directory_profiles t WHERE $dhW", $dhA);
+$dhVerified = (int)scalar("SELECT COUNT(*) FROM directory_profiles t WHERE $dhW AND t.is_verified=1", $dhA);
+$dhLoc = []; foreach (['state', 'city', 'area'] as $col) $dhLoc[$col] = array_column(rows("SELECT DISTINCT TRIM(t.$col) v FROM directory_profiles t WHERE $dhW AND TRIM(COALESCE(t.$col,''))<>'' ORDER BY v LIMIT 200", $dhA), 'v');
+$dhCats = array_values(array_filter(pl_categories('directory'), fn($c) => !$c['parent_id']));
+$dhProCats = array_values(array_filter($dhCats, fn($c) => ($c['for_type'] ?? '') !== 'business'));
+$dhBizCats = array_values(array_filter($dhCats, fn($c) => ($c['for_type'] ?? '') !== 'professional'));
+$dhIcon = function (array $c): string { // admin icon (Font Awesome) or one picked from the name
+    if (!empty($c['icon']) && preg_match('/^fa-[a-z0-9-]+$/', $c['icon'])) return 'fa-solid ' . $c['icon'];
+    $n = strtolower($c['name']);
+    foreach (['health|doctor|medic|clinic' => 'bi bi-heart-pulse', 'legal|law' => 'bi bi-bank', 'financ|ca|account|tax' => 'bi bi-calculator', 'it |tech|software|digital' => 'bi bi-laptop',
+        'educat|teach|school|tutor' => 'bi bi-mortarboard', 'interior|design' => 'bi bi-palette', 'real estate|property' => 'bi bi-house-door', 'manufactur|factory' => 'bi bi-gear',
+        'consult' => 'bi bi-briefcase', 'market' => 'bi bi-megaphone', 'construct|engineer|architect' => 'bi bi-building', 'beauty|wellness|salon' => 'bi bi-flower1',
+        'event|wedding' => 'bi bi-calendar-event', 'home|repair|plumb|electric' => 'bi bi-tools', 'retail|shop|store' => 'bi bi-shop', 'food|restaurant|hotel|catering' => 'bi bi-cup-hot',
+        'travel|tour' => 'bi bi-airplane'] as $re => $ic) if (preg_match('/' . $re . '/', $n . ' ')) return $ic;
+    return 'bi bi-grid';
+};
+$dhUrl = fn(array $q) => 'bussiness/professional-and-business-directory-search-results.php?' . http_build_query($q);
 include 'header.php'; ?>
 
 <div class="pl-directory-page">
@@ -159,8 +180,8 @@ include 'header.php'; ?>
                 </div>
 
                 <div>
-                    <strong>Professionals</strong>
-                    <span>Across multiple fields</span>
+                    <strong><?= number_format($dhTotals['Professional']) ?> Professional<?= $dhTotals['Professional'] === 1 ? '' : 's' ?></strong>
+                    <span>Across <?= count($dhProCats) ?> categories</span>
                 </div>
 
             </div>
@@ -173,8 +194,8 @@ include 'header.php'; ?>
                 </div>
 
                 <div>
-                    <strong>Businesses</strong>
-                    <span>Community businesses</span>
+                    <strong><?= number_format($dhTotals['Business']) ?> Business<?= $dhTotals['Business'] === 1 ? '' : 'es' ?></strong>
+                    <span>Across <?= count($dhBizCats) ?> categories</span>
                 </div>
 
             </div>
@@ -187,7 +208,7 @@ include 'header.php'; ?>
                 </div>
 
                 <div>
-                    <strong>Locations</strong>
+                    <strong><?= number_format($dhCities) ?> <?= $dhCities === 1 ? 'City' : 'Cities' ?></strong>
                     <span>City to district discovery</span>
                 </div>
 
@@ -201,8 +222,8 @@ include 'header.php'; ?>
                 </div>
 
                 <div>
-                    <strong>Communities</strong>
-                    <span>Community-based discovery</span>
+                    <strong><?= number_format($dhVerified) ?> Verified</strong>
+                    <span>Checked by the admin</span>
                 </div>
 
             </div>
@@ -273,25 +294,7 @@ include 'header.php'; ?>
                             Profession
                         </label>
 
-                        <select id="professionFilter">
-
-                            <option value="">
-                                All Professions
-                            </option>
-
-                            <option>Doctors</option>
-                            <option>Lawyers</option>
-                            <option>Chartered Accountants</option>
-                            <option>Engineers</option>
-                            <option>Teachers</option>
-                            <option>Consultants</option>
-                            <option>IT Professionals</option>
-                            <option>Architects</option>
-                            <option>Real Estate Professionals</option>
-                            <option>Financial Advisors</option>
-                            <option>Other Professionals</option>
-
-                        </select>
+                        <select id="professionFilter"><option value="">All Professions</option><?php foreach ($dhProCats as $c): ?><option value="<?= (int)$c['id'] ?>"><?= h($c['name']) ?></option><?php endforeach; ?></select>
 
                     </div>
 
@@ -302,26 +305,7 @@ include 'header.php'; ?>
                             Business Category
                         </label>
 
-                        <select id="businessFilter">
-
-                            <option value="">
-                                All Business Categories
-                            </option>
-
-                            <option>Retail</option>
-                            <option>Manufacturing</option>
-                            <option>Healthcare</option>
-                            <option>Education</option>
-                            <option>Construction</option>
-                            <option>Real Estate</option>
-                            <option>IT Services</option>
-                            <option>Finance</option>
-                            <option>Food & Hospitality</option>
-                            <option>Travel</option>
-                            <option>Professional Services</option>
-                            <option>Other Businesses</option>
-
-                        </select>
+                        <select id="businessFilter"><option value="">All Business Categories</option><?php foreach ($dhBizCats as $c): ?><option value="<?= (int)$c['id'] ?>"><?= h($c['name']) ?></option><?php endforeach; ?></select>
 
                     </div>
 
@@ -343,23 +327,7 @@ include 'header.php'; ?>
                             State
                         </label>
 
-                        <select id="stateFilter">
-
-                            <option value="">
-                                Select State
-                            </option>
-
-                            <option>Uttarakhand</option>
-                            <option>Uttar Pradesh</option>
-                            <option>Delhi</option>
-                            <option>Maharashtra</option>
-                            <option>Telangana</option>
-                            <option>Andhra Pradesh</option>
-                            <option>Karnataka</option>
-                            <option>Tamil Nadu</option>
-                            <option>Other State</option>
-
-                        </select>
+                        <select id="stateFilter"><option value="">All States</option><?php foreach ($dhLoc['state'] as $v): ?><option><?= h($v) ?></option><?php endforeach; ?></select>
 
                     </div>
 
@@ -367,23 +335,10 @@ include 'header.php'; ?>
                     <div class="pl-filter">
 
                         <label>
-                            District
+                            Area / Locality
                         </label>
 
-                        <select id="districtFilter">
-
-                            <option value="">
-                                Select District
-                            </option>
-
-                            <option>Dehradun</option>
-                            <option>Haridwar</option>
-                            <option>Rishikesh</option>
-                            <option>Ghaziabad</option>
-                            <option>Delhi</option>
-                            <option>Other District</option>
-
-                        </select>
+                        <select id="districtFilter"><option value="">All Areas</option><?php foreach ($dhLoc['area'] as $v): ?><option><?= h($v) ?></option><?php endforeach; ?></select>
 
                     </div>
 
@@ -394,20 +349,7 @@ include 'header.php'; ?>
                             City
                         </label>
 
-                        <select id="cityFilter">
-
-                            <option value="">
-                                Select City
-                            </option>
-
-                            <option>Rishikesh</option>
-                            <option>Haridwar</option>
-                            <option>Dehradun</option>
-                            <option>Delhi</option>
-                            <option>Ghaziabad</option>
-                            <option>Other City</option>
-
-                        </select>
+                        <select id="cityFilter"><option value="">All Cities</option><?php foreach ($dhLoc['city'] as $v): ?><option><?= h($v) ?></option><?php endforeach; ?></select>
 
                     </div>
 
@@ -418,21 +360,7 @@ include 'header.php'; ?>
                             Service Type
                         </label>
 
-                        <select id="serviceFilter">
-
-                            <option value="">
-                                All Service Types
-                            </option>
-
-                            <option>Professional Services</option>
-                            <option>Business Services</option>
-                            <option>Consulting</option>
-                            <option>Healthcare Services</option>
-                            <option>Education Services</option>
-                            <option>Technology Services</option>
-                            <option>Other Services</option>
-
-                        </select>
+                        <select id="serviceFilter"><option value="">Professionals &amp; Businesses</option><option value="Professional">Professionals only</option><option value="Business">Businesses only</option></select>
 
                     </div>
 
@@ -486,171 +414,10 @@ include 'header.php'; ?>
 
 
             <div class="pl-category-grid">
-
-                <a href="#" class="pl-category-card">
-
-                    <div class="pl-category-icon blue">
-                        <i class="bi bi-heart-pulse"></i>
-                    </div>
-
-                    <strong>Doctors</strong>
-
-                    <span>Healthcare professionals</span>
-
-                    <i class="bi bi-arrow-right"></i>
-
-                </a>
-
-
-                <a href="#" class="pl-category-card">
-
-                    <div class="pl-category-icon purple">
-                        <i class="bi bi-bank"></i>
-                    </div>
-
-                    <strong>Lawyers</strong>
-
-                    <span>Legal professionals</span>
-
-                    <i class="bi bi-arrow-right"></i>
-
-                </a>
-
-
-                <a href="#" class="pl-category-card">
-
-                    <div class="pl-category-icon green">
-                        <i class="bi bi-calculator"></i>
-                    </div>
-
-                    <strong>Chartered Accountants</strong>
-
-                    <span>Finance professionals</span>
-
-                    <i class="bi bi-arrow-right"></i>
-
-                </a>
-
-
-                <a href="#" class="pl-category-card">
-
-                    <div class="pl-category-icon orange">
-                        <i class="bi bi-cpu"></i>
-                    </div>
-
-                    <strong>Engineers</strong>
-
-                    <span>Technical professionals</span>
-
-                    <i class="bi bi-arrow-right"></i>
-
-                </a>
-
-
-                <a href="#" class="pl-category-card">
-
-                    <div class="pl-category-icon red">
-                        <i class="bi bi-mortarboard"></i>
-                    </div>
-
-                    <strong>Teachers</strong>
-
-                    <span>Education professionals</span>
-
-                    <i class="bi bi-arrow-right"></i>
-
-                </a>
-
-
-                <a href="#" class="pl-category-card">
-
-                    <div class="pl-category-icon blue">
-                        <i class="bi bi-lightbulb"></i>
-                    </div>
-
-                    <strong>Consultants</strong>
-
-                    <span>Business consultants</span>
-
-                    <i class="bi bi-arrow-right"></i>
-
-                </a>
-
-
-                <a href="#" class="pl-category-card">
-
-                    <div class="pl-category-icon green">
-                        <i class="bi bi-laptop"></i>
-                    </div>
-
-                    <strong>IT Professionals</strong>
-
-                    <span>Technology experts</span>
-
-                    <i class="bi bi-arrow-right"></i>
-
-                </a>
-
-
-                <a href="#" class="pl-category-card">
-
-                    <div class="pl-category-icon purple">
-                        <i class="bi bi-rulers"></i>
-                    </div>
-
-                    <strong>Architects</strong>
-
-                    <span>Design professionals</span>
-
-                    <i class="bi bi-arrow-right"></i>
-
-                </a>
-
-
-                <a href="#" class="pl-category-card">
-
-                    <div class="pl-category-icon orange">
-                        <i class="bi bi-buildings"></i>
-                    </div>
-
-                    <strong>Real Estate</strong>
-
-                    <span>Property professionals</span>
-
-                    <i class="bi bi-arrow-right"></i>
-
-                </a>
-
-
-                <a href="#" class="pl-category-card">
-
-                    <div class="pl-category-icon green">
-                        <i class="bi bi-graph-up-arrow"></i>
-                    </div>
-
-                    <strong>Financial Advisors</strong>
-
-                    <span>Financial professionals</span>
-
-                    <i class="bi bi-arrow-right"></i>
-
-                </a>
-
-
-                <a href="#" class="pl-category-card">
-
-                    <div class="pl-category-icon blue">
-                        <i class="bi bi-person-lines-fill"></i>
-                    </div>
-
-                    <strong>Other Professionals</strong>
-
-                    <span>Explore more expertise</span>
-
-                    <i class="bi bi-arrow-right"></i>
-
-                </a>
-
+                <?php foreach ($dhProCats as $i => $c): $n = $dhCount[(int)$c['id']]['Professional'] ?? 0; ?>
+                <a href="<?= h($dhUrl(['category' => $c['id'], 'profile_type' => 'Professional'])) ?>" class="pl-category-card"><div class="pl-category-icon <?= ['blue', 'purple', 'green', 'orange', 'red'][$i % 5] ?>"><i class="<?= h($dhIcon($c)) ?>"></i></div><strong><?= h($c['name']) ?></strong><span><?= $n ?> professional<?= $n === 1 ? '' : 's' ?></span><i class="bi bi-arrow-right"></i></a>
+                <?php endforeach; ?>
+                <?php if (!$dhProCats): ?><p style="grid-column:1/-1;text-align:center">Categories will appear here once the admin adds them.</p><?php endif; ?>
             </div>
 
         </div>
@@ -686,79 +453,9 @@ include 'header.php'; ?>
 
 
             <div class="pl-business-grid">
-
-                <div class="pl-business-card">
-                    <i class="bi bi-shop"></i>
-                    <strong>Retail</strong>
-                    <span>Shops & retail services</span>
-                </div>
-
-                <div class="pl-business-card">
-                    <i class="bi bi-gear"></i>
-                    <strong>Manufacturing</strong>
-                    <span>Manufacturing businesses</span>
-                </div>
-
-                <div class="pl-business-card">
-                    <i class="bi bi-heart-pulse"></i>
-                    <strong>Healthcare</strong>
-                    <span>Healthcare businesses</span>
-                </div>
-
-                <div class="pl-business-card">
-                    <i class="bi bi-mortarboard"></i>
-                    <strong>Education</strong>
-                    <span>Education services</span>
-                </div>
-
-                <div class="pl-business-card">
-                    <i class="bi bi-buildings"></i>
-                    <strong>Construction</strong>
-                    <span>Construction services</span>
-                </div>
-
-                <div class="pl-business-card">
-                    <i class="bi bi-house-door"></i>
-                    <strong>Real Estate</strong>
-                    <span>Property businesses</span>
-                </div>
-
-                <div class="pl-business-card">
-                    <i class="bi bi-laptop"></i>
-                    <strong>IT Services</strong>
-                    <span>Technology businesses</span>
-                </div>
-
-                <div class="pl-business-card">
-                    <i class="bi bi-cash-stack"></i>
-                    <strong>Finance</strong>
-                    <span>Financial services</span>
-                </div>
-
-                <div class="pl-business-card">
-                    <i class="bi bi-cup-hot"></i>
-                    <strong>Food & Hospitality</strong>
-                    <span>Restaurants & hospitality</span>
-                </div>
-
-                <div class="pl-business-card">
-                    <i class="bi bi-airplane"></i>
-                    <strong>Travel</strong>
-                    <span>Travel businesses</span>
-                </div>
-
-                <div class="pl-business-card">
-                    <i class="bi bi-briefcase"></i>
-                    <strong>Professional Services</strong>
-                    <span>Business services</span>
-                </div>
-
-                <div class="pl-business-card">
-                    <i class="bi bi-grid"></i>
-                    <strong>Other Businesses</strong>
-                    <span>Explore more categories</span>
-                </div>
-
+                <?php foreach ($dhBizCats as $c): $n = $dhCount[(int)$c['id']]['Business'] ?? 0; ?>
+                <a class="pl-business-card" style="text-decoration:none;color:inherit" href="<?= h($dhUrl(['category' => $c['id'], 'profile_type' => 'Business'])) ?>"><i class="<?= h($dhIcon($c)) ?>"></i><strong><?= h($c['name']) ?></strong><span><?= $n ?> business<?= $n === 1 ? '' : 'es' ?></span></a>
+                <?php endforeach; ?>
             </div>
 
         </div>
@@ -796,7 +493,7 @@ include 'header.php'; ?>
                 <?php if (!$dhPros): ?><p style="grid-column:1/-1;text-align:center">No professionals listed yet. <a href="bussiness/submit-professional-business-listing.php?type=Professional">Add your professional profile</a>.</p><?php endif; ?>
                 <?php foreach ($dhPros as $d): ?>
                 <div class="pl-professional-card">
-                    <div class="pl-profile-top"><div class="pl-profile-image"><?php if ($d['image']): ?><img src="<?= h($d['image']) ?>" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:inherit"><?php else: ?><i class="bi bi-person"></i><?php endif; ?></div><span class="pl-verified"><i class="bi bi-patch-check-fill"></i> Verified</span></div>
+                    <div class="pl-profile-top"><div class="pl-profile-image"><?php if ($d['image']): ?><img src="<?= h($d['image']) ?>" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:inherit"><?php else: ?><i class="bi bi-person"></i><?php endif; ?></div><?php if (!empty($d['is_verified'])): ?><span class="pl-verified"><i class="bi bi-patch-check-fill"></i> Verified</span><?php endif; ?></div>
                     <h3><?= h($d['title']) ?></h3>
                     <strong><?= h($d['category_name']) ?></strong>
                     <span class="pl-specialisation"><?= h($d['subcategory_name'] ?? $d['qualification'] ?? '') ?></span>
@@ -847,7 +544,7 @@ include 'header.php'; ?>
                 <div class="pl-business-listing-card">
                     <div class="pl-business-logo<?= ['', ' green', ' orange', ' purple'][$i % 4] ?>"><?php if ($d['image']): ?><img src="<?= h($d['image']) ?>" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:inherit"><?php else: ?><i class="bi bi-shop"></i><?php endif; ?></div>
                     <div class="pl-business-listing-content">
-                        <div class="pl-business-title-row"><div><h3><?= h($d['title']) ?></h3><span><?= h($d['category_text']) ?></span></div><i class="bi bi-patch-check-fill"></i></div>
+                        <div class="pl-business-title-row"><div><h3><?= h($d['title']) ?></h3><span><?= h($d['category_text']) ?></span></div><?php if (!empty($d['is_verified'])): ?><i class="bi bi-patch-check-fill" title="Verified"></i><?php endif; ?></div>
                         <div class="pl-business-meta"><span><i class="bi bi-person"></i> <?= h($d['name']) ?></span><span><i class="bi bi-geo-alt"></i> <?= h($d['location_text']) ?></span></div>
                         <p><?= h(mb_strimwidth((string)$d['description'], 0, 160, '…')) ?></p>
                         <?php if ($d['services_list']): ?><div class="pl-business-services"><?php foreach (array_slice($d['services_list'], 0, 4) as $sv): ?><span><?= h($sv) ?></span><?php endforeach; ?></div><?php endif; ?>
@@ -1247,25 +944,20 @@ include 'header.php'; ?>
 // Directory Home: real links (search, categories, add profile, near me)
 document.addEventListener('DOMContentLoaded', function () {
   var R = 'bussiness/professional-and-business-directory-search-results.php';
-  var cats = <?= json_encode(array_values(array_map(fn($c) => $c['name'], array_filter(pl_categories('directory'), fn($c) => !$c['parent_id'])))) ?>;
-  // design words -> directory categories (others search by keyword)
-  var alias = {'Doctors':'Healthcare','Lawyers':'Legal','Chartered Accountants':'Finance / CA','IT Professionals':'IT & Technology','Teachers':'Education','Consultants':'Consulting','Architects':'Construction','Real Estate Professionals':'Real Estate','Financial Advisors':'Finance / CA','Retail':'Retail','Manufacturing':'Manufacturing','Healthcare':'Healthcare','Education':'Education','Construction':'Construction','Real Estate':'Real Estate','IT Services':'IT & Technology','Finance':'Finance / CA','Food & Hospitality':'Event Services','Professional Services':'Consulting'};
-  function urlFor(word) {
-    word = (word || '').trim();
-    var c = alias[word] || (cats.indexOf(word) !== -1 ? word : '');
-    return R + '?' + (c ? 'category=' + encodeURIComponent(c) : 'keyword=' + encodeURIComponent(word));
-  }
-  document.querySelectorAll('a.pl-category-card').forEach(function (a) { var s = a.querySelector('strong'); if (s) a.href = urlFor(s.textContent); });
-  document.querySelectorAll('.pl-business-card').forEach(function (d) { var s = d.querySelector('strong'); if (!s) return; d.style.cursor = 'pointer'; d.addEventListener('click', function () { location.href = urlFor(s.textContent); }); });
   var btn = document.getElementById('directorySearchBtn');
   if (btn) btn.addEventListener('click', function (e) {
     e.preventDefault(); e.stopImmediatePropagation();
     var q = new URLSearchParams();
     var k = document.getElementById('directoryKeyword'); if (k && k.value.trim()) q.set('keyword', k.value.trim());
-    var p = document.getElementById('professionFilter'), b = document.getElementById('businessFilter');
-    var pick = (p && p.value) ? p.value : ((b && b.value) ? b.value : '');
-    if (pick) { var c = alias[pick] || (cats.indexOf(pick) !== -1 ? pick : ''); if (c) q.set('category', c); else q.set('keyword', ((q.get('keyword') || '') + ' ' + pick).trim()); }
-    if (p && p.value && !(b && b.value)) q.set('type', 'Professional'); else if (b && b.value && !(p && p.value)) q.set('type', 'Business');
+    var v = function (id) { var el = document.getElementById(id); return el && el.value ? el.value : ''; };
+    var p = v('professionFilter'), b = v('businessFilter'), t = v('serviceFilter');
+    if (p && !b) { q.set('category', p); q.set('profile_type', 'Professional'); }
+    else if (b && !p) { q.set('category', b); q.set('profile_type', 'Business'); }
+    else if (p) q.set('category', p);
+    if (t && !q.get('profile_type')) q.set('profile_type', t);
+    if (v('stateFilter')) q.set('state', v('stateFilter'));
+    if (v('cityFilter')) q.set('city', v('cityFilter'));
+    if (v('districtFilter')) q.set('area', v('districtFilter'));
     location.href = R + '?' + q.toString();
   }, true);
   var kw = document.getElementById('directoryKeyword');

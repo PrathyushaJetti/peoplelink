@@ -59,7 +59,7 @@
 
     <link
         rel="stylesheet"
-        href="style.css"
+        href="style.css?v=7"
     >
 
 </head>

@@ -195,6 +195,13 @@ function pl_admin_handle_post(array $user, array $comm): void {
         case 'feature': case 'unfeature':
             pl_entity_update($E, $id, ['is_featured' => $act === 'feature' ? 1 : 0]);
             pl_audit($act, $E['key'], $id, $t, $rc); flash("$t " . ($act === 'feature' ? 'marked as featured' : 'removed from featured')); break;
+        case 'verify': case 'unverify': // Admin Verified badge
+            if (!$E['verify']) break;
+            pl_entity_update($E, $id, ['is_verified' => $act === 'verify' ? 1 : 0]);
+            pl_audit($act, $E['key'], $id, $t, $rc);
+            if ($act === 'verify' && !empty($row['user_id']) && empty($row['is_verified']))
+                pl_notify_user((int)$row['user_id'], $rc, $E['label'] . ' verified', "Your {$E['label']} \"$t\" now shows the Verified badge.", 'approval', $E['table'], $id);
+            flash("$t " . ($act === 'verify' ? 'marked as verified' : 'verification removed')); break;
         case 'close':
             pl_admin_set_status($E, $row, 'closed', $user); flash("$t closed"); break;
         case 'delete':
@@ -356,6 +363,9 @@ function pl_admin_row_actions(array $E, array $r, bool $compact = true): string 
         ? $tip(pl_btn($k, $id, 'deactivate', $compact ? icon('fa-power-off') . ' Deactivate' : 'Deactivate', 'btn-orange', 'Deactivate this ' . strtolower($E['label']) . '?'), 'Deactivate')
         : $tip(pl_btn($k, $id, 'activate', $compact ? icon('fa-toggle-on') . ' Activate' : 'Activate', 'btn-line'), 'Activate');
     if ($E['featured'] && !$compact) $h .= $r['is_featured'] ? pl_btn($k, $id, 'unfeature', icon('fa-star') . ' Unfeature', 'btn-line') : pl_btn($k, $id, 'feature', icon('fa-star') . ' Feature', 'btn-line');
+    if ($E['verify']) $h .= !empty($r['is_verified'])
+        ? $tip(pl_btn($k, $id, 'unverify', $lb('fa-circle-xmark', 'Unverify'), 'btn-line', 'Remove the Verified badge?'), 'Remove Verified badge')
+        : $tip(pl_btn($k, $id, 'verify', $lb('fa-certificate', 'Verify'), 'btn-line'), 'Give Verified badge');
     $h .= $tip('<a class="btn btn-sm btn-line" href="' . e(pl_url(['e' => $k, 'edit' => $id])) . '">' . icon('fa-pen') . ' Edit</a>', 'Edit');
     if (!$compact) $h .= pl_btn($k, $id, 'delete', icon('fa-trash') . ' Delete', 'btn-red', 'Delete this ' . strtolower($E['label']) . ' permanently? This cannot be undone.');
     return $h . '</div>';

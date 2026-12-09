@@ -13,8 +13,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     header('Content-Type: application/json; charset=utf-8');
     if (!hash_equals((string)($_SESSION['csrf'] ?? ''), (string)($_POST['csrf'] ?? ''))) { echo json_encode(['ok' => false, 'error' => 'Your session expired. Please refresh the page and try again.']); exit; }
     $in = $_POST; $biz = ($in['listing_type'] ?? '') === 'business';
-    $catId = 0; foreach ($dsCats as $c) if (strcasecmp($c['name'], (string)($in['category'] ?? '')) === 0) $catId = (int)$c['id'];
+    $catId = 0; $catFor = null; foreach ($dsCats as $c) if (strcasecmp($c['name'], (string)($in['category'] ?? '')) === 0) { $catId = (int)$c['id']; $catFor = $c['for_type'] ?? null; }
     if (!$catId) { echo json_encode(['ok' => false, 'error' => 'Please choose a category.']); exit; }
+    if ($catFor && $catFor !== ($biz ? 'business' : 'professional')) { echo json_encode(['ok' => false, 'error' => 'This category is only for ' . ($catFor === 'business' ? 'businesses' : 'professionals') . '. Please choose another category.']); exit; }
     $sub = trim((string)($in['subcategory'] ?? ''));
     $subId = $sub !== '' ? (int)(rows("SELECT id FROM categories WHERE module='directory' AND parent_id=? AND LOWER(name)=LOWER(?) LIMIT 1", [$catId, $sub])[0]['id'] ?? 0) : 0;
     $t = fn($k) => trim((string)($in[$k] ?? ''));
@@ -34,11 +35,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     foreach (['specialization', 'designation', 'professional_experience', 'skills', 'languages', 'established_year', 'business_type', 'map_link', 'service_areas', 'district', 'mandal', 'village'] as $k) if ($t($k) !== '') $map[$k] = $t($k);
     if ($sub !== '' && !$subId) $map['speciality'] = $sub;
     if (!empty($in['service_mode'])) $map['service_mode'] = ucwords(implode(', ', (array)$in['service_mode']));
-    $map['contact_privacy'] = isset($in['contact_privacy']) ? 'Show' : 'On request';
-    // photo / logo -> the profile's main image; service images -> gallery
+    // Contact privacy (phone / email / WhatsApp shown to members only when allowed) and working hours
+    $map['show_contact'] = isset($in['show_contact']) ? 1 : 0;
+    $hours = [];
+    foreach (preg_split('/\R/', (string)($in['working_hours'] ?? '')) as $ln) if (preg_match('/^(Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday): (Closed|Open 24 hours|\d{2}:\d{2} - \d{2}:\d{2})$/', trim($ln))) $hours[] = trim($ln);
+    if (isset($in['working_hours'])) $map['working_hours'] = implode("\n", $hours); // not sent = keep the saved hours
+    // photo / logo -> the profile's main image; banner -> wide header image; service images -> gallery
     $logo = $_FILES['business_logo'] ?? null; if (!$logo || ($logo['error'] ?? 4) === UPLOAD_ERR_NO_FILE) $logo = $_FILES['profile_photo'] ?? null;
     $files = [];
     if ($logo && ($logo['error'] ?? 4) !== UPLOAD_ERR_NO_FILE) $files['logo'] = $logo;
+    if (($_FILES['banner']['error'] ?? 4) !== UPLOAD_ERR_NO_FILE && !is_array($_FILES['banner']['name'] ?? null)) $files['banner'] = $_FILES['banner'];
     if (!empty($_FILES['service_images'])) $files['service_images'] = $_FILES['service_images'];
     $_FILES = $files;
     if ($dsEdit) $map['id'] = $dsEditId;
@@ -46,7 +52,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $r = web_call($dsEdit ? 'directory_update' : 'directory_create', $map + ['csrf' => $in['csrf']], true);
     if (!empty($r['error'])) { echo json_encode(['ok' => false, 'error' => $r['error']]); exit; }
     $id = (int)($r['id'] ?? $r['item']['id'] ?? $dsEditId);
-    if ($dsEdit && pl_files_list(pl_api_files($E))) pl_media_add($E, $id, pl_api_files($E), $webUid);
     echo json_encode(['ok' => true, 'id' => $id, 'message' => $r['message'] ?? 'Saved.', 'upload_error' => $r['upload_error'] ?? null]); exit;
 }
 
@@ -64,7 +69,9 @@ if ($dsEdit) {
         'email' => $dsEdit['email'], 'website' => $dsEdit['website'], 'business_website' => $dsEdit['website'], 'address' => $dsEdit['address'],
         'locality' => $dsEdit['area'], 'city' => $dsEdit['city'], 'state' => $dsEdit['state'], 'pincode' => $dsEdit['pincode'],
         'service_mode' => array_map('strtolower', array_map('trim', explode(',', (string)($x['service_mode'] ?? '')))),
+        'show_contact' => !empty($dsEdit['show_contact']) ? '1' : '', 'working_hours' => (string)($dsEdit['working_hours'] ?? ''),
     ];
+    $dsImgs = ['logo' => $dsEdit['logo'] ?? null, 'banner' => $dsEdit['banner'] ?? null, 'gallery' => count(pl_media($E, (int)$dsEdit['id'], 'image'))];
 } else {
     $t0 = strtolower((string)($_GET['type'] ?? ''));
     $dsFill = ['full_name' => $webUser['name'] ?? '', 'contact_person' => $webUser['name'] ?? '', 'mobile' => preg_replace('/\D/', '', (string)($webUser['phone'] ?? '')), 'email' => $webUser['email'] ?? '']
@@ -139,8 +146,8 @@ include 'header.php'; ?>
                         <div class="pl-form-section-heading"><span class="pl-form-section-icon"><i class="bi bi-card-text" aria-hidden="true"></i></span><div><h3>2. Basic Information</h3><p>Tell people what you do and what makes your listing useful.</p></div></div>
                         <div class="pl-form-grid">
                             <div class="pl-form-field pl-field-full"><label for="plListingName">Professional / Business Name <span>*</span></label><input id="plListingName" name="listing_name" type="text" placeholder="Enter professional or business name" required maxlength="120"><small class="pl-field-error"></small></div>
-                            <div class="pl-form-field"><label for="plCategory">Category <span>*</span></label><select id="plCategory" name="category" required><option value="">Select category</option><?php foreach ($dsCats as $c): ?><option value="<?= h($c['name']) ?>"><?= h($c['name']) ?></option><?php endforeach; ?></select><small class="pl-field-error"></small></div>
-                            <div class="pl-form-field"><label for="plSubcategory">Subcategory</label><input id="plSubcategory" name="subcategory" type="text" placeholder="e.g. Web Development"></div>
+                            <div class="pl-form-field"><label for="plCategory">Category <span>*</span></label><select id="plCategory" name="category" required><option value="">Select category</option><?php foreach ($dsCats as $c): ?><option value="<?= h($c['name']) ?>" data-for="<?= h($c['for_type'] ?? '') ?>"><?= h($c['name']) ?></option><?php endforeach; ?></select><small class="pl-field-error"></small></div>
+                            <div class="pl-form-field"><label for="plSubcategory">Subcategory</label><select id="plSubcategory" name="subcategory"><option value="">Select category first</option></select></div>
                             <div class="pl-form-field pl-field-full"><label for="plSpecialization">Main Service / Specialization <span>*</span></label><input id="plSpecialization" name="specialization" type="text" placeholder="What is your main service or speciality?" required maxlength="160"><small class="pl-field-error"></small></div>
                             <div class="pl-form-field pl-field-full"><label for="plShortDescription">Short Description <span>*</span></label><textarea id="plShortDescription" name="short_description" rows="4" maxlength="500" placeholder="Briefly describe your services, experience or business..." required></textarea><div class="pl-field-foot"><small class="pl-field-error"></small><small><span id="plDescriptionCount">0</span>/500 characters</small></div></div>
                             <div class="pl-form-field"><label for="plExperience">Years of Experience / Years in Business</label><input id="plExperience" name="experience_years" type="number" min="0" max="100" placeholder="e.g. 5"></div>
@@ -179,7 +186,7 @@ include 'header.php'; ?>
                             <div class="pl-form-field"><label for="plEmail">Email ID <span>*</span></label><input id="plEmail" name="email" type="email" autocomplete="email" placeholder="you@example.com" required><small class="pl-field-error"></small></div>
                             <div class="pl-form-field"><label for="plWebsite">Website (if available)</label><input id="plWebsite" name="website" type="url" placeholder="https://yourwebsite.com"></div>
                         </div>
-                        <label class="pl-privacy-check"><input type="checkbox" name="contact_privacy" checked><span>Let PeopleLink display my contact details according to my account privacy settings.</span></label>
+                        <label class="pl-privacy-check"><input type="checkbox" name="show_contact" value="1" checked><span>Show my mobile, WhatsApp and email to logged-in community members. If unticked, members can still reach you through an in-app enquiry.</span></label>
                     </section>
 
                     <section class="pl-form-section">
@@ -198,13 +205,21 @@ include 'header.php'; ?>
                     </section>
 
                     <section class="pl-form-section">
+                        <div class="pl-form-section-heading"><span class="pl-form-section-icon"><i class="bi bi-clock" aria-hidden="true"></i></span><div><h3>Working Hours</h3><p>When can people visit or contact you? Leave a day empty if you prefer not to show it.</p></div></div>
+                        <div class="pl-hours-grid" id="plHours"></div>
+                        <div class="pl-hours-tools"><button type="button" class="pl-button pl-button-outline" id="plHoursCopy"><i class="bi bi-copy" aria-hidden="true"></i> Copy Monday to all weekdays</button></div>
+                        <input type="hidden" name="working_hours" id="plWorkingHours">
+                    </section>
+
+                    <section class="pl-form-section">
                         <div class="pl-form-section-heading"><span class="pl-form-section-icon"><i class="bi bi-images" aria-hidden="true"></i></span><div><h3>6. Images &amp; Logo</h3><p>Add clear images to make your listing recognizable.</p></div></div>
                         <div class="pl-upload-grid">
                             <label class="pl-upload-box" for="plProfilePhoto"><span class="pl-upload-icon"><i class="bi bi-person-circle" aria-hidden="true"></i></span><strong>Profile Photo</strong><small>JPG, PNG or WebP · Max 5 MB</small><span class="pl-upload-action">Choose Photo</span><input id="plProfilePhoto" name="profile_photo" type="file" accept="image/jpeg,image/png,image/webp"><span class="pl-upload-filename" data-file-name="plProfilePhoto">No file selected</span></label>
                             <label class="pl-upload-box" for="plBusinessLogo"><span class="pl-upload-icon pl-upload-icon-green"><i class="bi bi-building" aria-hidden="true"></i></span><strong>Business Logo</strong><small>JPG, PNG or WebP · Max 5 MB</small><span class="pl-upload-action">Choose Logo</span><input id="plBusinessLogo" name="business_logo" type="file" accept="image/jpeg,image/png,image/webp"><span class="pl-upload-filename" data-file-name="plBusinessLogo">No file selected</span></label>
+                            <label class="pl-upload-box" for="plBanner"><span class="pl-upload-icon pl-upload-icon-orange"><i class="bi bi-image-alt" aria-hidden="true"></i></span><strong>Banner Image</strong><small>Wide image for the top of your profile · Max 5 MB</small><span class="pl-upload-action">Choose Banner</span><input id="plBanner" name="banner" type="file" accept="image/jpeg,image/png,image/webp"><span class="pl-upload-filename" data-file-name="plBanner"><?= !empty($dsImgs['banner']) ? 'Current banner kept unless you choose a new one' : 'No file selected' ?></span></label>
                             <label class="pl-upload-box" for="plServiceImages"><span class="pl-upload-icon pl-upload-icon-orange"><i class="bi bi-card-image" aria-hidden="true"></i></span><strong>Service Images</strong><small>Up to 5 images · JPG, PNG or WebP</small><span class="pl-upload-action">Choose Images</span><input id="plServiceImages" name="service_images[]" type="file" accept="image/jpeg,image/png,image/webp" multiple><span class="pl-upload-filename" data-file-name="plServiceImages">No files selected</span></label>
                         </div>
-                        <p class="pl-upload-security-note"><i class="bi bi-shield-check" aria-hidden="true"></i> For security, the server should validate file type and size before saving uploads.</p>
+                        <p class="pl-upload-security-note"><i class="bi bi-shield-check" aria-hidden="true"></i> JPG, PNG or WebP only. Up to 8 photos per profile<?= !empty($dsImgs['gallery']) ? ' (' . (int)$dsImgs['gallery'] . ' already added; new ones are added to them)' : '' ?>.<?= !empty($dsImgs['logo']) ? ' Your current photo / logo stays unless you choose a new one.' : '' ?></p>
                     </section>
 
                     <section class="pl-form-section">
@@ -272,6 +287,62 @@ include 'header.php'; ?>
     <div class="pl-submit-toast" id="plSubmitToast" role="status" aria-live="polite"></div>
 </main>
 
-<script>window.DS_EDIT_ID=<?= (int)($dsEdit['id'] ?? 0) ?>;window.DS_FILL=<?= json_encode($dsFill, JSON_HEX_TAG | JSON_HEX_AMP) ?>;</script>
+<script>window.DS_EDIT_ID=<?= (int)($dsEdit['id'] ?? 0) ?>;window.DS_FILL=<?= json_encode($dsFill, JSON_HEX_TAG | JSON_HEX_AMP) ?>;
+window.DS_SUBS=<?= json_encode(array_combine(array_column($dsCats, 'name'), array_map(fn($c) => array_column($c['subcategories'], 'name'), $dsCats)) ?: new stdClass(), JSON_HEX_TAG | JSON_HEX_AMP) ?>;</script>
+<script>
+/* Subcategory list from the admin's categories, categories limited to the listing type, working hours editor */
+(function () {
+  var form = document.getElementById('plListingForm'); if (!form) return;
+  var cat = document.getElementById('plCategory'), sub = document.getElementById('plSubcategory'), fill = window.DS_FILL || {};
+  function type() { var r = form.querySelector('input[name="listing_type"]:checked'); return r ? r.value : 'professional'; }
+  function fillSubs(keep) {
+    var list = (window.DS_SUBS || {})[cat.value] || [];
+    sub.innerHTML = ''; var o = new Option(cat.value ? (list.length ? 'Select subcategory' : 'No subcategories') : 'Select category first', ''); sub.add(o);
+    list.forEach(function (n) { sub.add(new Option(n, n)); });
+    if (keep && list.indexOf(keep) < 0) sub.add(new Option(keep, keep)); // older profile with a typed speciality
+    sub.value = keep || ''; sub.disabled = !list.length && !keep;
+  }
+  function filterCats() {
+    var t = type();
+    Array.prototype.forEach.call(cat.options, function (op) { var f = op.getAttribute('data-for'); op.hidden = op.disabled = !!(f && f !== t); });
+    if (cat.selectedOptions[0] && cat.selectedOptions[0].disabled) { cat.value = ''; fillSubs(''); }
+  }
+  cat.addEventListener('change', function () { fillSubs(''); });
+  form.querySelectorAll('input[name="listing_type"]').forEach(function (r) { r.addEventListener('change', filterCats); });
+  if (fill.category) cat.value = fill.category;
+  fillSubs(fill.subcategory || '');
+  delete fill.subcategory; // set here; main.js must not overwrite it
+  if (fill.listing_type) { var lr = form.querySelector('input[name="listing_type"][value="' + fill.listing_type + '"]'); if (lr) lr.checked = true; }
+  filterCats();
+
+  // working hours: one row per day (Closed / Open 24 hours / from-to), saved as text lines "Monday: 09:00 - 18:00"
+  var days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'], box = document.getElementById('plHours'), out = document.getElementById('plWorkingHours');
+  var saved = {}; String(fill.working_hours || '').split(/\n/).forEach(function (l) { var m = l.match(/^(\w+): (.+)$/); if (m) saved[m[1]] = m[2]; });
+  days.forEach(function (d) {
+    var v = saved[d] || '', m = v.match(/^(\d{2}:\d{2}) - (\d{2}:\d{2})$/), mode = v === 'Closed' ? 'closed' : v === 'Open 24 hours' ? '24' : m ? 'open' : '';
+    var row = document.createElement('div'); row.className = 'pl-hours-row'; row.dataset.day = d;
+    row.innerHTML = '<strong>' + d + '</strong><select aria-label="' + d + '"><option value="">Not shown</option><option value="open">Open</option><option value="24">Open 24 hours</option><option value="closed">Closed</option></select>'
+      + '<input type="time" aria-label="' + d + ' opens" value="' + (m ? m[1] : '09:00') + '"><span>to</span><input type="time" aria-label="' + d + ' closes" value="' + (m ? m[2] : '18:00') + '">';
+    row.querySelector('select').value = mode; box.appendChild(row);
+  });
+  function sync() {
+    var lines = [];
+    box.querySelectorAll('.pl-hours-row').forEach(function (r) {
+      var s = r.querySelector('select').value, t = r.querySelectorAll('input'); r.classList.toggle('is-open', s === 'open');
+      t[0].disabled = t[1].disabled = s !== 'open';
+      if (s === 'closed') lines.push(r.dataset.day + ': Closed'); else if (s === '24') lines.push(r.dataset.day + ': Open 24 hours');
+      else if (s === 'open' && t[0].value && t[1].value) lines.push(r.dataset.day + ': ' + t[0].value + ' - ' + t[1].value);
+    });
+    out.value = lines.join('\n');
+  }
+  box.addEventListener('change', sync); box.addEventListener('input', sync);
+  document.getElementById('plHoursCopy').addEventListener('click', function () {
+    var rows = box.querySelectorAll('.pl-hours-row'), s = rows[0].querySelector('select').value, t = rows[0].querySelectorAll('input');
+    for (var i = 1; i < 5; i++) { rows[i].querySelector('select').value = s; var u = rows[i].querySelectorAll('input'); u[0].value = t[0].value; u[1].value = t[1].value; }
+    sync();
+  });
+  delete fill.working_hours; sync();
+})();
+</script>
 <?php include 'footer.php'; ?>
 

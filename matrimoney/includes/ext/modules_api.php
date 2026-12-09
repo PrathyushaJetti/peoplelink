@@ -217,6 +217,17 @@ foreach (pl_entity_keys() as $__k) { $__E = pl_entity($__k); if ($__E['api'] && 
 $GLOBALS['PL_ACTIONS']['directory_professional_details'] = $GLOBALS['PL_ACTIONS']['directory_business_details'] = $GLOBALS['PL_ACTIONS']['directory_details'];
 unset($__k, $__E);
 
+/* The owner pauses (hides) or re-activates their own directory profile; the admin's Deactivate is separate (is_active) */
+pl_action('directory_set_active', function ($x) {
+    $E = pl_entity('directory');
+    $r = pl_api_own($E, (int)($_POST['id'] ?? 0), (int)$x['uid']);
+    if (!$r) return ['error' => 'Profile not found.', 'code' => 'NOT_FOUND', '_code' => 404];
+    $on = in_array(strtolower((string)($_POST['active'] ?? '1')), ['1', 'true', 'yes', 'on'], true);
+    pl_entity_update($E, (int)$r['id'], ['is_paused' => $on ? 0 : 1]);
+    pl_audit($on ? 'owner_activate' : 'owner_pause', $E['key'], (int)$r['id'], pl_entity_title($E, $r), $r['community_id'] ? (int)$r['community_id'] : null);
+    return ['message' => $on ? 'Your profile is active again and visible in the directory.' : 'Your profile is paused. It is hidden from the directory until you activate it.', 'is_paused' => !$on];
+});
+
 /* ---------- Near Me: location layer over the Directory ---------- */
 
 function pl_near_me(array $x, array $f): array {
