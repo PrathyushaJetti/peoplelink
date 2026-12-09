@@ -33,7 +33,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if (scalar('SELECT COUNT(*) FROM communities WHERE slug=? AND id<>?', [$slug, $id])) { flash('That slug is already used by another community.', 'error'); back($id ? 'edit=' . $id : ''); }
         $v = [mb_substr($name, 0, 80), $slug, !empty($_POST['is_active']) ? 1 : 0, (int)($_POST['sort_order'] ?? 0),
               trim($_POST['about'] ?? ''), trim($_POST['intro'] ?? ''), trim($_POST['history'] ?? '')];
-        $cols = ['name', 'slug', 'is_active', 'sort_order', 'about', 'intro', 'history'];
+        $cols = ['name', 'slug', 'is_active', 'sort_order', 'about', 'intro', 'history', 'about_active'];
+        $v[] = !empty($_POST['about_active']) ? 1 : 0;
         // The community's own values, culture, festivals and activities
         foreach (['values_text', 'culture', 'festivals', 'activities'] as $tc) { $cols[] = $tc; $v[] = trim((string)($_POST[$tc] ?? '')); }
         // Community Home configuration (content itself comes live from the modules by community_id)
@@ -88,6 +89,7 @@ if ($editId !== null && ($ed || $editId === 0)): $ed = $ed ?: ['id' => 0, 'name'
   <form method="post" enctype="multipart/form-data"><input type="hidden" name="csrf" value="<?= csrf_token() ?>"><input type="hidden" name="action" value="save"><input type="hidden" name="id" value="<?= (int)$ed['id'] ?>">
     <div class="row2"><div><label>Community name</label><input name="name" required value="<?= e($ed['name']) ?>"></div><div><label>URL slug (page / subdomain name)</label><input name="slug" value="<?= e($ed['slug']) ?>" placeholder="auto from name"></div></div>
     <div class="row2"><div><label>Display order</label><input type="number" name="sort_order" value="<?= (int)($ed['sort_order'] ?? 0) ?>"></div><div><label>Visibility</label><select name="is_active"><option value="1" <?= $ed['is_active'] ? 'selected' : '' ?>>Active (page is live)</option><option value="" <?= $ed['is_active'] ? '' : 'selected' ?>>Inactive (hidden)</option></select></div></div>
+    <label>About content</label><select name="about_active"><option value="1" <?= ($ed['about_active'] ?? 1) ? 'selected' : '' ?>>Shown on the About page</option><option value="" <?= ($ed['about_active'] ?? 1) ? '' : 'selected' ?>>Hidden (visitors see the default text)</option></select>
     <label>About the Community</label><textarea name="about" rows="4"><?= e($ed['about'] ?? '') ?></textarea>
     <label>Community Introduction</label><textarea name="intro" rows="5"><?= e($ed['intro'] ?? '') ?></textarea>
     <label>Community History</label><textarea name="history" rows="6"><?= e($ed['history'] ?? '') ?></textarea>

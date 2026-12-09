@@ -565,7 +565,7 @@ function pl_register_module_schema(): void {
         'last_login_at' => 'DATETIME NULL', 'delete_requested_at' => 'DATETIME NULL', 'delete_reason' => 'VARCHAR(255) NULL', 'prefs' => 'LONGTEXT NULL',
         'gender' => 'VARCHAR(20) NULL', 'dob' => 'DATE NULL', 'city' => 'VARCHAR(80) NULL', 'state' => 'VARCHAR(80) NULL', 'country' => 'VARCHAR(80) NULL',
         'about' => 'TEXT NULL', 'photo' => 'VARCHAR(500) NULL'] as $c => $t) pl_need_column('users', $c, $t);
-    foreach (['banner' => 'VARCHAR(500) NULL', 'welcome_text' => 'TEXT NULL', 'home_modules' => 'TEXT NULL', 'about_banner' => 'VARCHAR(500) NULL'] as $c => $t) pl_need_column('communities', $c, $t);
+    foreach (['banner' => 'VARCHAR(500) NULL', 'welcome_text' => 'TEXT NULL', 'home_modules' => 'TEXT NULL', 'about_banner' => 'VARCHAR(500) NULL', 'about_active' => 'TINYINT DEFAULT 1'] as $c => $t) pl_need_column('communities', $c, $t);
 }
 pl_register_module_schema();
 

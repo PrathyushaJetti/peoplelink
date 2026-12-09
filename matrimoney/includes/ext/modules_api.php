@@ -523,8 +523,34 @@ pl_action('community_updates', function ($x) {
     return ['updates' => array_slice($up, 0, $n)];
 }, true, false);
 
-$__about = fn($x, array $keys) => ['community' => pl_comm_out($x['comm']) + ['about_banner' => $x['comm']['about_banner'] ?? null]]
-    + array_intersect_key(['about' => pl_paras($x['comm']['about'] ?? ''), 'introduction' => pl_paras($x['comm']['intro'] ?? ''), 'history' => pl_paras($x['comm']['history'] ?? '')], array_flip($keys));
+$__about = function ($x, array $keys) {
+    $c = $x['comm']; $on = (int)($c['about_active'] ?? 1) === 1;
+    return ['community' => pl_comm_out($c) + ['about_banner' => $c['about_banner'] ?? null, 'content_active' => $on]]
+        + array_intersect_key(['about' => $on ? pl_paras($c['about'] ?? '') : [], 'introduction' => $on ? pl_paras($c['intro'] ?? '') : [], 'history' => $on ? pl_paras($c['history'] ?? '') : []], array_flip($keys));
+};
 pl_action('community_about', fn($x) => $__about($x, ['about', 'introduction', 'history']), true, false);
 pl_action('community_introduction', fn($x) => $__about($x, ['introduction']), true, false);
 pl_action('community_history', fn($x) => $__about($x, ['history']), true, false);
+
+// admin: edit a community's About content (fields not sent stay as they are)
+function pl_api_update_about(array $x, array $fields): array {
+    if (($x['user']['role'] ?? '') !== 'admin') return ['error' => 'Only an admin can change community content.', 'code' => 'FORBIDDEN', '_code' => 403];
+    $id = (int)($_POST['community_id'] ?? $x['cid']);
+    if (!rows('SELECT id FROM communities WHERE id=?', [$id])) return ['error' => 'Community not found.', 'code' => 'NOT_FOUND', '_code' => 404];
+    $set = [];
+    foreach ($fields as $post => $col) if (isset($_POST[$post])) $set[$col] = trim((string)$_POST[$post]);
+    if (isset($_POST['content_active'])) $set['about_active'] = !empty($_POST['content_active']) ? 1 : 0;
+    $f = $_FILES['about_banner'] ?? null;
+    if ($f && ($f['error'] ?? 4) !== UPLOAD_ERR_NO_FILE) {
+        $up = pl_store_upload($f, 'communities');
+        if (!empty($up['error'])) return ['error' => $up['error'], 'code' => 'VALIDATION_ERROR'];
+        pl_delete_file(rows('SELECT about_banner FROM communities WHERE id=?', [$id])[0]['about_banner'] ?? null);
+        $set['about_banner'] = $up['url'];
+    }
+    if (!$set) return ['error' => 'Nothing to update.', 'code' => 'VALIDATION_ERROR'];
+    db()->prepare('UPDATE communities SET ' . implode(', ', array_map(fn($c) => "$c=?", array_keys($set))) . ' WHERE id=?')->execute([...array_values($set), $id]);
+    pl_audit('community_about_update', null, $id, implode(', ', array_keys($set)), $id);
+    return ['message' => 'Community content saved.', 'community_id' => $id];
+}
+pl_action('update_community_about', fn($x) => pl_api_update_about($x, ['about' => 'about', 'introduction' => 'intro']));
+pl_action('update_community_history', fn($x) => pl_api_update_about($x, ['history' => 'history']));

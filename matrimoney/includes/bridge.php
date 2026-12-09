@@ -611,6 +611,7 @@ function pl_paras(?string $t): array {
 function pl_community_page(string $slug): ?array {
     $c = pl_community_by($slug);
     if (!$c) return null;
+    if (isset($c['about_active']) && !(int)$c['about_active'] && (current_user()['role'] ?? '') !== 'admin') $c['about'] = $c['intro'] = $c['history'] = $c['values_text'] = '';
     $c['about_paras'] = pl_paras($c['about'] ?? '');
     $c['intro_paras'] = pl_paras($c['intro'] ?? '');
     $c['history_paras'] = pl_paras($c['history'] ?? '');
