@@ -489,6 +489,40 @@ pl_action('community_home', function ($x) {
     return ['community' => pl_comm_out($c) + ['welcome_text' => $c['welcome_text'] ?? null], 'sections' => $sections];
 }, true, false);
 
+// which Home sections are switched on for this community, in the order the admin set
+pl_action('community_home_sections', function ($x) {
+    $on = array_values(array_filter(explode(',', (string)($x['comm']['home_modules'] ?? '')))) ?: array_keys(PL_HOME_MODULES);
+    $out = [];
+    foreach ($on as $i => $k) if (isset(PL_HOME_MODULES[$k])) $out[] = ['module' => $k, 'title' => PL_HOME_MODULES[$k], 'enabled' => true, 'order' => $i + 1];
+    foreach (PL_HOME_MODULES as $k => $t) if (!in_array($k, $on, true)) $out[] = ['module' => $k, 'title' => $t, 'enabled' => false, 'order' => null];
+    return ['community' => pl_comm_out($x['comm']) + ['welcome_text' => $x['comm']['welcome_text'] ?? null, 'intro' => pl_paras($x['comm']['intro'] ?? '')], 'sections' => $out];
+}, true, false);
+
+// items the admin marked as featured, from every module that has a featured flag
+pl_action('community_home_featured', function ($x) {
+    $n = max(1, min(12, (int)($_GET['limit'] ?? 4)));
+    $out = [];
+    foreach (['job' => 'jobs', 'mp_listing' => 'marketplace', 'directory' => 'directory', 'event' => 'events', 'ad' => 'ads'] as $k => $mod) {
+        $items = pl_ent_list(pl_entity($k), $x['cid'], [], $x['uid'], 1, $n, 't.is_featured=1', [])['items'];
+        if ($items) $out[] = ['module' => $mod, 'title' => PL_HOME_MODULES[$mod] ?? ucfirst($mod), 'items' => $items];
+    }
+    return ['featured' => $out];
+}, true, false);
+
+// announcements from the admin, upcoming events and new jobs, newest first
+pl_action('community_updates', function ($x) {
+    $cid = $x['cid']; $n = max(1, min(30, (int)($_GET['limit'] ?? 10)));
+    $up = [];
+    foreach (rows('SELECT id, title, message, type, entity, entity_id, created_at FROM user_notifications WHERE user_id IS NULL AND community_id=? ORDER BY id DESC LIMIT ' . $n, [$cid]) as $r)
+        $up[] = ['type' => 'announcement', 'id' => (int)$r['id'], 'title' => $r['title'], 'text' => $r['message'], 'date' => $r['created_at'], 'module' => $r['type'] ?: null, 'entity' => $r['entity'] ?: null, 'entity_id' => $r['entity_id'] ? (int)$r['entity_id'] : null];
+    foreach (rows("SELECT id, title, description, event_date, created_at FROM events WHERE status='approved' AND is_active=1 AND community_id=? AND event_date >= CURDATE() ORDER BY event_date LIMIT " . $n, [$cid]) as $r)
+        $up[] = ['type' => 'event', 'id' => (int)$r['id'], 'title' => $r['title'], 'text' => mb_substr((string)$r['description'], 0, 200), 'date' => $r['created_at'], 'event_date' => $r['event_date']];
+    foreach (rows("SELECT id, job_title, company_name, created_at FROM jobs WHERE status='approved' AND is_active=1 AND community_id=? AND (closing_date IS NULL OR closing_date >= CURDATE()) ORDER BY id DESC LIMIT " . $n, [$cid]) as $r)
+        $up[] = ['type' => 'job', 'id' => (int)$r['id'], 'title' => $r['job_title'] . ($r['company_name'] ? ' at ' . $r['company_name'] : ''), 'text' => null, 'date' => $r['created_at']];
+    usort($up, fn($a, $b) => strcmp((string)$b['date'], (string)$a['date']));
+    return ['updates' => array_slice($up, 0, $n)];
+}, true, false);
+
 $__about = fn($x, array $keys) => ['community' => pl_comm_out($x['comm']) + ['about_banner' => $x['comm']['about_banner'] ?? null]]
     + array_intersect_key(['about' => pl_paras($x['comm']['about'] ?? ''), 'introduction' => pl_paras($x['comm']['intro'] ?? ''), 'history' => pl_paras($x['comm']['history'] ?? '')], array_flip($keys));
 pl_action('community_about', fn($x) => $__about($x, ['about', 'introduction', 'history']), true, false);
