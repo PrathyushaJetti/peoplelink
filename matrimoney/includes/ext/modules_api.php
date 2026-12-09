@@ -378,8 +378,8 @@ pl_action('support_offer_help', function ($x) {
     if ($err) return ['error' => $err, 'code' => 'VALIDATION_ERROR'];
     $id = pl_entity_insert($OE, $cols, ['community_id' => $r['community_id'], 'user_id' => $x['uid'], 'created_by' => $x['uid'], 'status' => 'offered']);
     pl_audit('app_offer_help', 'support', (int)$r['id'], 'Offer #' . $id, (int)$r['community_id']);
-    pl_notify_user((int)$r['user_id'], (int)$r['community_id'], 'Someone offered help', 'A community member offered help for "' . $r['title'] . '". Our team will connect you.', 'support', 'support_requests', (int)$r['id']);
-    return ['message' => 'Thank you! Your offer has been sent. The team will connect you with the requester.', 'offer_id' => $id];
+    pl_notify_user((int)$r['user_id'], (int)$r['community_id'], 'Someone offered help', 'A community member offered help for "' . $r['title'] . '". Open your request to accept or decline the offer.', 'support', 'support_requests', (int)$r['id']);
+    return ['message' => 'Thank you! Your offer has been sent. You will be notified when the requester responds.', 'offer_id' => $id];
 });
 pl_action('support_status', function ($x) {
     $r = pl_api_own(pl_entity('support'), (int)($_REQUEST['id'] ?? 0), $x['uid']);
@@ -393,13 +393,44 @@ pl_action('support_close', function ($x) {
     $r = pl_api_own(pl_entity('support'), (int)($_POST['id'] ?? $_POST['request_id'] ?? 0), $x['uid']);
     if (!$r) return ['error' => 'Request not found.', 'code' => 'NOT_FOUND', '_code' => 404];
     if (in_array($r['status'], ['closed', 'resolved'], true)) return ['message' => 'This request is already closed.'];
-    pl_entity_update(pl_entity('support'), (int)$r['id'], ['status' => 'closed']);
-    pl_audit('status:closed', 'support', (int)$r['id'], 'Closed by the requester', (int)$r['community_id']);
-    return ['message' => 'Your request has been closed.'];
+    // Resolved=1 -> "Support received" (completed); otherwise closed without help
+    $res = !empty($_POST['resolved']) && in_array($r['status'], ['approved', 'in_progress'], true);
+    pl_entity_update(pl_entity('support'), (int)$r['id'], ['status' => $res ? 'resolved' : 'closed']);
+    pl_audit($res ? 'status:resolved' : 'status:closed', 'support', (int)$r['id'], $res ? 'Support received (marked by the requester)' : 'Closed by the requester', (int)$r['community_id']);
+    db()->prepare("UPDATE support_offers SET status='closed' WHERE request_id=? AND status='offered'")->execute([$r['id']]);
+    if ($res) foreach (rows("SELECT DISTINCT user_id FROM support_offers WHERE request_id=? AND status='connected' AND user_id IS NOT NULL", [$r['id']]) as $o)
+        pl_notify_user((int)$o['user_id'], (int)$r['community_id'], 'Thank you for helping', 'The request "' . $r['title'] . '" is marked as support received. Thank you!', 'support', 'support_requests', (int)$r['id']);
+    return ['message' => $res ? 'Marked as support received. Thank you for updating!' : 'Your request has been closed.'];
+});
+// The requester accepts (connects) or declines an offer of help
+pl_action('support_offer_respond', function ($x) {
+    $o = rows('SELECT o.*, r.user_id req_user, r.title, r.status req_status, r.community_id rc, r.contact_name, r.phone rphone, r.email remail FROM support_offers o JOIN support_requests r ON r.id=o.request_id WHERE o.id=?', [(int)($_POST['offer_id'] ?? 0)])[0] ?? null;
+    if (!$o || (int)$o['req_user'] !== $x['uid']) return ['error' => 'Offer not found.', 'code' => 'NOT_FOUND', '_code' => 404];
+    $accept = ($_POST['do'] ?? '') === 'accept';
+    if ($o['status'] !== 'offered') return ['error' => 'You have already responded to this offer.', 'code' => 'VALIDATION_ERROR'];
+    if ($accept && !in_array($o['req_status'], ['approved', 'in_progress'], true)) return ['error' => 'This request is no longer open.', 'code' => 'VALIDATION_ERROR'];
+    db()->prepare('UPDATE support_offers SET status=? WHERE id=?')->execute([$accept ? 'connected' : 'closed', $o['id']]);
+    if ($accept && $o['req_status'] === 'approved') {
+        pl_entity_update(pl_entity('support'), (int)$o['request_id'], ['status' => 'in_progress']);
+        pl_audit('status:in_progress', 'support', (int)$o['request_id'], 'Help accepted from ' . $o['name'], (int)$o['rc']);
+    }
+    if ($o['user_id']) pl_notify_user((int)$o['user_id'], (int)$o['rc'], $accept ? 'Your offer of help was accepted' : 'Update on your offer of help',
+        $accept ? 'The requester of "' . $o['title'] . '" accepted your offer. See their contact details in My Help.' : 'The requester of "' . $o['title'] . '" has other help arranged. Thank you for offering!', 'support', 'support_requests', (int)$o['request_id']);
+    return ['message' => $accept ? 'Offer accepted. The helper can now see your contact details.' : 'Offer declined.'];
+});
+// A helper withdraws an offer that was not accepted yet
+pl_action('support_offer_withdraw', function ($x) {
+    $o = rows('SELECT * FROM support_offers WHERE id=? AND user_id=?', [(int)($_POST['offer_id'] ?? 0), $x['uid']])[0] ?? null;
+    if (!$o) return ['error' => 'Offer not found.', 'code' => 'NOT_FOUND', '_code' => 404];
+    if ($o['status'] !== 'offered') return ['error' => 'This offer can no longer be withdrawn.', 'code' => 'VALIDATION_ERROR'];
+    db()->prepare("UPDATE support_offers SET status='closed' WHERE id=?")->execute([$o['id']]);
+    return ['message' => 'Your offer was withdrawn.'];
 });
 pl_action('support_my_offers',fn($x) => ['offers' => array_map(fn($o) => ['id' => (int)$o['id'], 'request_id' => (int)$o['request_id'], 'request_title' => $o['title'], 'offer_type' => $o['offer_type'],
-    'message' => $o['message'], 'status' => $o['status'], 'created_at' => $o['created_at']],
-    rows('SELECT o.*, r.title FROM support_offers o LEFT JOIN support_requests r ON r.id=o.request_id WHERE o.user_id=? ORDER BY o.id DESC', [$x['uid']]))], false, false);
+    'message' => $o['message'], 'status' => $o['status'], 'created_at' => $o['created_at'], 'request_status' => $o['req_status'],
+    // the requester's contact is shared with a helper only after the requester accepted the offer
+    'contact' => $o['status'] === 'connected' ? ['name' => $o['contact_name'] ?: $o['req_name'], 'phone' => $o['rphone'], 'email' => $o['remail']] : null],
+    rows('SELECT o.*, r.title, r.status req_status, r.contact_name, r.phone rphone, r.email remail, u.name req_name FROM support_offers o LEFT JOIN support_requests r ON r.id=o.request_id LEFT JOIN users u ON u.id=r.user_id WHERE o.user_id=? ORDER BY o.id DESC', [$x['uid']]))], false, false);
 pl_action_nocomm('global_leaders_list'); pl_action_nocomm('global_leaders_search'); pl_action_nocomm('global_leaders_details');
 
 /* ---------- Communities: details, selection, Home, About ---------- */

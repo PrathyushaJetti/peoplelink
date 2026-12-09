@@ -331,6 +331,9 @@ $GLOBALS['PL_ENTITIES'] = [
             'description' => ['Description', 'textarea', ['req' => 1]],
             'urgency' => ['Urgency', 'select', ['opts' => ['Low', 'Medium', 'High', 'Critical'], 'filter' => 1, 'default' => 'Medium']],
             'amount_required' => ['Amount required (₹, if financial)', 'money'],
+            'blood_group' => ['Blood group needed', 'select', ['opts' => ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-', 'Any'], 'filter' => 1]],
+            'units_required' => ['Units of blood needed', 'int'],
+            'hospital' => ['Hospital / place', 'text'],
             'required_by' => ['Required by', 'date'],
             'contact_name' => ['Contact name', 'text'],
             'phone' => ['Contact phone', 'phone', ['private' => 1]],
@@ -410,11 +413,16 @@ $GLOBALS['PL_CAT_SEED'] = [
     ],
     'events' => ['Community Meet' => [], 'Cultural' => [], 'Educational' => [], 'Sports' => [], 'Business & Networking' => [], 'Health Camp' => [],
         'Charity' => [], 'Celebration' => [], 'Live Program' => [], 'Other' => []],
-    'support' => [
-        'Education' => ['Tuition fees', 'Books & supplies', 'Scholarship guidance'],
-        'Emergency' => ['Accident', 'Natural disaster', 'Blood requirement'],
-        'Medical' => ['Surgery', 'Treatment', 'Medicines'],
+    'support' => [ // The ten request types
+        'Education Support' => ['Tuition fees', 'Books & supplies', 'Scholarship guidance'],
+        'Medical Support' => ['Surgery', 'Treatment', 'Medicines'],
+        'Emergency Help' => ['Accident', 'Natural disaster', 'Other emergency'],
+        'Blood Requirement' => [],
         'Financial Assistance' => ['Livelihood', 'Housing', 'Other financial need'],
+        'Student Support' => ['Hostel / accommodation', 'Coaching', 'Mentoring'],
+        'Women Support' => ['Safety', 'Livelihood & skills', 'Legal guidance'],
+        'Senior Citizen Support' => ['Care & companionship', 'Medical visits', 'Daily needs'],
+        'Employment Guidance' => ['Job search', 'Resume help', 'Career counselling'],
         'General Assistance' => ['Guidance', 'Volunteers needed', 'Other'],
     ],
     'jobs' => ['IT & Software' => [], 'Sales & Marketing' => [], 'Banking & Finance' => [], 'Healthcare' => [], 'Education' => [], 'Engineering' => [], 'HR' => [],
@@ -588,8 +596,34 @@ function pl_seed_categories(string $module): void {
     pl_setting_set('cat_seeded_' . $module, 1);
 }
 
+/** One time: bring an existing Community Support category list up to the ten request types. Renames the old seeded names, moves
+ *  'Blood requirement' (was under Emergency) to its own type, and adds the missing types. Categories the admin renamed are left alone. */
+function pl_support_types_v2(): void {
+    if (pl_setting('support_types_v2')) return;
+    pl_setting_set('support_types_v2', 1);
+    $find = fn(string $name, bool $top = true) => rows('SELECT id FROM categories WHERE module=\'support\' AND name=? AND parent_id IS ' . ($top ? '' : 'NOT ') . 'NULL LIMIT 1', [$name])[0]['id'] ?? null;
+    foreach (['Education' => 'Education Support', 'Medical' => 'Medical Support', 'Emergency' => 'Emergency Help'] as $old => $new)
+        if (($id = $find($old)) && !$find($new)) db()->prepare('UPDATE categories SET name=?, slug=? WHERE id=?')->execute([$new, pl_slugify($new), $id]);
+    if (!$find('Blood Requirement') && ($bid = $find('Blood requirement', false))) {
+        db()->prepare('UPDATE categories SET parent_id=NULL, name=?, slug=? WHERE id=?')->execute(['Blood Requirement', 'blood-requirement', $bid]);
+        db()->prepare('UPDATE support_requests SET category_id=?, subcategory_id=NULL WHERE subcategory_id=?')->execute([$bid, $bid]);
+        if ($eid = $find('Emergency Help')) db()->prepare('INSERT INTO categories (module, parent_id, name, slug, sort_order) VALUES (\'support\',?,?,?,9)')->execute([$eid, 'Other emergency', 'other-emergency']);
+    }
+    $i = 0;
+    foreach ($GLOBALS['PL_CAT_SEED']['support'] as $name => $subs) {
+        $id = $find($name);
+        if (!$id) {
+            db()->prepare('INSERT INTO categories (module, name, slug, sort_order) VALUES (\'support\',?,?,?)')->execute([$name, pl_slugify($name), $i]);
+            $pid = (int)db()->lastInsertId(); $j = 0;
+            foreach ($subs as $s) db()->prepare('INSERT INTO categories (module, parent_id, name, slug, sort_order) VALUES (\'support\',?,?,?,?)')->execute([$pid, $s, pl_slugify($s), $j++]);
+        } else db()->prepare('UPDATE categories SET sort_order=? WHERE id=?')->execute([$i, $id]);
+        $i++;
+    }
+}
+
 function pl_categories(string $module, bool $activeOnly = true): array {
     pl_seed_categories($module);
+    if ($module === 'support') pl_support_types_v2();
     $list = rows('SELECT id, parent_id, name, slug, icon, sort_order, is_active, for_type FROM categories WHERE module=?' . ($activeOnly ? ' AND is_active=1' : '') . ' ORDER BY sort_order, name', [$module]);
     $top = [];
     foreach ($list as $c) if (!$c['parent_id']) $top[$c['id']] = $c + ['subcategories' => []];

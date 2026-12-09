@@ -23,7 +23,9 @@ $request = [
     'allow_phone' => !empty($it['phone']), 'allow_email' => !empty($it['email']),
 ];
 $currency = $request['amount'] ? web_inr($request['amount']) : 'Not applicable';
-$sdIcons = ['education' => ['fa-graduation-cap', 'blue'], 'emergency' => ['fa-truck-medical', 'orange'], 'medical' => ['fa-kit-medical', 'orange'], 'financial-assistance' => ['fa-indian-rupee-sign', 'green'], 'general-assistance' => ['fa-hands-holding-circle', 'blue']];
+$sdIcons = ['education' => ['fa-graduation-cap', 'blue'], 'emergency' => ['fa-truck-medical', 'orange'], 'medical' => ['fa-kit-medical', 'orange'], 'financial-assistance' => ['fa-indian-rupee-sign', 'green'], 'general-assistance' => ['fa-hands-holding-circle', 'blue'],
+    'education-support' => ['fa-graduation-cap', 'blue'], 'emergency-help' => ['fa-truck-medical', 'orange'], 'medical-support' => ['fa-kit-medical', 'orange'], 'blood-requirement' => ['fa-droplet', 'orange'],
+    'student-support' => ['fa-user-graduate', 'blue'], 'women-support' => ['fa-person-dress', 'green'], 'senior-citizen-support' => ['fa-person-cane', 'green'], 'employment-guidance' => ['fa-briefcase', 'blue']];
 $sdCatSlug = pl_slugify((string)($it['category_name'] ?? ''));
 $relatedRequests = [];
 foreach (pl_ent_list(pl_entity('support'), $webCid, ['category_id' => $it['category_id']], $webUid, 1, 4)['items'] as $r) {
@@ -33,6 +35,11 @@ foreach (pl_ent_list(pl_entity('support'), $webCid, ['category_id' => $it['categ
 }
 $relatedRequests = array_slice($relatedRequests, 0, 3);
 $sdOffers = $sdOwn ? rows('SELECT * FROM support_offers WHERE request_id=? ORDER BY id DESC', [$requestId]) : [];
+// Status history (owner) from the audit log
+$sdHistory = $sdOwn ? array_merge([['status' => 'pending', 'at' => $it['created_at'], 'note' => 'Request submitted']],
+    array_map(fn($l) => ['status' => str_replace('status:', '', $l['action']), 'at' => $l['created_at'], 'note' => (string)$l['details']],
+        rows("SELECT action, details, created_at FROM audit_log WHERE entity='support' AND entity_id=? AND action LIKE 'status:%' ORDER BY id", [$requestId]))) : [];
+$sdBlood = trim(implode(' · ', array_filter([$it['blood_group'] ? 'Blood group ' . $it['blood_group'] : '', $it['units_required'] ? (int)$it['units_required'] . ' unit' . ($it['units_required'] > 1 ? 's' : '') : '', (string)($it['hospital'] ?? '')])));
 $sdMyOffer = !$sdOwn ? (rows("SELECT * FROM support_offers WHERE request_id=? AND user_id=? AND status<>'closed' ORDER BY id DESC LIMIT 1", [$requestId, $webUid])[0] ?? null) : null;
 include 'header.php'; ?>
 <?= web_flash_html() ?>
@@ -140,6 +147,7 @@ include 'header.php'; ?>
                             <p>
                                 <?php echo htmlspecialchars($request['short_description']); ?>
                             </p>
+                            <?php if ($sdBlood !== ''): ?><p style="margin-top:10px;font-weight:600;color:#b91c1c"><i class="fa-solid fa-droplet"></i> <?php echo h($sdBlood); ?></p><?php endif; ?>
                         </div>
 
                         <div class="pl-quick-stats">
@@ -168,9 +176,12 @@ include 'header.php'; ?>
 
                         <?php if ($sdOwn): ?>
                         <a class="pl-btn pl-btn-primary pl-btn-full" href="#offers"><i class="fa-solid fa-handshake-angle"></i> Offers received (<?php echo count($sdOffers); ?>)</a>
-                        <?php if (!in_array($it['status'], ['closed', 'resolved', 'rejected'], true)): ?><button type="button" class="pl-btn pl-btn-full" id="sdCloseBtn" style="margin-top:10px"><i class="fa-solid fa-circle-check"></i> Close my request</button><?php endif; ?>
+                        <?php if ($sdOpen): ?><button type="button" class="pl-btn pl-btn-full" id="sdResolvedBtn" style="margin-top:10px"><i class="fa-solid fa-hand-holding-heart"></i> I received the support</button><?php endif; ?>
+                        <?php if (!in_array($it['status'], ['closed', 'resolved', 'rejected'], true)): ?><button type="button" class="pl-btn pl-btn-full" id="sdCloseBtn" style="margin-top:10px"><i class="fa-solid fa-circle-xmark"></i> Close my request</button><?php endif; ?>
                         <?php elseif ($sdMyOffer): ?>
-                        <span class="pl-btn pl-btn-primary pl-btn-full"><i class="fa-solid fa-circle-check"></i> You offered help — status: <?php echo h(ucfirst($sdMyOffer['status'])); ?></span>
+                        <span class="pl-btn pl-btn-primary pl-btn-full"><i class="fa-solid fa-circle-check"></i> <?php echo $sdMyOffer['status'] === 'connected' ? 'Your offer was accepted' : 'You offered help — waiting for a reply'; ?></span>
+                        <?php if ($sdMyOffer['status'] === 'offered'): ?><button type="button" class="pl-btn pl-btn-full" data-offer-withdraw="<?php echo (int)$sdMyOffer['id']; ?>" style="margin-top:10px"><i class="fa-solid fa-rotate-left"></i> Withdraw my offer</button><?php endif; ?>
+                        <?php if ($sdMyOffer['status'] === 'connected'): ?><a class="pl-btn pl-btn-full" href="my-support-requests.php#offers" style="margin-top:10px"><i class="fa-solid fa-address-card"></i> See requester contact</a><?php endif; ?>
                         <?php elseif ($sdOpen): ?>
                         <button type="button"
                                 class="pl-btn pl-btn-primary pl-btn-full"
@@ -329,6 +340,15 @@ include 'header.php'; ?>
                             </div>
                         </div>
 
+                        <?php if ($sdHistory): ?>
+                        <ol class="sd-timeline" style="list-style:none;margin:14px 0;padding:0 0 0 18px;border-left:2px solid #e5e7eb">
+                            <?php foreach ($sdHistory as $hs): ?>
+                            <li style="position:relative;margin:0 0 12px"><span style="position:absolute;left:-25px;top:4px;width:12px;height:12px;border-radius:50%;background:#2563eb"></span>
+                                <strong><?php echo h($sdStatusLabels[$hs['status']] ?? ucfirst($hs['status'])); ?></strong> <small style="color:#64748b"><?php echo h(date('d M Y, g:i A', strtotime($hs['at']))); ?></small>
+                                <?php if ($hs['note'] !== '' && $hs['note'] !== 'Request submitted' && $hs['note'] !== (string)$it['title'] && !preg_match('/^#?\d+$/', $hs['note'])): ?><div style="font-size:13px;color:#475569"><?php echo h($hs['note']); ?></div><?php endif; ?></li>
+                            <?php endforeach; ?>
+                        </ol>
+                        <?php endif; ?>
                         <div class="pl-status-legend">
                             <span class="pl-status-pending">Pending Approval</span>
                             <span class="pl-status-active">Active</span>
@@ -454,9 +474,10 @@ include 'header.php'; ?>
                             by the requester's privacy settings.
                         </div>
 
+                        <style>#openMessageModal[hidden],#sidebarOfferHelp[hidden]{display:none!important}</style>
                         <button type="button"
                                 class="pl-btn pl-btn-outline pl-btn-full"
-                                id="openMessageModal">
+                                id="openMessageModal"<?php echo $sdOpen && !$sdOwn ? "" : " hidden"; ?>>
                             <i class="fa-regular fa-message"></i>
                             Send Message
                         </button>
@@ -683,7 +704,9 @@ include 'header.php'; ?>
     <p style="margin:0 0 14px">Members who offered help. The PeopleLink team may also contact you to connect.</p>
     <?php if (!$sdOffers): ?><p>No offers yet.</p><?php endif; ?>
     <?php foreach ($sdOffers as $o): ?>
-    <div class="plv-enquiry"><div><strong><?php echo h($o['name']); ?></strong> <span class="plv-status is-approved"><?php echo h($o['offer_type'] ?: 'Help'); ?></span> <small><?php echo h(web_ago($o['created_at'])); ?></small></div>
+    <div class="plv-enquiry"><div><strong><?php echo h($o['name']); ?></strong> <span class="plv-status is-approved"><?php echo h($o['offer_type'] ?: 'Help'); ?></span>
+      <span class="plv-status <?php echo $o['status'] === 'connected' ? 'is-approved' : ($o['status'] === 'closed' ? 'is-closed' : 'is-pending'); ?>"><?php echo h(['offered' => 'New offer', 'connected' => 'Accepted', 'closed' => 'Declined / withdrawn'][$o['status']] ?? $o['status']); ?></span> <small><?php echo h(web_ago($o['created_at'])); ?></small></div>
+      <?php if ($o['status'] === 'offered' && $sdOpen): ?><div style="display:flex;gap:8px;margin:8px 0"><button type="button" class="pl-btn pl-btn-primary" data-offer-respond="accept" data-offer="<?php echo (int)$o['id']; ?>"><i class="fa-solid fa-check"></i> Accept help</button><button type="button" class="pl-btn" data-offer-respond="decline" data-offer="<?php echo (int)$o['id']; ?>"><i class="fa-solid fa-xmark"></i> Decline</button></div><?php endif; ?>
       <?php if ($o['message']): ?><p style="margin:6px 0;white-space:pre-line"><?php echo h($o['message']); ?></p><?php endif; ?>
       <div style="display:flex;gap:14px;flex-wrap:wrap"><?php if ($o['phone']): ?><a href="tel:<?php echo h($o['phone']); ?>"><i class="fa-solid fa-phone"></i> <?php echo h($o['phone']); ?></a><?php endif; ?><?php if ($o['email']): ?><a href="mailto:<?php echo h($o['email']); ?>"><i class="fa-regular fa-envelope"></i> <?php echo h($o['email']); ?></a><?php endif; ?></div></div>
     <?php endforeach; ?>
@@ -726,6 +749,21 @@ include 'header.php'; ?>
   if (cb) cb.addEventListener('click', function () {
     if (!confirm('Close this request? Members will no longer be able to offer help.')) return;
     PL.post('support_close', { id: id }).then(function (r) { PL.toast(r.error || r.message, !!r.error); if (!r.error) setTimeout(function () { location.reload(); }, 1000); });
+  });
+  var rb = document.getElementById('sdResolvedBtn');
+  if (rb) rb.addEventListener('click', function () {
+    if (!confirm('Mark this request as support received? It will be shown as completed.')) return;
+    PL.post('support_close', { id: id, resolved: 1 }).then(function (r) { PL.toast(r.error || r.message, !!r.error); if (!r.error) setTimeout(function () { location.reload(); }, 1000); });
+  });
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-offer-respond],[data-offer-withdraw]'); if (!b) return;
+    var w = b.hasAttribute('data-offer-withdraw');
+    if (w && !confirm('Withdraw your offer of help?')) return;
+    if (!w && b.dataset.offerRespond === 'decline' && !confirm('Decline this offer?')) return;
+    b.disabled = true;
+    PL.post(w ? 'support_offer_withdraw' : 'support_offer_respond', w ? { offer_id: b.dataset.offerWithdraw } : { offer_id: b.dataset.offer, do: b.dataset.offerRespond }).then(function (r) {
+      PL.toast(r.error || r.message, !!r.error); if (r.error) b.disabled = false; else setTimeout(function () { location.reload(); }, 900);
+    });
   });
   var sh = function () { if (navigator.share) navigator.share({ title: document.title, url: location.href }).catch(function () {}); else if (navigator.clipboard) navigator.clipboard.writeText(location.href).then(function () { PL.toast('Link copied.'); }); };
   ['shareRequest', 'sidebarShare'].forEach(function (b) { var x = document.getElementById(b); if (x) x.addEventListener('click', sh); });

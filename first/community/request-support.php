@@ -4,6 +4,8 @@ require_once dirname(__DIR__) . '/_web.php';
 web_require_login();
 web_require_community();
 $rsCats = pl_categories('support');
+// ?type=<slug> (from the Support home cards) pre-selects the type
+if (!empty($_GET['type'])) foreach ($rsCats as $c) if ($c['slug'] === $_GET['type']) $rsPre = $c['name'];
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!hash_equals((string)($_SESSION['csrf'] ?? ''), (string)($_POST['csrf'] ?? ''))) { flash('Your session expired. Please try again.', 'error'); header('Location: request-support.php'); exit; }
     $in = $_POST;
@@ -15,6 +17,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         'urgency' => $urg, 'amount_required' => $in['amount_required'] ?? '', 'required_by' => $in['required_by'] ?? '',
         'contact_name' => $in['full_name'] ?? '', 'phone' => $in['mobile'] ?? '', 'email' => $in['email'] ?? '',
         'city' => $in['city'] ?? '', 'location' => $in['locality'] ?? '',
+        // Blood requirement details (only kept for that type)
+        'blood_group' => stripos($catName, 'blood') !== false ? ($in['blood_group'] ?? '') : '', 'units_required' => stripos($catName, 'blood') !== false ? ($in['units_required'] ?? '') : '',
+        'hospital' => stripos($catName, 'blood') !== false || stripos($catName, 'medical') !== false ? ($in['hospital'] ?? '') : '',
         'contact_visibility' => !empty($in['hide_contact_details']) ? 'admin' : 'public',
         // extras kept in details
         'short_description' => $in['short_description'] ?? '', 'people_affected' => $in['people_affected'] ?? '', 'address' => $in['address'] ?? '',
@@ -28,6 +33,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     header('Location: my-support-requests.php'); exit;
 }
 $rsOld = $_SESSION['rs_old'] ?? []; unset($_SESSION['rs_old']);
+if (!empty($rsPre) && empty($rsOld['support_type'])) $rsOld['support_type'] = $rsPre;
 $rsVal = fn($k, $d = '') => h($rsOld[$k] ?? $d);
 include 'header.php'; ?>
 <?php $plFreeWhat = 'Emergency Help and Education Help'; include dirname(__DIR__) . '/_free_note.php'; ?>
@@ -76,6 +82,19 @@ include 'header.php'; ?>
                     <section class="pl-form-section">
                         <div class="pl-form-section-heading"><span class="pl-form-step">01</span><div><h3>What kind of support do you need?</h3><p>Choose the category that best matches your situation.</p></div></div>
                         <div class="pl-field"><label for="support_type">Support category <b>*</b></label><select name="support_type" id="support_type" required><option value="">Select a support category</option><?php foreach ($rsCats as $c): ?><optgroup label="<?= h($c['name']) ?>"><option<?= ($rsOld['support_type'] ?? '') === $c['name'] ? ' selected' : '' ?>><?= h($c['name']) ?></option><?php foreach ($c['subcategories'] as $s): $v = $c['name'] . ' / ' . $s['name']; ?><option value="<?= h($v) ?>"<?= ($rsOld['support_type'] ?? '') === $v ? ' selected' : '' ?>><?= h($s['name']) ?></option><?php endforeach; ?></optgroup><?php endforeach; ?></select></div>
+                        <style>#rsBlood[hidden],#rsHospital[hidden]{display:none!important}</style>
+                        <div id="rsBlood" class="pl-form-grid-two"<?= stripos((string)($rsOld['support_type'] ?? ''), 'blood') === false ? ' hidden' : '' ?>>
+                            <div class="pl-field"><label for="blood_group">Blood group needed <b>*</b></label><select name="blood_group" id="blood_group"><option value="">Select blood group</option><?php foreach (['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-', 'Any'] as $bg): ?><option<?= ($rsOld['blood_group'] ?? '') === $bg ? ' selected' : '' ?>><?= $bg ?></option><?php endforeach; ?></select></div>
+                            <div class="pl-field"><label for="units_required">Units needed</label><input type="number" name="units_required" id="units_required" min="1" max="50" placeholder="e.g. 2" value="<?= $rsVal('units_required') ?>"></div>
+                        </div>
+                        <div id="rsHospital" class="pl-field"<?= preg_match('/blood|medical/i', (string)($rsOld['support_type'] ?? '')) ? '' : ' hidden' ?>><label for="hospital">Hospital / place</label><input type="text" name="hospital" id="hospital" maxlength="200" placeholder="Hospital name and city" value="<?= $rsVal('hospital') ?>"></div>
+                        <script>
+                        (function () {
+                          var s = document.getElementById('support_type'), b = document.getElementById('rsBlood'), hp = document.getElementById('rsHospital'), bg = document.getElementById('blood_group');
+                          function sync() { var v = s.value || ''; var isB = /blood/i.test(v); b.hidden = !isB; bg.required = isB; hp.hidden = !/blood|medical/i.test(v); }
+                          s.addEventListener('change', sync); sync();
+                        })();
+                        </script>
                     </section>
 
                     <!-- Section 2 -->

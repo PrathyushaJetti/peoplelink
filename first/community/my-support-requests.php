@@ -399,12 +399,16 @@ include 'header.php'; ?>
             </section>
 
             <section class="plv-card" id="offers" style="margin:26px 0">
-                <h2 style="margin:0 0 6px"><i class="fa-solid fa-handshake-angle"></i> Requests I offered help on</h2>
+                <h2 style="margin:0 0 6px"><i class="fa-solid fa-handshake-angle"></i> My Help &amp; Responses</h2>
+                <p style="margin:0 0 14px">Requests you offered help on. When the requester accepts your offer, their contact details appear here.</p>
                 <?php if (!$msOffers): ?><p>You have not offered help yet. <a href="support-requests.php">See open requests</a></p><?php endif; ?>
                 <?php foreach ($msOffers as $o): ?>
                 <div class="plv-enquiry"><div><a href="support-request-details.php?id=<?= (int)$o['request_id'] ?>"><strong><?= h($o['request_title'] ?? 'Request') ?></strong></a>
-                    <span class="plv-status <?= $o['status'] === 'connected' ? 'is-approved' : ($o['status'] === 'closed' ? 'is-closed' : 'is-pending') ?>"><?= h(['offered' => 'Offer sent', 'connected' => 'Connected', 'closed' => 'Closed'][$o['status']] ?? $o['status']) ?></span>
-                    <small style="display:block"><?= h($o['offer_type'] ?: 'Help') ?> · <?= h(web_ago($o['created_at'])) ?></small></div></div>
+                    <span class="plv-status <?= $o['status'] === 'connected' ? 'is-approved' : ($o['status'] === 'closed' ? 'is-closed' : 'is-pending') ?>"><?= h(['offered' => 'Waiting for reply', 'connected' => 'Accepted', 'closed' => 'Closed'][$o['status']] ?? $o['status']) ?></span>
+                    <?php if ($o['request_status'] === 'resolved'): ?><span class="plv-status is-approved">Support received</span><?php endif; ?>
+                    <small style="display:block"><?= h($o['offer_type'] ?: 'Help') ?> · <?= h(web_ago($o['created_at'])) ?></small></div>
+                    <?php if ($o['contact']): ?><div style="display:flex;gap:14px;flex-wrap:wrap;margin-top:6px"><span><i class="fa-regular fa-user"></i> <?= h($o['contact']['name']) ?></span><?php if ($o['contact']['phone']): ?><a href="tel:<?= h($o['contact']['phone']) ?>"><i class="fa-solid fa-phone"></i> <?= h($o['contact']['phone']) ?></a><?php endif; ?><?php if ($o['contact']['email']): ?><a href="mailto:<?= h($o['contact']['email']) ?>"><i class="fa-regular fa-envelope"></i> <?= h($o['contact']['email']) ?></a><?php endif; ?></div><?php endif; ?>
+                    <?php if ($o['status'] === 'offered'): ?><button type="button" class="ms-btn" data-offer-withdraw="<?= (int)$o['id'] ?>" style="margin-top:8px"><i class="fa-solid fa-rotate-left"></i> Withdraw offer</button><?php endif; ?></div>
                 <?php endforeach; ?>
             </section>
 
@@ -429,6 +433,14 @@ include 'header.php'; ?>
         </div>
     </section>
 
+<?= web_js_boot() ?>
+<script>
+document.addEventListener('click', function (e) {
+  var b = e.target.closest('[data-offer-withdraw]'); if (!b || !confirm('Withdraw your offer of help?')) return;
+  b.disabled = true;
+  PL.post('support_offer_withdraw', { offer_id: b.dataset.offerWithdraw }).then(function (r) { PL.toast(r.error || r.message, !!r.error); if (r.error) b.disabled = false; else setTimeout(function () { location.reload(); }, 900); });
+});
+</script>
 </main>
 
 <!-- Close Request Confirmation -->

@@ -507,14 +507,14 @@
                 </a>
 
 
-                <a href="/peoplelink/first/community/support-requests.php?category=education" class="pl-community-service-card purple">
+                <a href="/peoplelink/first/community/support-requests.php?category=education-support" class="pl-community-service-card purple">
                     <i class="fa-solid fa-graduation-cap"></i>
                     <strong>Education Support</strong>
                     <span>Education Opportunities</span>
                 </a>
 
 
-                <a href="/peoplelink/first/community/support-requests.php?category=emergency" class="pl-community-service-card red">
+                <a href="/peoplelink/first/community/support-requests.php?category=emergency-help" class="pl-community-service-card red">
                     <i class="fa-solid fa-kit-medical"></i>
                     <strong>Emergency Support</strong>
                     <span>Approved Support Requests</span>

@@ -4,9 +4,12 @@ require_once dirname(__DIR__) . '/_web.php';
 $csCats = pl_categories('support');
 $csList = $webUid ? pl_ent_list(pl_entity('support'), $webCid, [], $webUid, 1, 5) : ['items' => [], 'total' => 0];
 $csUrgent = $webUid ? pl_ent_list(pl_entity('support'), $webCid, [], $webUid, 1, 3, "t.urgency IN ('High','Critical')", []) : ['items' => [], 'total' => 0];
-$csStyle = ['education' => ['pl-cat-blue', '✦', 'Learning resources, fees, books and educational guidance.'], 'emergency' => ['pl-cat-red', '✚', 'Accidents, disasters and urgent blood requirements.'],
-    'medical' => ['pl-cat-orange', '♥', 'Surgery, treatment and medicine support.'], 'financial-assistance' => ['pl-cat-green', '₹', 'Livelihood, housing and other verified financial needs.'],
-    'general-assistance' => ['pl-cat-purple', '◎', 'Guidance, volunteers and everyday needs.']];
+$csStyle = ['education-support' => ['pl-cat-blue', '✦', 'Learning resources, fees, books and educational guidance.'], 'emergency-help' => ['pl-cat-red', '✚', 'Accidents, disasters and other urgent situations.'],
+    'medical-support' => ['pl-cat-orange', '♥', 'Surgery, treatment and medicine support.'], 'blood-requirement' => ['pl-cat-red', '🩸', 'Urgent blood and platelet donors for patients.'],
+    'financial-assistance' => ['pl-cat-green', '₹', 'Livelihood, housing and other verified financial needs.'], 'student-support' => ['pl-cat-blue', '✎', 'Hostel, coaching and mentoring for students.'],
+    'women-support' => ['pl-cat-purple', '♀', 'Safety, skills, livelihood and legal guidance for women.'], 'senior-citizen-support' => ['pl-cat-orange', '☂', 'Care, companionship and daily needs of elders.'],
+    'employment-guidance' => ['pl-cat-green', '⚑', 'Job search, resumes and career counselling.'], 'general-assistance' => ['pl-cat-purple', '◎', 'Guidance, volunteers and everyday needs.']];
+$csStyle += ['education' => $csStyle['education-support'], 'emergency' => $csStyle['emergency-help'], 'medical' => $csStyle['medical-support']]; // names the admin kept
 include 'header.php'; ?>
 <?php $plFreeWhat = 'Emergency Help and Education Help'; include dirname(__DIR__) . '/_free_note.php'; ?>
 <?= web_flash_html() ?>
@@ -81,7 +84,7 @@ include 'header.php'; ?>
             </div>
             <div class="pl-urgent-grid">
                 <?php if (!$csUrgent['items']): ?>
-                <a href="support-requests.php?category=emergency" class="pl-urgent-card"><span class="pl-urgent-mark">!</span><span class="pl-urgent-label">EMERGENCY</span><h3>Emergency &amp; blood requests</h3><p>No urgent requests right now. Approved urgent requests appear here.</p><span class="pl-urgent-arrow">View requests ↗</span></a>
+                <a href="support-requests.php?category=emergency-help" class="pl-urgent-card"><span class="pl-urgent-mark">!</span><span class="pl-urgent-label">EMERGENCY</span><h3>Emergency &amp; blood requests</h3><p>No urgent requests right now. Approved urgent requests appear here.</p><span class="pl-urgent-arrow">View requests ↗</span></a>
                 <?php endif; foreach ($csUrgent['items'] as $u): ?>
                 <a href="support-request-details.php?id=<?= (int)$u['id'] ?>" class="pl-urgent-card"><span class="pl-urgent-mark">!</span><span class="pl-urgent-label"><?= h(strtoupper($u['urgency'])) ?></span><h3><?= h($u['title']) ?></h3><p><?= h(mb_strimwidth((string)$u['description'], 0, 110, '…')) ?></p><span class="pl-urgent-arrow">View request ↗</span></a>
                 <?php endforeach; ?>
