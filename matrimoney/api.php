@@ -59,7 +59,7 @@ pl_ensure_schema();
 $comm = pl_resolve_community($uid);
 $cid = $comm ? (int)$comm['id'] : 0;
 if (!empty($GLOBALS['PL_COMMUNITY_MISMATCH']) && !in_array($action, ['session', 'communities', 'communities_list', 'community_select', 'select_community', 'change_community', 'community_selected', 'selected_community', 'community_details'], true)) api_out(['error' => 'This information is not available for your selected community.', 'code' => 'COMMUNITY_MISMATCH', '_code' => 403], $redirect, 403);
-if (!$cid && empty($def['nocomm']) && !in_array($action, ['communities', 'profile', 'support_request', 'session', 'search', 'login', 'register', 'logout', 'forgot_password', 'reset_password', 'verify_otp', 'resend_otp', 'login_otp', 'save_device_token', 'remove_device_token'], true)) api_out(['error' => 'Select a community first.'], $redirect, 400);
+if (!$cid && empty($def['nocomm']) && !in_array($action, ['communities', 'profile', 'support_request', 'session', 'search', 'login', 'register', 'logout', 'forgot_password', 'reset_password', 'verify_otp', 'resend_otp', 'login_otp', 'save_device_token', 'register_device_token', 'remove_device_token'], true)) api_out(['error' => 'Select a community first.'], $redirect, 400);
 
 try {
     $__in = $_POST;

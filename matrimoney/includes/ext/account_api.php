@@ -128,6 +128,9 @@ pl_action('notifications', function ($x) {
         'categories' => array_map(fn($k, $c) => ['key' => $k, 'label' => $c['label']], array_keys(pl_notif_categories()), pl_notif_categories()),
         'notifications' => array_map(fn($n) => ['id' => (int)$n['id'], 'title' => $n['title'], 'message' => $n['message'], 'type' => $n['type'], 'entity' => $n['entity'],
             'entity_id' => $n['entity_id'] ? (int)$n['entity_id'] : null, 'is_announcement' => $n['user_id'] === null, 'is_read' => $n['is_read_now'],
+            'status' => $n['is_read_now'] ? 'read' : 'unread', 'module' => $n['module'] ?: pl_notif_module((string)$n['type'], $n['entity']),
+            'delivery_status' => $n['delivery_status'] ?? 'sent', 'deep_link' => ['module' => $n['module'] ?: pl_notif_module((string)$n['type'], $n['entity']), 'entity' => $n['entity'],
+                'id' => $n['entity_id'] ? (int)$n['entity_id'] : null, 'route' => $n['route'] ?: $n['link']],
             'created_at' => $n['created_at'], 'web_link' => $n['link']], $d['items'])];
 }, false, false);
 pl_action('notification_read', function ($x) {
@@ -136,4 +139,29 @@ pl_action('notification_read', function ($x) {
     else pl_notif_mark_read((int)$x['uid'], (int)($_POST['id'] ?? 0));
     return ['message' => 'Marked as read.', 'unread' => pl_notif_unread((int)$x['uid'])];
 });
-foreach (['notifications', 'notification_read'] as $__a) pl_action_nocomm($__a);
+pl_action('unread_notification_count', function ($x) {
+    require_once dirname(__DIR__) . '/notifications.php';
+    return ['unread' => pl_notif_unread((int)$x['uid'])];
+}, false, false);
+pl_action('mark_notification_read', function ($x) {
+    require_once dirname(__DIR__) . '/notifications.php';
+    if (!(int)($_POST['id'] ?? 0)) return ['error' => 'Notification id is required.', 'code' => 'VALIDATION_ERROR'];
+    pl_notif_mark_read((int)$x['uid'], (int)$_POST['id']);
+    return ['message' => 'Marked as read.', 'unread' => pl_notif_unread((int)$x['uid'])];
+});
+pl_action('mark_all_notifications_read', function ($x) {
+    require_once dirname(__DIR__) . '/notifications.php';
+    pl_notif_mark_read((int)$x['uid']);
+    return ['message' => 'All notifications marked as read.', 'unread' => 0];
+});
+// push on/off per module, on top of the general push switch
+pl_action('notification_module_preferences', function ($x) {
+    $p = json_decode($x['user']['prefs'] ?? '', true) ?: [];
+    if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+        foreach (array_keys(PL_NOTIF_MODULES) as $m) if (isset($_POST[$m])) $p['notify_modules'][$m] = in_array(strtolower((string)$_POST[$m]), ['1', 'true', 'yes', 'on'], true);
+        db()->prepare('UPDATE users SET prefs=? WHERE id=?')->execute([json_encode($p), $x['uid']]);
+    }
+    return ['modules' => array_map(fn($m, $l) => ['module' => $m, 'label' => $l, 'push' => ($p['notify_modules'][$m] ?? true) !== false], array_keys(PL_NOTIF_MODULES), PL_NOTIF_MODULES)];
+}, false, false);
+$GLOBALS['PL_ACTIONS']['notifications_list'] = $GLOBALS['PL_ACTIONS']['notifications'];
+foreach (['notifications', 'notifications_list', 'notification_read', 'unread_notification_count', 'mark_notification_read', 'mark_all_notifications_read', 'notification_module_preferences'] as $__a) pl_action_nocomm($__a);

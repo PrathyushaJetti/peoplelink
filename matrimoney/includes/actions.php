@@ -57,5 +57,6 @@ pl_action('support_request',fn($x) => pl_support_request($x['user'], $x['cid'] ?
 foreach (glob(__DIR__ . '/ext/*.php') ?: [] as $ext) require $ext;
 require __DIR__ . '/jobs_api.php'; // after ext/ so the job-specific actions replace the generic registry ones
 
-pl_action('save_device_token', fn($x) => pl_save_device_token($x['uid'], (string)($_POST['token'] ?? ''), (string)($_POST['platform'] ?? ''), (string)($_POST['device_id'] ?? ''), (string)($_POST['app_version'] ?? '')));
+pl_action('save_device_token', fn($x) => pl_save_device_token($x['uid'], (string)($_POST['token'] ?? ''), (string)($_POST['platform'] ?? ''), (string)($_POST['device_id'] ?? ''), (string)($_POST['app_version'] ?? ''), (string)($_POST['device_type'] ?? '')));
 pl_action('remove_device_token', fn($x) => pl_remove_device_token($x['uid'], (string)($_POST['token'] ?? '')));
+$GLOBALS['PL_ACTIONS']['register_device_token'] = $GLOBALS['PL_ACTIONS']['save_device_token'];

@@ -636,13 +636,15 @@ function pl_seed_communities(): array {
     return ['total' => count($items), 'added' => $added, 'filled' => $filled];
 }
 
-function pl_save_device_token(int $uid, string $token, string $platform, string $deviceId, string $appVersion): array {
+function pl_save_device_token(int $uid, string $token, string $platform, string $deviceId, string $appVersion, string $deviceType = ''): array {
     $token = trim($token);
     if ($token === '' || strlen($token) > 255) return ['error' => 'A valid device token is required.', 'code' => 'VALIDATION_ERROR'];
     $platform = in_array(strtolower($platform), ['android', 'ios', 'web'], true) ? strtolower($platform) : 'android';
     db()->prepare('INSERT INTO device_tokens (user_id, token, platform, device_id, app_version, is_active) VALUES (?,?,?,?,?,1)
         ON DUPLICATE KEY UPDATE user_id=VALUES(user_id), platform=VALUES(platform), device_id=VALUES(device_id), app_version=VALUES(app_version), is_active=1')
         ->execute([$uid, $token, $platform, substr($deviceId, 0, 120), substr($appVersion, 0, 30)]);
+    $dt = in_array(strtolower($deviceType), ['phone', 'tablet', 'desktop'], true) ? strtolower($deviceType) : ($platform === 'web' ? 'desktop' : 'phone');
+    db()->prepare('UPDATE device_tokens SET device_type=? WHERE token=?')->execute([$dt, $token]);
     return ['message' => 'Device registered for notifications.'];
 }
 

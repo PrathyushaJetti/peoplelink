@@ -552,6 +552,11 @@ function pl_register_module_schema(): void {
     pl_need_table('user_notifications', 'CREATE TABLE IF NOT EXISTS user_notifications (id INT AUTO_INCREMENT PRIMARY KEY, user_id INT NULL, community_id INT NULL, title VARCHAR(160) NOT NULL,
         message TEXT NULL, type VARCHAR(30) DEFAULT \'general\', entity VARCHAR(60) NULL, entity_id INT NULL, is_read TINYINT DEFAULT 0, pushed INT DEFAULT 0, created_by INT NULL,
         created_at DATETIME DEFAULT CURRENT_TIMESTAMP, KEY idx_user (user_id, is_read), KEY idx_comm (community_id))' . $common);
+    pl_need_table('notification_templates', 'CREATE TABLE IF NOT EXISTS notification_templates (id INT AUTO_INCREMENT PRIMARY KEY, tkey VARCHAR(40) NOT NULL, module VARCHAR(30) NOT NULL,
+        label VARCHAR(120) NOT NULL, title VARCHAR(160) NULL, message TEXT NULL, is_active TINYINT DEFAULT 1, updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+        UNIQUE KEY uq_key (tkey))' . $common);
+    foreach (['module' => 'VARCHAR(30) NULL', 'route' => 'VARCHAR(255) NULL', 'delivery_status' => "VARCHAR(10) DEFAULT 'sent'"] as $c => $t) pl_need_column('user_notifications', $c, $t);
+    pl_need_column('device_tokens', 'device_type', 'VARCHAR(20) NULL');
     pl_need_table('transactions', 'CREATE TABLE IF NOT EXISTS transactions (id INT AUTO_INCREMENT PRIMARY KEY, txn_code VARCHAR(30) NULL, user_id INT NOT NULL, community_id INT NULL,
         module_key VARCHAR(30) NULL, package_id INT NULL, package_name VARCHAR(120) NULL, ref_entity VARCHAR(60) NULL, ref_id INT NULL, amount DECIMAL(12,2) NOT NULL,
         currency VARCHAR(3) DEFAULT \'INR\', status VARCHAR(20) DEFAULT \'created\', razorpay_order_id VARCHAR(60) NULL, razorpay_payment_id VARCHAR(60) NULL,
@@ -992,12 +997,60 @@ function pl_geo_fill(array $E, int $id): bool {
     return true;
 }
 
+const PL_NOTIF_MODULES = ['matrimony' => 'Matrimony', 'jobs' => 'Jobs', 'marketplace' => 'Marketplace', 'directory' => 'Directory', 'events' => 'Events & Ads',
+    'support' => 'Community Support', 'payments' => 'Payments', 'account' => 'Account & Family', 'community' => 'Community'];
+// notification types, their module and default wording; admin can switch each one off
+const PL_NOTIF_TEMPLATES = [
+    'general' => ['community', 'Announcement'], 'event' => ['events', 'Event update / reminder'], 'enquiry' => ['events', 'New enquiry or registration'],
+    'matrimony' => ['matrimony', 'Matrimony activity (interest, contact, photo)'], 'matrimony_warning' => ['matrimony', 'Matrimony warning'],
+    'job' => ['jobs', 'Job approved / updated'], 'job_application' => ['jobs', 'Job application update'], 'job_closing' => ['jobs', 'Job closing soon'],
+    'job_package' => ['jobs', 'Job package'], 'package_expiry' => ['payments', 'Package expiring'], 'package_expired' => ['payments', 'Package expired'],
+    'marketplace' => ['marketplace', 'Marketplace listing / enquiry'], 'directory' => ['directory', 'Directory listing update'],
+    'support' => ['support', 'Support request update'], 'payment' => ['payments', 'Payment successful / failed'],
+    'approval' => ['account', 'Approval decision'], 'account' => ['account', 'Account update'], 'family_tree' => ['account', 'Family tree update'], 'report' => ['account', 'Report / complaint update'],
+];
+
+function pl_notif_templates(): array {
+    static $t = null;
+    if ($t !== null) return $t;
+    try {
+        $t = array_column(rows('SELECT * FROM notification_templates'), null, 'tkey');
+        foreach (PL_NOTIF_TEMPLATES as $k => [$mod, $label]) if (!isset($t[$k])) {
+            db()->prepare('INSERT IGNORE INTO notification_templates (tkey, module, label, is_active) VALUES (?,?,?,1)')->execute([$k, $mod, $label]);
+            $t[$k] = ['tkey' => $k, 'module' => $mod, 'label' => $label, 'title' => null, 'message' => null, 'is_active' => 1];
+        }
+    } catch (Throwable $e) { $t = []; }
+    return $t;
+}
+
+function pl_notif_module(string $type, ?string $entity = null): string {
+    $byEntity = ['jobs' => 'jobs', 'job_applications' => 'jobs', 'mp_listings' => 'marketplace', 'directory_profiles' => 'directory', 'events' => 'events', 'advertisements' => 'events',
+        'support_requests' => 'support', 'transactions' => 'payments', 'user_packages' => 'payments', 'families' => 'account', 'family_members' => 'account', 'members' => 'account'];
+    if ($entity && isset($byEntity[$entity])) return $byEntity[$entity];
+    if (str_starts_with((string)$entity, 'matrimony')) return 'matrimony';
+    return PL_NOTIF_TEMPLATES[$type][0] ?? 'community';
+}
+
 function pl_notify_user(?int $uid, ?int $cid, string $title, string $msg, string $type = 'general', ?string $entity = null, ?int $entityId = null, bool $push = true): void {
     if (!$uid) return;
+    $tpl = pl_notif_templates()[$type] ?? null;
+    if ($tpl && !(int)$tpl['is_active']) return;
     try {
-        db()->prepare('INSERT INTO user_notifications (user_id, community_id, title, message, type, entity, entity_id, created_by) VALUES (?,?,?,?,?,?,?,?)')
-            ->execute([$uid, $cid, mb_substr($title, 0, 160), $msg, $type, $entity, $entityId, $_SESSION['uid'] ?? null]);
-        if ($push) pl_push_users([$uid], $title, $msg, ['type' => $type, 'entity' => (string)$entity, 'id' => (string)$entityId]);
+        require_once __DIR__ . '/notifications.php';
+        $module = pl_notif_module($type, $entity);
+        $route = pl_notif_link(['type' => $type, 'entity' => $entity, 'title' => $title, 'user_id' => $uid]);
+        db()->prepare("INSERT INTO user_notifications (user_id, community_id, title, message, type, module, entity, entity_id, route, delivery_status, created_by) VALUES (?,?,?,?,?,?,?,?,?,'queued',?)")
+            ->execute([$uid, $cid, mb_substr($title, 0, 160), $msg, $type, $module, $entity, $entityId, $route, $_SESSION['uid'] ?? null]);
+        $nid = (int)db()->lastInsertId();
+        // the in-app copy is delivered; push follows the member's per-module choice
+        $prefs = json_decode((string)(rows('SELECT prefs FROM users WHERE id=?', [$uid])[0]['prefs'] ?? ''), true) ?: [];
+        $status = 'sent'; $sent = 0;
+        if ($push && ($prefs['notify_modules'][$module] ?? true) !== false && FCM_SERVICE_ACCOUNT_FILE !== ''
+            && scalar('SELECT COUNT(*) FROM device_tokens WHERE user_id=? AND is_active=1', [$uid])) {
+            $sent = pl_push_users([$uid], $title, $msg, ['type' => $type, 'module' => $module, 'entity' => (string)$entity, 'id' => (string)$entityId, 'notification_id' => (string)$nid]);
+            $status = $sent ? 'sent' : 'failed';
+        }
+        db()->prepare('UPDATE user_notifications SET delivery_status=?, pushed=? WHERE id=?')->execute([$status, $sent, $nid]);
     } catch (Throwable $e) { error_log('PL notify: ' . $e->getMessage()); }
 }
 
