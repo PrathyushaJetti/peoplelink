@@ -99,7 +99,7 @@ include 'header.php'; ?>
   <section class="pl-events-section">
     <div class="pl-section-heading">
       <div><span class="pl-section-kicker">FROM THE COMMUNITY</span><h2>Latest advertisements</h2><p>Explore services, offers and business announcements shared by members.</p></div>
-      <a class="pl-text-link" href="events-ads-listings.php?type=advertisement">All advertisements <i class="fa-solid fa-arrow-right"></i></a>
+      <span style="display:flex;gap:18px;flex-wrap:wrap"><a class="pl-text-link" href="global-advertisements.php"><i class="fa-solid fa-globe"></i> Global advertisements</a><a class="pl-text-link" href="events-ads-listings.php?type=advertisement">All advertisements <i class="fa-solid fa-arrow-right"></i></a></span>
     </div>
     <div class="pl-listing-grid pl-listing-grid--ads">
       <?php if (!$ehAds): ?>

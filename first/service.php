@@ -779,9 +779,9 @@
                         <strong>Global Events</strong>
                     </div>
 
-                    <div>
+                    <div style="position:relative">
                         <i class="fa-solid fa-bullhorn"></i>
-                        <strong>Global Advertisements</strong>
+                        <strong><a href="/peoplelink/first/events-ads/global-advertisements.php" style="color:inherit;text-decoration:none">Global Advertisements<span style="position:absolute;inset:0"></span></a></strong>
                     </div>
 
                     <div>

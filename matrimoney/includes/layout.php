@@ -97,6 +97,7 @@ function menu_items(array $community = []): array {
             ['All Advertisements', $m('ad'), 'fa-rectangle-ad'],
             ['Pending Ads', $m('ad', ['status' => 'pending']), 'fa-hourglass-half', ['ad', "status='pending'"]],
             ['Global Advertisements', $m('ad', ['vis' => 'global']), 'fa-globe'],
+            ['Ad Categories', 'admin/categories.php?m=ads', 'fa-tags'],
         ]],
         'Community Support' => ['fa-hand-holding-heart', [
             ['Support Dashboard', 'admin/module.php?m=support', 'fa-chart-pie'],

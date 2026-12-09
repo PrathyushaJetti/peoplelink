@@ -39,7 +39,11 @@ if ($isEvent) {
         'title' => $c['title'], 'image' => $c['image'], 'business' => $c['advertiser'], 'category' => $c['category_text'], 'location' => $c['scope_text'],
         'posted' => $c['posted'], 'valid_until' => $c['end_date'] ? date('d M Y', strtotime($c['end_date'])) : '', 'description' => (string)$c['description'],
         'website' => (string)$c['link'], 'whatsapp' => $edWa ? 'https://wa.me/' . $edWa : '',
+        'starts' => $c['start_date'] ? date('d M Y', strtotime($c['start_date'])) : '', 'about' => (string)($c['advertiser_about'] ?? ''), 'city' => (string)($c['advertiser_city'] ?? ''),
     ];
+    // Call-to-action button (Call Now -> phone; others -> website, else the enquiry form)
+    $edCtaLabel = (string)($c['cta_label'] ?? '') ?: 'Learn More';
+    $edCtaUrl = $edCtaLabel === 'Call Now' && $edPhone ? 'tel:' . preg_replace('/[^\d+]/', '', $edPhone) : ($item['website'] ?: '');
 }
 $edRelated = $isAd
     ? array_map('web_ad_card', array_values(array_filter(pl_ent_list(pl_entity('ad'), $webCid, ['sort' => 'recent'], $webUid, 1, 4)['items'], fn($s) => (int)$s['id'] !== $listingId)))
@@ -129,7 +133,8 @@ include 'header.php';
         </section>
         <section class="pl-detail-panel">
           <div class="pl-detail-panel-heading"><span class="pl-detail-panel-icon pl-icon-green"><i class="fa-solid fa-tags"></i></span><div><span class="pl-detail-kicker">PRICE &amp; VALIDITY</span><h2>Offer Details</h2></div></div>
-          <div class="pl-detail-offer-grid"><div><span>Advertiser</span><strong><?php echo plDetailEscape($item['business']); ?></strong></div><div><span>Posted on</span><strong><?php echo plDetailEscape($item['posted']); ?></strong></div><div><span>Offer valid until</span><strong><?php echo $item['valid_until'] ? plDetailEscape($item['valid_until']) : 'Ongoing'; ?></strong></div></div>
+          <div class="pl-detail-offer-grid"><div><span>Advertiser</span><strong><?php echo plDetailEscape($item['business']); ?></strong></div><div><span>Posted on</span><strong><?php echo plDetailEscape($item['posted']); ?></strong></div><div><span>Campaign runs</span><strong><?php echo plDetailEscape(($item['starts'] ?: 'Now') . ' – ' . ($item['valid_until'] ?: 'Ongoing')); ?></strong></div></div>
+          <?php if ($item['about'] !== ''): ?><h3 class="pl-detail-subheading" style="margin-top:18px">About <?php echo plDetailEscape($item['business']); ?></h3><p class="pl-detail-body-copy"><?php echo $edPara($item['about']); ?></p><?php endif; ?>
         </section>
       <?php endif; ?>
 
@@ -150,7 +155,8 @@ include 'header.php';
           <div class="pl-detail-info-row"><span class="pl-detail-info-icon pl-icon-purple"><i class="fa-solid fa-people-group"></i></span><div><small>Community</small><strong><?php echo plDetailEscape($item['community']); ?></strong></div></div>
           <div class="pl-detail-info-row"><span class="pl-detail-info-icon pl-icon-pink"><i class="fa-solid fa-user-tie"></i></span><div><small>Organiser</small><strong><?php echo plDetailEscape($item['organiser']); ?></strong></div></div>
         <?php else: ?>
-          <div class="pl-detail-info-row"><span class="pl-detail-info-icon pl-icon-blue"><i class="fa-solid fa-store"></i></span><div><small>Advertiser</small><strong><?php echo plDetailEscape($item['business']); ?></strong></div></div>
+          <?php if (!empty($c['is_featured'])): ?><div class="pl-detail-info-row"><span class="pl-detail-info-icon pl-icon-orange"><i class="fa-solid fa-star"></i></span><div><small>Placement</small><strong>Featured advertisement</strong></div></div><?php endif; ?>
+          <div class="pl-detail-info-row"><span class="pl-detail-info-icon pl-icon-blue"><i class="fa-solid fa-store"></i></span><div><small>Advertiser</small><strong><?php echo plDetailEscape($item['business']); ?><?php echo $item['city'] !== '' ? ' · ' . plDetailEscape($item['city']) : ''; ?></strong></div></div>
           <div class="pl-detail-info-row"><span class="pl-detail-info-icon pl-icon-green"><i class="fa-solid fa-shapes"></i></span><div><small>Category</small><strong><?php echo plDetailEscape($item['category']); ?></strong></div></div>
           <div class="pl-detail-info-row"><span class="pl-detail-info-icon pl-icon-orange"><i class="fa-solid fa-location-dot"></i></span><div><small>Location</small><strong><?php echo plDetailEscape($item['location']); ?></strong></div></div>
           <div class="pl-detail-info-row"><span class="pl-detail-info-icon pl-icon-purple"><i class="fa-regular fa-calendar"></i></span><div><small>Posted</small><strong><?php echo plDetailEscape($item['posted']); ?></strong></div></div>
@@ -179,10 +185,11 @@ include 'header.php';
             <?php if (!$edOwn && $edLive): ?><a href="<?php echo h($edEnqUrl); ?>" class="pl-detail-secondary-button"><i class="fa-regular fa-message"></i> Enquire</a>
             <button type="button" class="pl-detail-secondary-button" id="edSaveBtn"><i class="<?php echo !empty($c['saved']) ? 'fa-solid' : 'fa-regular'; ?> fa-bookmark"></i> <span><?php echo !empty($c['saved']) ? 'Saved' : 'Save Event'; ?></span></button><?php endif; ?>
           <?php else: ?>
-            <?php if ($edOwn): ?><a href="post-event-ad.php?edit=<?php echo $listingId; ?>&amp;kind=advertisement" class="pl-detail-primary-button"><i class="fa-solid fa-pen"></i> Edit Advertisement</a><?php elseif ($edLive): ?><a href="<?php echo h($edEnqUrl); ?>" class="pl-detail-primary-button"><i class="fa-regular fa-message"></i> Contact / Enquire</a>
+            <?php if ($edOwn): ?><a href="post-event-ad.php?edit=<?php echo $listingId; ?>&amp;kind=advertisement" class="pl-detail-primary-button"><i class="fa-solid fa-pen"></i> Edit Advertisement</a><?php elseif ($edLive): ?><?php if ($edCtaUrl !== ''): ?><a href="<?php echo h($edCtaUrl); ?>"<?php echo strpos($edCtaUrl, 'tel:') === 0 ? '' : ' target="_blank" rel="noopener noreferrer sponsored"'; ?> class="pl-detail-primary-button" data-ad-cta><i class="fa-solid <?php echo $edCtaLabel === 'Call Now' ? 'fa-phone' : 'fa-arrow-up-right-from-square'; ?>"></i> <?php echo plDetailEscape($edCtaLabel); ?></a><?php endif; ?>
+            <a href="<?php echo h($edEnqUrl); ?>" class="<?php echo $edCtaUrl !== '' ? 'pl-detail-secondary-button' : 'pl-detail-primary-button'; ?>"><i class="fa-regular fa-message"></i> Contact / Enquire</a>
             <button type="button" class="pl-detail-secondary-button" id="edSaveBtn"><i class="<?php echo !empty($c['saved']) ? 'fa-solid' : 'fa-regular'; ?> fa-bookmark"></i> <span><?php echo !empty($c['saved']) ? 'Saved' : 'Save Advertisement'; ?></span></button><?php endif; ?>
             <?php if (!empty($item['whatsapp'])): ?><a href="<?php echo plDetailEscape($item['whatsapp']); ?>" target="_blank" rel="noopener noreferrer" class="pl-detail-whatsapp-button"><i class="fa-brands fa-whatsapp"></i> WhatsApp</a><?php endif; ?>
-            <?php if (!empty($item['website'])): ?><a href="<?php echo plDetailEscape($item['website']); ?>" target="_blank" rel="noopener noreferrer" class="pl-detail-secondary-button"><i class="fa-solid fa-arrow-up-right-from-square"></i> Visit Website</a><?php endif; ?>
+            <?php if (!empty($item['website']) && ($edOwn || !$edLive || $edCtaUrl !== $item['website'])): ?><a href="<?php echo plDetailEscape($item['website']); ?>" target="_blank" rel="noopener noreferrer" class="pl-detail-secondary-button"><i class="fa-solid fa-arrow-up-right-from-square"></i> Visit Website</a><?php endif; ?>
           <?php endif; ?>
           <button type="button" class="pl-detail-secondary-button" id="plShareButtonSide"><i class="fa-solid fa-share-nodes"></i> Share Listing</button>
         </div>

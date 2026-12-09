@@ -184,7 +184,7 @@ function web_ad_card(array $a): array {
     return array_merge($a, [
         'type' => 'advertisement', 'url' => '/peoplelink/first/events-ads/event-ad-details.php?type=ad&id=' . (int)$a['id'],
         'image' => $a['banner'] ?: '/peoplelink/first/events-ads/images/advertisements/' . $fallback[$a['id'] % 4] . '.jpg',
-        'category_text' => $a['placement'] ?: 'Advertisement', 'posted' => $a['created_at'] ? date('d M Y', strtotime($a['created_at'])) : '',
+        'category_text' => ($a['category_name'] ?? '') ?: ($a['placement'] ?: 'Advertisement'), 'posted' => $a['created_at'] ? date('d M Y', strtotime($a['created_at'])) : '',
         'scope_text' => ($a['visibility_type'] ?? '') === 'global' ? 'All communities' : ($a['community_name'] ?? 'Community'),
         'valid_text' => $a['end_date'] ? 'Valid till ' . date('d M Y', strtotime($a['end_date'])) : '',
     ]);

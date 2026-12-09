@@ -1,7 +1,7 @@
 <?php
-// Categories & subcategories (one table for all modules): categories.php?m=marketplace | directory | events | support
+// Categories & subcategories (one table for all modules): categories.php?m=marketplace | directory | events | support | ads
 require __DIR__ . '/_boot.php';
-$mods = ['marketplace' => 'Marketplace', 'directory' => 'Professional & Business Directory', 'events' => 'Events', 'support' => 'Community Support (assistance types)', 'jobs' => 'Jobs'];
+$mods = ['marketplace' => 'Marketplace', 'directory' => 'Professional & Business Directory', 'events' => 'Events', 'support' => 'Community Support (assistance types)', 'jobs' => 'Jobs', 'ads' => 'Advertisements'];
 $m = isset($mods[$_GET['m'] ?? '']) ? $_GET['m'] : 'marketplace';
 $self = 'categories.php?m=' . $m;
 $forTypes = ['' => 'Professionals & Businesses', 'professional' => 'Professionals only', 'business' => 'Businesses only']; // directory only
@@ -67,7 +67,7 @@ render_header('Categories — ' . $mods[$m], 'auto', $user, $comm); ?>
     <?php endforeach; endforeach; ?></tbody></table></div><?php endif; ?></div>
   <div class="card"><div class="card-h"><h3>How it works</h3></div>
     <p class="muted">Categories are shown in the app's filters and posting forms. A category that is already used by listings or profiles cannot be deleted; deactivate it to hide it from new posts.</p>
-    <p class="muted">The app reads this list from <code>api.php?action=<?= e(['marketplace' => 'marketplace_categories', 'directory' => 'directory_categories', 'events' => 'events_categories', 'support' => 'support_categories', 'jobs' => 'jobs_categories'][$m]) ?></code>.</p></div>
+    <p class="muted">The app reads this list from <code>api.php?action=<?= e(['marketplace' => 'marketplace_categories', 'directory' => 'directory_categories', 'events' => 'events_categories', 'support' => 'support_categories', 'jobs' => 'jobs_categories', 'ads' => 'ads_categories'][$m]) ?></code>.</p></div>
 </div>
 <dialog id="catDlg"><h3 data-dtitle>Category</h3>
   <form method="post"><?= pl_csrf_field() ?><input type="hidden" name="action" value="save"><input type="hidden" name="id" value="0" data-keep>

@@ -239,15 +239,20 @@ $GLOBALS['PL_ENTITIES'] = [
     'ad' => [
         'table' => 'advertisements', 'module' => 'events', 'label' => 'Advertisement', 'plural' => 'Advertisements', 'icon' => 'fa-rectangle-ad',
         'scope' => 'mixed', 'approval' => true, 'expires' => 'end_date', 'live_where' => '(t.start_date IS NULL OR t.start_date <= CURDATE())',
+        'featured' => true, 'cat' => 'ads', // Featured advertisements and advertisement categories
         'api' => 'ads', 'user_post' => true, 'save' => true, 'report' => true, 'enquiry' => true, 'extras' => true,
         'title' => 'title', 'sub' => 'advertiser', 'thumb' => 'banner', 'list' => ['advertiser', 'start_date', 'end_date', 'payment_status'],
         'search' => ['title', 'advertiser', 'description'],
         'fields' => [
             'title' => ['Title', 'text', ['req' => 1]],
             'advertiser' => ['Advertiser', 'text', ['req' => 1]],
+            'category_id' => ['Category', 'category', ['filter' => 1]],
             'description' => ['Description', 'textarea'],
             'banner' => ['Banner / Image', 'image', ['req' => 1]],
-            'link' => ['Link', 'url'],
+            'link' => ['Website / link', 'url'],
+            'cta_label' => ['Button text', 'select', ['opts' => ['Learn More', 'Visit Website', 'Shop Now', 'Book Now', 'Call Now', 'Enquire Now', 'Register', 'Get Offer'], 'default' => 'Learn More']],
+            'advertiser_city' => ['Advertiser city', 'text', ['filter' => 1]],
+            'advertiser_about' => ['About the advertiser', 'textarea'],
             'placement' => ['Placement', 'select', ['opts' => ['Home banner', 'Module banner', 'Listing sidebar', 'Popup'], 'filter' => 1]],
             'start_date' => ['Start date', 'date'],
             'end_date' => ['End date', 'date'],
@@ -417,6 +422,8 @@ $GLOBALS['PL_CAT_SEED'] = [
         'Interior Design' => [], 'Real Estate' => [], 'Manufacturing' => [], 'Consulting' => [], 'Marketing' => [], 'Construction' => [],
         'Beauty & Wellness' => [], 'Event Services' => [], 'Home Services' => [], 'Retail' => [], 'Other' => [],
     ],
+    'ads' => ['Retail & Shopping' => [], 'Food & Catering' => [], 'Professional Services' => [], 'Education & Training' => [], 'Health & Wellness' => [],
+        'Home & Lifestyle' => [], 'Real Estate' => [], 'Jobs & Careers' => [], 'Community Announcement' => [], 'Other' => []],
     'events' => ['Community Meet' => [], 'Cultural' => [], 'Educational' => [], 'Sports' => [], 'Business & Networking' => [], 'Health Camp' => [],
         'Charity' => [], 'Celebration' => [], 'Live Program' => [], 'Other' => []],
     'support' => [ // The ten request types

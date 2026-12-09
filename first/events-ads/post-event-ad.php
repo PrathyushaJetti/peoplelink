@@ -41,6 +41,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             'description' => $join($in['ad_short_description'] ?? '', $in['ad_description'] ?? '', !empty($in['product_service_name']) ? 'Product / service: ' . $in['product_service_name'] : '',
                 !empty($in['ad_price']) ? 'Price: ₹' . $in['ad_price'] : '', !empty($in['offer_details']) ? 'Offer: ' . $in['offer_details'] : '',
                 trim(implode(', ', array_filter([$in['ad_address'] ?? '', $in['ad_area'] ?? '', $in['ad_city'] ?? ''])), ', ') !== '' ? 'Location: ' . trim(implode(', ', array_filter([$in['ad_address'] ?? '', $in['ad_area'] ?? '', $in['ad_city'] ?? ''])), ', ') : ''),
+            'category_id' => $in['ad_category'] ?? '', 'cta_label' => $in['cta_label'] ?? 'Learn More', 'advertiser_city' => $in['ad_city'] ?? '', 'advertiser_about' => $in['advertiser_about'] ?? '',
             'link' => $in['ad_website'] ?? '', 'placement' => 'Module banner', 'start_date' => $in['ad_start_date'] ?? '', 'end_date' => $in['ad_end_date'] ?? '',
             'contact_phone' => $in['mobile_number'] ?? '', 'contact_email' => $in['email'] ?? '',
             // extras kept in details
@@ -75,7 +76,7 @@ if ($peEdit) {
     ] : [
         'ad_title' => $o['title'], 'advertiser_name' => $o['advertiser'], 'ad_short_description' => $d['short_description'] ?? '', 'ad_description' => (string)$o['description'],
         'ad_website' => $o['link'], 'ad_start_date' => $o['start_date'], 'ad_end_date' => $o['end_date'], 'mobile_number' => $o['contact_phone'], 'email' => $o['contact_email'],
-        'ad_category' => $d['ad_category'] ?? '', 'product_service_name' => $d['product_service_name'] ?? '', 'ad_price' => $d['ad_price'] ?? '', 'offer_details' => $d['offer_details'] ?? '',
+        'ad_category' => $o['category_name'] ?? ($d['ad_category'] ?? ''), 'cta_label' => $o['cta_label'] ?? 'Learn More', 'advertiser_about' => $o['advertiser_about'] ?? '', 'product_service_name' => $d['product_service_name'] ?? '', 'ad_price' => $d['ad_price'] ?? '', 'offer_details' => $d['offer_details'] ?? '',
         'ad_city' => $d['ad_city'] ?? '', 'ad_area' => $d['ad_area'] ?? '', 'ad_address' => $d['ad_address'] ?? '', 'contact_person' => $d['contact_person'] ?? '', 'whatsapp_number' => $d['whatsapp'] ?? '',
         'visibility' => $o['visibility_type'],
     ];
@@ -146,8 +147,10 @@ include 'header.php';
           <div class="pl-card-title"><span class="pl-title-icon pl-orange"><i class="fa-solid fa-bullhorn"></i></span><div><h3>Advertisement information</h3><p>Describe the offer and what you want to promote.</p></div></div>
           <div class="pl-grid">
             <div class="pl-field full"><label>Advertisement title *</label><input name="ad_title" data-required placeholder="e.g. Special Festival Offer"><small class="pl-error"></small></div>
-            <div class="pl-field"><label>Category *</label><select name="ad_category" data-required><option value="">Select category</option><option>Retail & Shopping</option><option>Food & Catering</option><option>Professional Services</option><option>Education & Training</option><option>Health & Wellness</option><option>Home & Lifestyle</option><option>Real Estate</option><option>Jobs & Careers</option><option>Community Announcement</option><option>Other</option></select><small class="pl-error"></small></div>
+            <div class="pl-field"><label>Category *</label><select name="ad_category" data-required><option value="">Select category</option><?php foreach (pl_categories('ads') as $peC): ?><option><?= h($peC['name']) ?></option><?php endforeach; ?></select><small class="pl-error"></small></div>
             <div class="pl-field"><label>Advertiser / business name *</label><input name="advertiser_name" data-required placeholder="Business or advertiser"><small class="pl-error"></small></div>
+            <div class="pl-field full"><label>About the advertiser <i>Optional</i></label><textarea name="advertiser_about" rows="2" maxlength="600" placeholder="Who you are, years in business, what you offer"></textarea></div>
+            <div class="pl-field"><label>Button text</label><select name="cta_label"><?php foreach (pl_opts($peE['fields']['cta_label'] ?? ['opts' => ['Learn More']]) as $peO): ?><option><?= h($peO) ?></option><?php endforeach; ?></select><small class="pl-help">"Call Now" calls your mobile; the others open your website or the enquiry form.</small></div>
             <div class="pl-field full"><label>Short description *</label><textarea name="ad_short_description" rows="2" maxlength="220" data-required placeholder="Summarise the product, service or offer"></textarea><small class="pl-error"></small></div>
             <div class="pl-field full"><label>Detailed description *</label><textarea name="ad_description" rows="4" data-required placeholder="Features, terms, benefits and how people can respond"></textarea><small class="pl-error"></small></div>
             <div class="pl-field"><label>Product / service name *</label><input name="product_service_name" data-required placeholder="Product or service"><small class="pl-error"></small></div>
@@ -180,7 +183,7 @@ include 'header.php';
         <section class="pl-card">
           <div class="pl-card-title"><span class="pl-title-icon"><i class="fa-solid fa-earth-asia"></i></span><div><h3>Visibility & publishing</h3><p>Choose who should discover this post.</p></div></div>
           <div class="pl-grid">
-            <div class="pl-field full"><label>Visibility *</label><select name="visibility" id="plVisibility"><option value="community">Community-specific</option><option value="global">Global — all communities</option></select><small class="pl-help">All posts are reviewed by the admin before they are published.</small></div>
+            <div class="pl-field full"><label>Visibility *</label><select name="visibility" id="plVisibility"><option value="community">Community-specific</option><option value="global"<?= ($_GET['visibility'] ?? '') === 'global' ? ' selected' : '' ?>>Global — all communities</option></select><small class="pl-help">All posts are reviewed by the admin before they are published.</small></div>
             <div class="pl-field full" id="plCommunityField"><small class="pl-help"><i class="fa-solid fa-people-group"></i> Community: <strong><?= h($webComm['name'] ?? '') ?></strong></small><input type="hidden" name="target_community" id="plCommunity" value="<?= h($webComm['name'] ?? '') ?>"></div>
           </div>
           <div class="pl-policy"><i class="fa-solid fa-circle-info"></i><span>Submissions may be reviewed by an administrator before publication. Ensure your information and images are accurate and appropriate.</span></div>
