@@ -3,7 +3,7 @@
 // Every module with an 'api' prefix gets: {p}_list {p}_search {p}_filters {p}_details {p}_categories {p}_create {p}_update {p}_delete {p}_my
 // {p}_upload {p}_photo_delete {p}_save {p}_saved {p}_enquiry {p}_enquiries {p}_report {p}_close  (only those the module supports).
 
-function pl_api_page(): array { return [max(1, (int)($_REQUEST['page'] ?? 1)), max(1, min(50, (int)($_REQUEST['per'] ?? 20)))]; }
+function pl_api_page(): array { return [max(1, (int)($_REQUEST['page'] ?? 1)), max(1, min(50, (int)($_REQUEST['per'] ?? (pl_setting('default_per_page') ?: 20))))]; }
 
 function pl_api_visible(array $E, int $id, int $cid, ?int $uid): ?array {
     $a = []; $w = pl_ent_where($E, $cid, $a);
@@ -470,7 +470,7 @@ foreach (['select_community' => 'community_select', 'change_community' => 'commu
 
 pl_action('community_home', function ($x) {
     $c = $x['comm']; $cid = $x['cid']; $uid = $x['uid'];
-    $mods = array_values(array_filter(explode(',', (string)($c['home_modules'] ?? '')))) ?: array_keys(PL_HOME_MODULES);
+    $mods = array_values(array_filter(array_filter(explode(',', (string)($c['home_modules'] ?? ''))) ?: array_keys(PL_HOME_MODULES), fn($m) => pl_module_enabled($m, $cid)));
     $take = fn(string $k, int $n, array $f = [], ?string $w = null) => pl_ent_list(pl_entity($k), $cid, $f, $uid, 1, $n, $w, [])['items'];
     $sections = [];
     foreach ($mods as $m) switch ($m) {
@@ -488,7 +488,7 @@ pl_action('community_home', function ($x) {
 
 // which Home sections are switched on for this community, in the order the admin set
 pl_action('community_home_sections', function ($x) {
-    $on = array_values(array_filter(explode(',', (string)($x['comm']['home_modules'] ?? '')))) ?: array_keys(PL_HOME_MODULES);
+    $on = array_values(array_filter(array_filter(explode(',', (string)($x['comm']['home_modules'] ?? ''))) ?: array_keys(PL_HOME_MODULES), fn($m) => pl_module_enabled($m, $x['cid'])));
     $out = [];
     foreach ($on as $i => $k) if (isset(PL_HOME_MODULES[$k])) $out[] = ['module' => $k, 'title' => PL_HOME_MODULES[$k], 'enabled' => true, 'order' => $i + 1];
     foreach (PL_HOME_MODULES as $k => $t) if (!in_array($k, $on, true)) $out[] = ['module' => $k, 'title' => $t, 'enabled' => false, 'order' => null];

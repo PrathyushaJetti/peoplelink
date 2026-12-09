@@ -23,5 +23,7 @@ function require_login(): array {
     if (($u['role'] ?? '') === 'member') { header('Location: ' . FRONTEND_URL . 'community-matrimony.php'); exit; }
     $c = current_community();
     if (!$c) { header('Location: ' . $GLOBALS['ROOT'] . 'select-community.php'); exit; }
+    require_once __DIR__ . '/bridge.php';
+    pl_admin_guard($u, $c);
     return [$u, $c];
 }

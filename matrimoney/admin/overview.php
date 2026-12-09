@@ -5,7 +5,8 @@ require __DIR__ . '/_boot.php';
 $users = scalar('SELECT COUNT(*) FROM users WHERE community_id=?', [$cid]);
 $revenue = scalar("SELECT COALESCE(SUM(amount),0) FROM transactions WHERE status='paid' AND community_id=?", [$cid])
     + scalar("SELECT COALESCE(SUM(amount),0) FROM matrimony_payments WHERE status='paid' AND community_id=?", [$cid]);
-$queue = [['Matrimony profiles', scalar("SELECT COUNT(*) FROM matrimony_profiles WHERE community_id=? AND status='pending'", [$cid]), '../matrimony/profiles.php?status=pending', 'fa-heart']];
+$queue = [['Matrimony profiles', scalar("SELECT COUNT(*) FROM matrimony_profiles WHERE community_id=? AND status='pending'", [$cid]), '../matrimony/profiles.php?status=pending', 'fa-heart'],
+    ['Matrimony photos', scalar("SELECT COUNT(*) FROM matrimony_photos ph JOIN matrimony_profiles p ON p.id=ph.profile_id WHERE p.community_id=? AND ph.status='pending'", [$cid]), '../matrimony/photo-approval.php', 'fa-image']];
 foreach (['member' => 'members', 'family_member' => 'family members', 'family_tree' => 'family trees', 'tree_relation' => 'family tree relations', 'mp_listing' => 'marketplace listings',
     'directory' => 'directory profiles', 'job' => 'jobs', 'event' => 'events', 'ad' => 'advertisements', 'support' => 'support requests'] as $k => $l) {
     $E = pl_entity($k);
@@ -13,10 +14,21 @@ foreach (['member' => 'members', 'family_member' => 'family members', 'family_tr
 }
 $queue[] = ['Reported content', scalar("SELECT COUNT(*) FROM content_reports WHERE status IN ('submitted','under_review') AND (community_id=? OR community_id IS NULL)", [$cid]), 'abuse-reports.php', 'fa-flag'];
 $queue[] = ['Account delete requests', scalar("SELECT COUNT(*) FROM users WHERE delete_requested_at IS NOT NULL AND status<>'deleted' AND community_id=?", [$cid]), 'users.php?status=delete_requests', 'fa-user-xmark'];
+// only queues this admin may open
+$queue = array_values(array_filter($queue, fn($q) => pl_admin_can(pl_admin_area(str_starts_with($q[2], '../') ? substr($q[2], 3) : 'admin/' . $q[2]), 'view', $user)));
 $waiting = array_sum(array_column($queue, 1));
 $log = rows('SELECT a.*, u.name uname FROM audit_log a LEFT JOIN users u ON u.id=a.user_id WHERE a.community_id=? OR a.community_id IS NULL ORDER BY a.id DESC LIMIT 8', [$cid]);
 
 render_header('Dashboard', 'auto', $user, $comm);
+// the whole platform, for admins who are not limited to some communities
+if (!pl_admin_communities($user)) { $P = pl_admin_dashboard(); ?>
+<div class="card anim"><div class="card-h"><h3>Whole platform</h3><a class="btn btn-line btn-sm" href="analytics.php"><?= icon('fa-chart-simple') ?> Analytics</a></div></div>
+<?php echo pl_stat_cards([['Total users', $P['total_users'], 'fa-users'], ['Active users', $P['active_users'], 'fa-user-check'], ['Communities', $P['communities'], 'fa-people-group'],
+        ['Matrimony profiles', $P['matrimony_profiles'], 'fa-heart'], ['Jobs', $P['jobs'], 'fa-briefcase'], ['Marketplace listings', $P['marketplace_listings'], 'fa-store']]);
+    echo pl_stat_cards([['Directory listings', $P['directory_listings'], 'fa-address-book'], ['Events', $P['events'], 'fa-calendar'], ['Support requests', $P['support_requests'], 'fa-hand-holding-heart'],
+        ['Payments', $P['payments'], 'fa-receipt'], ['Pending approvals', $P['pending_approvals'], 'fa-hourglass-half'], ['Reported content', $P['reported_content'], 'fa-flag']]); ?>
+<div class="card anim"><div class="card-h"><h3><?= e($comm['name']) ?></h3></div></div>
+<?php }
 echo pl_stat_cards([
     ['Users in community', $users, 'fa-users'],
     ['Waiting for approval', $waiting, 'fa-hourglass-half'],

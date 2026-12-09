@@ -654,12 +654,15 @@ function pl_remove_device_token(int $uid, string $token): array {
 require_once __DIR__ . '/modules.php';
 require_once __DIR__ . '/marketplace.php'; // Marketplace spec 5B: dynamic fields, lifecycle, enquiries, blocks
 require_once __DIR__ . '/registration_fee.php';
+require_once __DIR__ . '/reports.php';
 require_once __DIR__ . '/master_data.php';
 require_once __DIR__ . '/filters.php'; // Advanced filters shared by every search
 require_once __DIR__ . '/mat_email.php'; // Automatic matrimony emails + delivery log
 require_once __DIR__ . '/integrations.php';
-require_once __DIR__ . '/reports.php';
+require_once __DIR__ . '/admin_access.php';
+require_once __DIR__ . '/site_control.php';
 require_once __DIR__ . '/admin_notify.php'; // Admin notification bell; Razorpay / SMS (Airtel DLT) credentials, SMS log, mobile OTP
 require_once __DIR__ . '/migrations.php';
 require_once __DIR__ . '/community_icons.php';
 require_once __DIR__ . '/login_otp.php'; // OTP login by email / mobile
+pl_site_gate(); // maintenance mode and switched-off modules (website pages)

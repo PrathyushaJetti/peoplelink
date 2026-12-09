@@ -127,6 +127,7 @@ function menu_items(array $community = []): array {
             ['Send Notification', 'admin/notifications.php', 'fa-paper-plane'],
         ]],
         'Reports' => ['fa-chart-line', [
+            ['Analytics & Exports', 'admin/analytics.php', 'fa-chart-simple'],
             ['Module Reports', 'admin/reports.php', 'fa-chart-line'],
             ['Reports & Complaints', 'admin/abuse-reports.php', 'fa-flag', ['_reports', '']],
             ['OTP & SMS Delivery', 'admin/sms-logs.php', 'fa-comment-sms'],
@@ -136,6 +137,8 @@ function menu_items(array $community = []): array {
             ['General Settings', 'admin/settings.php', 'fa-sliders'],
             ['Payments & SMS Setup', 'admin/integrations.php', 'fa-plug'],
             ['Master Data (Dropdown Values)', 'admin/master-data.php', 'fa-list-check'],
+            ['Module Access', 'admin/modules-access.php', 'fa-toggle-on'],
+            ['Admins & Roles', 'admin/admins.php', 'fa-user-shield'],
         ]],
     ];
 }
@@ -158,6 +161,11 @@ function render_header(string $title, string $active, array $user, array $commun
     pl_ensure_schema();
     $root = $GLOBALS['ROOT']; $flash = flash(); $cid = (int)$community['id'];
     $menu = menu_items($community);
+    // hide what this admin's role cannot open
+    foreach ($menu as $label => [$ic, $children]) {
+        $children = array_values(array_filter($children, fn($it) => pl_admin_can(pl_admin_area($it[1]), 'view', $user)));
+        if ($children) $menu[$label] = [$ic, $children]; else unset($menu[$label]);
+    }
     if ($active === 'auto') $active = pl_menu_match($menu);
     $badges = [];
     try {

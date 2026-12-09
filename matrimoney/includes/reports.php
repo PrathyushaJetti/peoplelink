@@ -22,6 +22,7 @@ pl_need_column('content_reports', 'updated_at', 'DATETIME NULL');
 function pl_report_reasons(string $kind = 'report'): array {
     $key = $kind === 'complaint' ? 'complaint_type' : 'report_reason';
     try { $db = array_column(rows("SELECT value FROM master_values WHERE field_key=? AND status='approved' ORDER BY id", [$key]), 'value'); } catch (Throwable $e) { $db = []; }
+    if ($db && !in_array('Other', $db, true)) $db[] = 'Other';
     return $db ?: ($kind === 'complaint' ? PL_COMPLAINT_TYPES : PL_REPORT_REASONS);
 }
 
@@ -106,7 +107,7 @@ function pl_report_set_status(array $r, string $status, int $adminId, ?string $n
     db()->prepare('UPDATE content_reports SET status=?, admin_notes=COALESCE(?, admin_notes), action_taken=COALESCE(?, action_taken), reviewed_by=?, updated_at=NOW(),
         resolved_at=' . ($done ? 'COALESCE(resolved_at, NOW())' : 'NULL') . ' WHERE id=?')
         ->execute([$status, $notes !== null && trim($notes) !== '' ? mb_substr(trim($notes), 0, 2000) : null, $action, $adminId, $r['id']]);
-    pl_audit('report:' . $r['status'] . '->' . $status, 'content_reports', (int)$r['id'], $action ? PL_REPORT_ACTIONS[$action] ?? $action : null, $r['community_id'] ? (int)$r['community_id'] : null);
+    pl_audit('report:status', 'content_reports', (int)$r['id'], $action ? PL_REPORT_ACTIONS[$action] ?? $action : null, $r['community_id'] ? (int)$r['community_id'] : null, $r['status'], $status);
     if ($r['user_id'] && $status !== $r['status'])
         pl_notify_user((int)$r['user_id'], $r['community_id'] ? (int)$r['community_id'] : null, ($r['kind'] === 'complaint' ? 'Complaint' : 'Report') . ' #' . $r['id'] . ': ' . PL_REPORT_STATUSES[$status],
             'Your ' . ($r['kind'] === 'complaint' ? 'complaint' : 'report') . ' about "' . mb_strimwidth((string)$r['reason'], 0, 60, '…') . '" is now ' . strtolower(PL_REPORT_STATUSES[$status]) . '.', 'report', 'content_reports', (int)$r['id']);

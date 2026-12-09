@@ -557,6 +557,7 @@ function pl_register_module_schema(): void {
         UNIQUE KEY uq_key (tkey))' . $common);
     foreach (['module' => 'VARCHAR(30) NULL', 'route' => 'VARCHAR(255) NULL', 'delivery_status' => "VARCHAR(10) DEFAULT 'sent'"] as $c => $t) pl_need_column('user_notifications', $c, $t);
     pl_need_column('device_tokens', 'device_type', 'VARCHAR(20) NULL');
+    foreach (['module' => 'VARCHAR(30) NULL', 'prev_status' => 'VARCHAR(30) NULL', 'new_status' => 'VARCHAR(30) NULL'] as $c => $t) pl_need_column('audit_log', $c, $t);
     pl_need_table('transactions', 'CREATE TABLE IF NOT EXISTS transactions (id INT AUTO_INCREMENT PRIMARY KEY, txn_code VARCHAR(30) NULL, user_id INT NOT NULL, community_id INT NULL,
         module_key VARCHAR(30) NULL, package_id INT NULL, package_name VARCHAR(120) NULL, ref_entity VARCHAR(60) NULL, ref_id INT NULL, amount DECIMAL(12,2) NOT NULL,
         currency VARCHAR(3) DEFAULT \'INR\', status VARCHAR(20) DEFAULT \'created\', razorpay_order_id VARCHAR(60) NULL, razorpay_payment_id VARCHAR(60) NULL,
@@ -588,12 +589,22 @@ function pl_setting_set(string $k, $v): void {
     db()->prepare('INSERT INTO settings (k, v) VALUES (?,?) ON DUPLICATE KEY UPDATE v=VALUES(v)')->execute([$k, (string)$v]);
 }
 
-function pl_audit(string $action, ?string $entity = null, ?int $id = null, $details = null, ?int $cid = null): void {
+function pl_audit(string $action, ?string $entity = null, ?int $id = null, $details = null, ?int $cid = null, ?string $prev = null, ?string $new = null): void {
     try {
-        db()->prepare('INSERT INTO audit_log (user_id, community_id, action, entity, entity_id, details, ip) VALUES (?,?,?,?,?,?,?)')->execute([
-            $_SESSION['uid'] ?? null, $cid, $action, $entity, $id, is_string($details) || $details === null ? $details : json_encode($details, JSON_UNESCAPED_UNICODE),
-            $_SERVER['REMOTE_ADDR'] ?? null]);
+        db()->prepare('INSERT INTO audit_log (user_id, community_id, action, module, entity, entity_id, prev_status, new_status, details, ip) VALUES (?,?,?,?,?,?,?,?,?,?)')->execute([
+            $_SESSION['uid'] ?? null, $cid, $action, pl_audit_module($action, $entity), $entity, $id, $prev, $new,
+            is_string($details) || $details === null ? $details : json_encode($details, JSON_UNESCAPED_UNICODE), $_SERVER['REMOTE_ADDR'] ?? null]);
     } catch (Throwable $e) { error_log('PL audit: ' . $e->getMessage()); }
+}
+
+function pl_audit_module(string $action, ?string $entity): ?string {
+    $map = ['job' => 'jobs', 'job_application' => 'jobs', 'jobs' => 'jobs', 'mp_listing' => 'marketplace', 'directory' => 'directory', 'event' => 'events', 'ad' => 'ads',
+        'support' => 'support', 'support_offer' => 'support', 'community_leader' => 'leadership', 'global_leader' => 'leadership', 'member' => 'members', 'family' => 'members',
+        'family_member' => 'members', 'family_tree' => 'members', 'tree_relation' => 'members', 'package' => 'payments', 'content_reports' => 'moderation', 'communities' => 'communities'];
+    if ($entity && isset($map[$entity])) return $map[$entity];
+    $p = strtok($action, ':_');
+    return ['user' => 'users', 'admin' => 'admins', 'payment' => 'payments', 'report' => 'moderation', 'community' => 'communities', 'notification' => 'notifications',
+        'settings' => 'settings', 'modules' => 'settings', 'matrimony' => 'matrimony', 'mat' => 'matrimony', 'export' => 'analytics'][$p] ?? null;
 }
 
 function pl_community_names(): array {

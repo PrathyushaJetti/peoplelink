@@ -16,7 +16,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $reason = mb_substr(trim((string)($_POST['reason'] ?? '')), 0, 255);
             db()->prepare('UPDATE users SET status=?, status_reason=?' . ($new === 'active' ? ', delete_requested_at=NULL, delete_reason=NULL' : '') . ' WHERE id=?')->execute([$new, $reason ?: null, $id]);
             if ($new !== 'active') pl_revoke_all_sessions($id);
-            pl_audit('user:' . $new, null, $id, $u['email'] . ($reason ? ' — ' . $reason : ''), $u['community_id'] ? (int)$u['community_id'] : null);
+            pl_audit('user:' . $new, null, $id, $u['email'] . ($reason ? ' — ' . $reason : ''), $u['community_id'] ? (int)$u['community_id'] : null, (string)($u['status'] ?: 'active'), $new);
             $msg = $new === 'active' ? 'Your PeopleLink account is active again.' : 'Your PeopleLink account has been ' . (['suspended' => 'suspended', 'blocked' => 'blocked'][$new] ?? 'deactivated') . ($reason ? ": $reason" : '.');
             pl_notify_user($id, $u['community_id'] ? (int)$u['community_id'] : null, 'Account ' . $new, $msg, 'account', null, null, $new === 'active');
             pl_sms($u['phone'], 'PeopleLink: ' . $msg);

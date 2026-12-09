@@ -22,6 +22,7 @@ const PL_MASTER_FIELDS = [
     'qualification' => ['Qualification / Degree / Course', null], 'occupation' => ['Occupation / Profession', null], 'designation' => ['Designation', null], 'company' => ['Company / Business', null],
     // More central lists
     'country' => ['Country', null], 'specialization' => ['Specialization', null], 'industry' => ['Industry', null],
+    'report_reason' => ['Report reason', null], 'complaint_type' => ['Complaint type', null],
 ];
 /* form field names (any module) -> master field */
 const PL_MASTER_ALIASES = [
@@ -153,6 +154,7 @@ function pl_master_import(): array {
 
 /* Starting values for Country and Industry (admins can add, rename, hide and merge them in Master Data) */
 const PL_MASTER_START = [
+    'report_reason' => PL_REPORT_REASONS, 'complaint_type' => PL_COMPLAINT_TYPES,
     'country' => ['India', 'United States', 'United Kingdom', 'Canada', 'Australia', 'United Arab Emirates', 'Saudi Arabia', 'Qatar', 'Kuwait', 'Oman', 'Bahrain', 'Singapore', 'Malaysia', 'Germany', 'New Zealand', 'Ireland', 'Netherlands', 'France', 'Japan', 'South Africa'],
     'industry' => ['Information Technology', 'Software & IT Services', 'Banking & Finance', 'Insurance', 'Healthcare & Hospitals', 'Pharmaceuticals', 'Education & Training', 'Government & Public Sector', 'Defence & Police', 'Agriculture & Farming', 'Manufacturing', 'Construction & Real Estate', 'Engineering', 'Automobile', 'Retail & Trading', 'Textiles & Garments', 'Transport & Logistics', 'Hospitality & Tourism', 'Media & Entertainment', 'Telecom', 'Legal Services', 'Consulting', 'Food & Beverages', 'Energy & Power', 'Non-profit & Social Work', 'Self Business', 'Other Services'],
 ];

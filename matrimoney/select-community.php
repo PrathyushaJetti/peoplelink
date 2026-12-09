@@ -4,7 +4,10 @@ $GLOBALS['ROOT'] = '';
 require_once __DIR__ . '/includes/auth.php';
 require_once __DIR__ . '/includes/helpers.php';
 if (!current_user()) { header('Location: login.php'); exit; }
-$communities = db()->query('SELECT * FROM communities WHERE is_active = 1 ORDER BY id')->fetchAll(); ?>
+require_once __DIR__ . '/includes/bridge.php';
+$communities = db()->query('SELECT * FROM communities WHERE is_active = 1 ORDER BY sort_order, name')->fetchAll();
+// community admins only see the communities they manage
+if ($__only = pl_admin_communities(current_user())) $communities = array_values(array_filter($communities, fn($c) => in_array((int)$c['id'], $__only, true))); ?>
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Select Community | PeopleLink</title><link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css"><link rel="stylesheet" href="assets/style.css"></head><body>

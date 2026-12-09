@@ -157,7 +157,7 @@ function pl_admin_set_status(array $E, array $row, string $new, array $admin): ?
         if (!empty($row['user_id'])) db()->prepare("UPDATE members SET status='approved', approved_by=?, approved_at=NOW() WHERE user_id=? AND community_id=? AND status='pending'")->execute([(int)$admin['id'], (int)$row['user_id'], (int)$row['community_id']]);
     }
     pl_entity_update($E, (int)$row['id'], $set);
-    pl_audit('status:' . $new, $E['key'], (int)$row['id'], pl_entity_title($E, $row), $row['community_id'] ? (int)$row['community_id'] : null);
+    pl_audit('status:' . $new, $E['key'], (int)$row['id'], pl_entity_title($E, $row), $row['community_id'] ? (int)$row['community_id'] : null, (string)($row[$E['status_col']] ?? ''), $new);
     if ($E['key'] === 'job_application') { if ($new !== $row['status']) pl_job_app_status_changed($row, $new, false); return null; }
     $owner = (int)($row['user_id'] ?? 0);
     if ($owner && $new !== ($row[$E['status_col']] ?? '')) {
