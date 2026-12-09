@@ -370,8 +370,11 @@ $GLOBALS['PL_ENTITIES'] = [
         'table' => 'leaders', 'module' => 'global_leadership', 'label' => 'Global Leader', 'plural' => 'Global Leaders', 'icon' => 'fa-globe',
         'scope' => 'global', 'fixed' => ['leader_scope' => 'global'], 'ordered' => true, 'api' => 'global_leaders', 'contact_rule' => ['show_contact', 1],
         'title' => 'name', 'sub' => 'leadership_role', 'thumb' => 'photo', 'list' => ['designation', 'region'],
-        'search' => ['name', 'leadership_role', 'designation', 'region'],
-        'fields' => array_diff_key($__leaderFields, ['city' => 1, 'term_period' => 1]),
+        'search' => ['name', 'leadership_role', 'designation', 'organisation', 'region', 'country'],
+        // Position (Founder / Chairman / President ... shown first) and country
+        'fields' => array_slice($__leaderFields, 0, 3) + ['position_type' => ['Position', 'select', ['opts' => ['Founder', 'Co-Founder', 'Chairman', 'President', 'Vice President',
+            'Secretary', 'Treasurer', 'Director', 'Advisor', 'Member'], 'filter' => 1, 'help' => 'Founder, Chairman and President are highlighted at the top of Global Leadership.']]]
+            + array_diff_key($__leaderFields, ['city' => 1, 'term_period' => 1]) + ['country' => ['Country', 'text', ['filter' => 1, 'default' => 'India']]],
     ],
     'package' => [
         'table' => 'packages', 'module' => 'payments', 'label' => 'Package', 'plural' => 'Packages', 'icon' => 'fa-gift',
