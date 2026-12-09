@@ -78,24 +78,38 @@ function pl_api_update(array $E, array $x, ?array $r): array {
     return ['message' => $re ? 'Updated and sent for re-approval.' : 'Updated.', 'item' => pl_ent_out($E, pl_entity_row($E, (int)$r['id']), $x['uid'], true)];
 }
 
+/** Seats already booked for an event (each registration can book 1–10 seats). */
+function pl_event_seats_taken(int $id): int {
+    return (int)scalar("SELECT COALESCE(SUM(GREATEST(COALESCE(seats,1),1)),0) FROM enquiries WHERE entity='events' AND entity_id=? AND kind='register'", [$id]);
+}
+
 function pl_api_enquiry(array $E, array $x, array $r, string $kind = 'enquiry'): array {
     if ((int)$r['user_id'] === $x['uid']) return ['error' => 'You cannot send an enquiry to yourself.', 'code' => 'VALIDATION_ERROR'];
     $msg = mb_substr(trim((string)($_POST['message'] ?? '')), 0, 3000);
+    $seats = 1;
     if ($kind === 'register') {
+        if (isset($r['registration_open']) && !(int)$r['registration_open']) return ['error' => 'Registration on PeopleLink is not open for this event.', 'code' => 'VALIDATION_ERROR'];
+        if (!empty($r['registration_deadline']) && $r['registration_deadline'] < date('Y-m-d')) return ['error' => 'Registration for this event has closed.', 'code' => 'VALIDATION_ERROR'];
         if (scalar("SELECT COUNT(*) FROM enquiries WHERE entity=? AND entity_id=? AND user_id=? AND kind='register'", [$E['table'], $r['id'], $x['uid']])) return ['error' => 'You are already registered for this event.', 'code' => 'VALIDATION_ERROR'];
+        $seats = max(1, min(10, (int)($_POST['seats'] ?? $_POST['participants'] ?? 1)));
         $max = (int)($r['max_registrations'] ?? 0);
-        if ($max && scalar("SELECT COUNT(*) FROM enquiries WHERE entity=? AND entity_id=? AND kind='register'", [$E['table'], $r['id']]) >= $max) return ['error' => 'Registrations are full for this event.', 'code' => 'VALIDATION_ERROR'];
+        if ($max) {
+            $left = $max - pl_event_seats_taken((int)$r['id']);
+            if ($left <= 0) return ['error' => 'Registrations are full for this event.', 'code' => 'VALIDATION_ERROR'];
+            if ($seats > $left) return ['error' => 'Only ' . $left . ' seat' . ($left === 1 ? '' : 's') . ' left for this event.', 'code' => 'VALIDATION_ERROR'];
+        }
     } elseif ($msg === '') return ['error' => 'Please write a message.', 'code' => 'VALIDATION_ERROR'];
     $phone = preg_replace('/[^\d+]/', '', (string)($_POST['phone'] ?? $x['user']['phone'] ?? ''));
     $email = trim((string)($_POST['email'] ?? $x['user']['email']));
     if ($email !== '' && !filter_var($email, FILTER_VALIDATE_EMAIL)) return ['error' => 'Enter a valid email.', 'code' => 'VALIDATION_ERROR'];
-    db()->prepare('INSERT INTO enquiries (entity, entity_id, community_id, user_id, owner_user_id, kind, name, phone, email, message) VALUES (?,?,?,?,?,?,?,?,?,?)')
-        ->execute([$E['table'], $r['id'], $r['community_id'], $x['uid'], $r['user_id'], $kind, mb_substr(trim((string)($_POST['name'] ?? $x['user']['name'])), 0, 120), mb_substr($phone, 0, 30), mb_substr($email, 0, 160), $msg]);
+    db()->prepare('INSERT INTO enquiries (entity, entity_id, community_id, user_id, owner_user_id, kind, name, phone, email, message, seats) VALUES (?,?,?,?,?,?,?,?,?,?,?)')
+        ->execute([$E['table'], $r['id'], $r['community_id'], $x['uid'], $r['user_id'], $kind, mb_substr(trim((string)($_POST['name'] ?? $x['user']['name'])), 0, 120), mb_substr($phone, 0, 30), mb_substr($email, 0, 160), $msg, $seats]);
+    $enqId = (int)db()->lastInsertId();
     $t = pl_entity_title($E, $r);
-    admin_notify($kind === 'register' ? 'event' : 'enquiry', $kind === 'register' ? 'New event registration' : 'New enquiry: ' . $E['label'], $x['user']['name'] . ($kind === 'register' ? ' registered for ' : ' sent an enquiry about ') . "“{$t}”.", 'admin/enquiries.php', $r['community_id'] ? (int)$r['community_id'] : null, 'enquiries', (int)db()->lastInsertId());
+    admin_notify($kind === 'register' ? 'event' : 'enquiry', $kind === 'register' ? 'New event registration' : 'New enquiry: ' . $E['label'], $x['user']['name'] . ($kind === 'register' ? ' registered for ' : ' sent an enquiry about ') . "“{$t}”.", 'admin/enquiries.php', $r['community_id'] ? (int)$r['community_id'] : null, 'enquiries', $enqId);
     if ($r['user_id']) pl_notify_user((int)$r['user_id'], $r['community_id'] ? (int)$r['community_id'] : null, $kind === 'register' ? 'New event registration' : 'New enquiry',
         $x['user']['name'] . ($kind === 'register' ? ' registered for ' : ' sent an enquiry about ') . "\"$t\".", 'enquiry', $E['table'], (int)$r['id']);
-    return ['message' => $kind === 'register' ? 'You are registered.' : 'Your enquiry has been sent.', 'enquiry_id' => (int)db()->lastInsertId()];
+    return ['message' => $kind === 'register' ? 'You are registered.' : 'Your enquiry has been sent.', 'enquiry_id' => $enqId];
 }
 
 function pl_api_filters(array $E): array {
@@ -324,6 +338,28 @@ pl_action('events_register', function ($x) {
     if (!$r) return ['error' => 'Event not found.', 'code' => 'NOT_FOUND', '_code' => 404];
     if ($r['event_date'] < date('Y-m-d')) return ['error' => 'This event is over.', 'code' => 'VALIDATION_ERROR'];
     return pl_api_enquiry($E, $x, $r, ($_POST['kind'] ?? 'register') === 'enquiry' ? 'enquiry' : 'register');
+});
+pl_action('events_cancel_registration', function ($x) {
+    $E = pl_entity('event');
+    $id = (int)($_POST['id'] ?? 0);
+    $reg = rows("SELECT * FROM enquiries WHERE entity='events' AND entity_id=? AND user_id=? AND kind='register' LIMIT 1", [$id, $x['uid']])[0] ?? null;
+    if (!$reg) return ['error' => 'You are not registered for this event.', 'code' => 'NOT_FOUND', '_code' => 404];
+    $r = rows('SELECT * FROM events WHERE id=?', [$id])[0] ?? null;
+    if ($r && $r['event_date'] < date('Y-m-d')) return ['error' => 'This event is over.', 'code' => 'VALIDATION_ERROR'];
+    db()->prepare('DELETE FROM enquiries WHERE id=?')->execute([$reg['id']]);
+    if ($r && $r['user_id'] && (int)$r['user_id'] !== $x['uid']) pl_notify_user((int)$r['user_id'], $r['community_id'] ? (int)$r['community_id'] : null, 'Registration cancelled',
+        $x['user']['name'] . ' cancelled their registration for "' . pl_entity_title($E, $r) . '".', 'enquiry', 'events', $id);
+    return ['message' => 'Your registration is cancelled.'];
+});
+// Attendees list: the event's organiser (poster) or an admin.
+pl_action('events_attendees', function ($x) {
+    $id = (int)($_REQUEST['id'] ?? 0);
+    $r = rows('SELECT * FROM events WHERE id=?', [$id])[0] ?? null;
+    $admin = ($x['user']['role'] ?? '') === 'admin';
+    if (!$r || ((int)$r['user_id'] !== $x['uid'] && !$admin)) return ['error' => 'Event not found.', 'code' => 'NOT_FOUND', '_code' => 404];
+    $list = rows("SELECT id, name, phone, email, GREATEST(COALESCE(seats,1),1) seats, message, created_at FROM enquiries WHERE entity='events' AND entity_id=? AND kind='register' ORDER BY created_at", [$id]);
+    $max = (int)($r['max_registrations'] ?? 0); $taken = pl_event_seats_taken($id);
+    return ['event' => ['id' => $id, 'title' => $r['title'], 'event_date' => $r['event_date']], 'attendees' => $list, 'registrations' => count($list), 'seats_taken' => $taken, 'capacity' => $max ?: null, 'seats_left' => $max ? max(0, $max - $taken) : null];
 });
 pl_action('ads_global', fn($x) => pl_ent_list(pl_entity('ad'), $x['cid'], $_GET + $_POST, $x['uid'], ...array_merge(pl_api_page(), ["t.visibility_type='global'", []])), true, false);
 pl_action_nocomm('ads_global');

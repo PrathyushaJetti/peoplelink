@@ -3775,7 +3775,7 @@ updateCounts();applyFilters();
     const btn=form.querySelector('button[type="submit"]');if(btn)btn.disabled=true;
     const msgText=[data.get('subject')?('Subject: '+data.get('subject')):'',isRegistration?('Participants: '+(data.get('participants')||'1')):'',data.get('contact_method')?('Preferred contact: '+data.get('contact_method')):'',String(data.get('message')||'').trim()].filter(Boolean).join('\n');
     const payload={id:form.dataset.id,name:name,phone:String(data.get('mobile')||''),email:String(data.get('email')||''),message:msgText};
-    if(form.dataset.action==='events_register')payload.kind=isRegistration?'register':'enquiry';
+    if(form.dataset.action==='events_register'){payload.kind=isRegistration?'register':'enquiry';if(isRegistration)payload.seats=String(data.get('participants')||'1')}
     (window.PL?PL.post(form.dataset.action,payload):Promise.resolve({error:'Please refresh the page.'})).then(function(res){if(btn)btn.disabled=false;if(res.error){showToast(res.error);return}
     document.getElementById('successTitle').textContent=isRegistration?'Registration Successful':'Enquiry Sent Successfully';document.getElementById('successDescription').textContent=isRegistration?'You are registered. The organiser has been notified.':'Thank you, '+name+'. Your enquiry has been sent.';
     const reference=document.getElementById('successReference');const details=document.getElementById('successDetails');const actions=document.getElementById('successActions');

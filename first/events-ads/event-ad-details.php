@@ -19,12 +19,17 @@ $edEmail = (string)($c['contact_email'] ?? '');
 $edWa = preg_replace('/\D+/', '', $edPhone); if (strlen($edWa) === 10) $edWa = '91' . $edWa;
 if ($isEvent) {
     $edRegCount = (int)scalar("SELECT COUNT(*) FROM enquiries WHERE entity='events' AND entity_id=? AND kind='register'", [$listingId]);
-    $edRegistered = $webUid ? (bool)scalar("SELECT COUNT(*) FROM enquiries WHERE entity='events' AND entity_id=? AND kind='register' AND user_id=?", [$listingId, $webUid]) : false;
-    $edFull = $c['max_registrations'] && $edRegCount >= $c['max_registrations'];
+    $edSeats = pl_event_seats_taken($listingId); // seats booked (a registration can book several)
+    $edMySeats = $webUid ? (int)scalar("SELECT GREATEST(COALESCE(seats,1),1) FROM enquiries WHERE entity='events' AND entity_id=? AND kind='register' AND user_id=? LIMIT 1", [$listingId, $webUid]) : 0;
+    $edRegistered = $edMySeats > 0;
+    $edFull = $c['max_registrations'] && $edSeats >= $c['max_registrations'];
+    $edDeadline = (string)($edRow['registration_deadline'] ?? '');
+    $edRegOpen = (int)($edRow['registration_open'] ?? 1) === 1;
+    $edClosed = $edDeadline !== '' && $edDeadline < date('Y-m-d');
     $item = [
         'title' => $c['title'], 'image' => $c['image'], 'category' => $c['category_text'], 'date' => $c['date_text'] . ($c['end_date'] && $c['end_date'] !== $c['event_date'] ? ' – ' . date('D, d M Y', strtotime($c['end_date'])) : ''),
         'time' => $c['time_text'], 'venue' => $c['location_text'], 'community' => $c['scope_text'],
-        'price' => $c['past'] ? 'Event completed' : ($edFull ? 'Registrations full' : ($c['max_registrations'] ? ($c['max_registrations'] - $edRegCount) . ' seats left' : 'Open entry')),
+        'price' => $c['past'] ? 'Event completed' : ($edFull ? 'Registrations full' : ($c['max_registrations'] ? max(0, $c['max_registrations'] - $edSeats) . ' seats left' : 'Open entry')),
         'organiser' => $c['organizer'] ?: 'Community member', 'description' => (string)$c['description'],
         'address' => trim(implode(', ', array_filter([$c['venue'], $c['address'], $c['city'], $c['state']]))),
         'registration' => (string)$c['registration_details'], 'live_url' => (string)$c['live_link'], 'reg_link' => (string)$c['registration_link'],
@@ -108,7 +113,8 @@ include 'header.php';
           <div class="pl-detail-panel-heading"><span class="pl-detail-panel-icon pl-icon-green"><i class="fa-solid fa-list-check"></i></span><div><span class="pl-detail-kicker">PLAN YOUR VISIT</span><h2>Date &amp; Time</h2></div></div>
           <div class="pl-detail-timeline">
             <div class="pl-detail-timeline-item"><span class="pl-detail-timeline-dot"></span><time><?php echo plDetailEscape($item['date']); ?></time><strong><?php echo plDetailEscape($item['time']); ?></strong></div>
-            <?php if ($c['max_registrations']): ?><div class="pl-detail-timeline-item"><span class="pl-detail-timeline-dot"></span><time>Seats</time><strong><?php echo (int)$edRegCount; ?> of <?php echo (int)$c['max_registrations']; ?> registered</strong></div><?php endif; ?>
+            <?php if ($c['max_registrations']): ?><div class="pl-detail-timeline-item"><span class="pl-detail-timeline-dot"></span><time>Seats</time><strong><?php echo (int)$edSeats; ?> of <?php echo (int)$c['max_registrations']; ?> seats booked</strong></div><?php endif; ?>
+            <?php if ($edDeadline !== ''): ?><div class="pl-detail-timeline-item"><span class="pl-detail-timeline-dot"></span><time>Registration closes</time><strong><?php echo h(date('D, d M Y', strtotime($edDeadline))); ?><?php echo $edClosed ? ' (closed)' : ''; ?></strong></div><?php endif; ?>
           </div>
         </section>
 
@@ -140,6 +146,7 @@ include 'header.php';
           <div class="pl-detail-info-row"><span class="pl-detail-info-icon pl-icon-blue"><i class="fa-regular fa-calendar"></i></span><div><small>Date</small><strong><?php echo plDetailEscape($item['date']); ?></strong></div></div>
           <div class="pl-detail-info-row"><span class="pl-detail-info-icon pl-icon-green"><i class="fa-regular fa-clock"></i></span><div><small>Time</small><strong><?php echo plDetailEscape($item['time']); ?></strong></div></div>
           <div class="pl-detail-info-row"><span class="pl-detail-info-icon pl-icon-orange"><i class="fa-solid fa-ticket"></i></span><div><small>Entry</small><strong><?php echo plDetailEscape($item['price']); ?></strong></div></div>
+          <?php if ($edDeadline !== '' && !$c['past']): ?><div class="pl-detail-info-row"><span class="pl-detail-info-icon pl-icon-blue"><i class="fa-solid fa-hourglass-half"></i></span><div><small>Register by</small><strong><?php echo h(date('d M Y', strtotime($edDeadline))); ?><?php echo $edClosed ? ' — closed' : ''; ?></strong></div></div><?php endif; ?>
           <div class="pl-detail-info-row"><span class="pl-detail-info-icon pl-icon-purple"><i class="fa-solid fa-people-group"></i></span><div><small>Community</small><strong><?php echo plDetailEscape($item['community']); ?></strong></div></div>
           <div class="pl-detail-info-row"><span class="pl-detail-info-icon pl-icon-pink"><i class="fa-solid fa-user-tie"></i></span><div><small>Organiser</small><strong><?php echo plDetailEscape($item['organiser']); ?></strong></div></div>
         <?php else: ?>
@@ -153,11 +160,16 @@ include 'header.php';
           <?php if ($isEvent): ?>
             <?php if ($edOwn): ?>
             <a href="post-event-ad.php?edit=<?php echo $listingId; ?>&amp;kind=event" class="pl-detail-primary-button"><i class="fa-solid fa-pen"></i> Edit Event</a>
-            <a href="my-events-ads.php" class="pl-detail-secondary-button"><i class="fa-solid fa-users"></i> Registrations (<?php echo (int)$edRegCount; ?>)</a>
+            <a href="my-events-ads.php?attendees=<?php echo $listingId; ?>#attendees" class="pl-detail-secondary-button"><i class="fa-solid fa-users"></i> Attendees (<?php echo (int)$edRegCount; ?>)</a>
             <?php elseif ($c['past']): ?>
             <span class="pl-detail-secondary-button"><i class="fa-solid fa-circle-check"></i> This event is over</span>
             <?php elseif ($edRegistered): ?>
-            <span class="pl-detail-primary-button"><i class="fa-solid fa-circle-check"></i> You are registered</span>
+            <span class="pl-detail-primary-button"><i class="fa-solid fa-circle-check"></i> You are registered<?php echo $edMySeats > 1 ? ' (' . $edMySeats . ' seats)' : ''; ?></span>
+            <button type="button" class="pl-detail-secondary-button" id="edCancelReg"><i class="fa-solid fa-xmark"></i> Cancel registration</button>
+            <?php elseif (!$edRegOpen): ?>
+            <?php if (!$item['reg_link']): ?><span class="pl-detail-secondary-button"><i class="fa-solid fa-circle-info"></i> No registration needed</span><?php endif; ?>
+            <?php elseif ($edClosed): ?>
+            <span class="pl-detail-secondary-button"><i class="fa-solid fa-lock"></i> Registration closed</span>
             <?php elseif ($edFull): ?>
             <span class="pl-detail-secondary-button"><i class="fa-solid fa-ban"></i> Registrations full</span>
             <?php elseif ($edLive): ?>
@@ -167,7 +179,8 @@ include 'header.php';
             <?php if (!$edOwn && $edLive): ?><a href="<?php echo h($edEnqUrl); ?>" class="pl-detail-secondary-button"><i class="fa-regular fa-message"></i> Enquire</a>
             <button type="button" class="pl-detail-secondary-button" id="edSaveBtn"><i class="<?php echo !empty($c['saved']) ? 'fa-solid' : 'fa-regular'; ?> fa-bookmark"></i> <span><?php echo !empty($c['saved']) ? 'Saved' : 'Save Event'; ?></span></button><?php endif; ?>
           <?php else: ?>
-            <?php if ($edOwn): ?><a href="post-event-ad.php?edit=<?php echo $listingId; ?>&amp;kind=advertisement" class="pl-detail-primary-button"><i class="fa-solid fa-pen"></i> Edit Advertisement</a><?php elseif ($edLive): ?><a href="<?php echo h($edEnqUrl); ?>" class="pl-detail-primary-button"><i class="fa-regular fa-message"></i> Contact / Enquire</a><?php endif; ?>
+            <?php if ($edOwn): ?><a href="post-event-ad.php?edit=<?php echo $listingId; ?>&amp;kind=advertisement" class="pl-detail-primary-button"><i class="fa-solid fa-pen"></i> Edit Advertisement</a><?php elseif ($edLive): ?><a href="<?php echo h($edEnqUrl); ?>" class="pl-detail-primary-button"><i class="fa-regular fa-message"></i> Contact / Enquire</a>
+            <button type="button" class="pl-detail-secondary-button" id="edSaveBtn"><i class="<?php echo !empty($c['saved']) ? 'fa-solid' : 'fa-regular'; ?> fa-bookmark"></i> <span><?php echo !empty($c['saved']) ? 'Saved' : 'Save Advertisement'; ?></span></button><?php endif; ?>
             <?php if (!empty($item['whatsapp'])): ?><a href="<?php echo plDetailEscape($item['whatsapp']); ?>" target="_blank" rel="noopener noreferrer" class="pl-detail-whatsapp-button"><i class="fa-brands fa-whatsapp"></i> WhatsApp</a><?php endif; ?>
             <?php if (!empty($item['website'])): ?><a href="<?php echo plDetailEscape($item['website']); ?>" target="_blank" rel="noopener noreferrer" class="pl-detail-secondary-button"><i class="fa-solid fa-arrow-up-right-from-square"></i> Visit Website</a><?php endif; ?>
           <?php endif; ?>
@@ -212,7 +225,15 @@ include 'header.php';
       var r = await PL.post(api + '_save', { id: id });
       if (r.error) return PL.toast(r.error, true);
       s.querySelector('i').className = (r.saved ? 'fa-solid' : 'fa-regular') + ' fa-bookmark';
-      s.querySelector('span').textContent = r.saved ? 'Saved' : 'Save Event'; PL.toast(r.message);
+      s.querySelector('span').textContent = r.saved ? 'Saved' : (api === 'ads' ? 'Save Advertisement' : 'Save Event'); PL.toast(r.message);
+    });
+    var cr = document.getElementById('edCancelReg');
+    if (cr) cr.addEventListener('click', async function () {
+      if (!confirm('Cancel your registration for this event?')) return;
+      cr.disabled = true;
+      var r = await PL.post('events_cancel_registration', { id: id });
+      if (r.error) { cr.disabled = false; return PL.toast(r.error, true); }
+      PL.toast(r.message); setTimeout(function () { location.reload(); }, 700);
     });
     var rp = document.getElementById('edReportBtn');
     if (rp) rp.addEventListener('click', async function () {

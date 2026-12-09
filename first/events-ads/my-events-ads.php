@@ -33,8 +33,23 @@ usort($items, fn($x, $y) => strcmp($y['submitted'] . $y['id'], $x['submitted'] .
 // people who registered / enquired on my events and ads
 $myReceived = rows("SELECT q.*, COALESCE(e.title, a.title) item_title FROM enquiries q LEFT JOIN events e ON q.entity='events' AND e.id=q.entity_id LEFT JOIN advertisements a ON q.entity='advertisements' AND a.id=q.entity_id
     WHERE q.owner_user_id=? AND q.entity IN ('events','advertisements') ORDER BY q.id DESC LIMIT 100", [$webUid]);
+// Attendees list for one of my events (?attendees=ID), with CSV export (&csv=1)
+$attId = (int)($_GET['attendees'] ?? 0);
+$att = $attId ? web_call('events_attendees', ['id' => $attId]) : null;
+if ($att && !empty($att['error'])) { $att = null; }
+if ($att && !empty($_GET['csv'])) {
+    header('Content-Type: text/csv; charset=utf-8');
+    header('Content-Disposition: attachment; filename="attendees-event-' . $attId . '.csv"');
+    $out = fopen('php://output', 'w'); fwrite($out, "\xEF\xBB\xBF");
+    fputcsv($out, ['#', 'Name', 'Mobile', 'Email', 'Seats', 'Registered on', 'Message']);
+    foreach ($att['attendees'] as $i => $p) fputcsv($out, [$i + 1, $p['name'], $p['phone'], $p['email'], $p['seats'], date('d M Y H:i', strtotime($p['created_at'])), $p['message']]);
+    fclose($out); exit;
+}
+// Saved events and advertisements
+$mySavedEv = array_map('web_event_card', web_call('events_saved', ['per' => 50])['items'] ?? []);
+$mySavedAd = array_map('web_ad_card', web_call('ads_saved', ['per' => 50])['items'] ?? []);
 // events I registered for
-$myRegs = rows("SELECT q.created_at reg_at, e.* FROM enquiries q JOIN events e ON e.id=q.entity_id WHERE q.entity='events' AND q.kind='register' AND q.user_id=? ORDER BY e.event_date DESC LIMIT 50", [$webUid]);
+$myRegs = rows("SELECT q.created_at reg_at, GREATEST(COALESCE(q.seats,1),1) reg_seats, e.* FROM enquiries q JOIN events e ON e.id=q.entity_id WHERE q.entity='events' AND q.kind='register' AND q.user_id=? ORDER BY e.event_date DESC LIMIT 50", [$webUid]);
 include 'header.php';
 function plma_e($value) { return htmlspecialchars((string)$value, ENT_QUOTES, 'UTF-8'); }
 ?>
@@ -120,6 +135,7 @@ function plma_e($value) { return htmlspecialchars((string)$value, ENT_QUOTES, 'U
             </div>
             <div class="plma-item-actions">
               <a class="plma-action plma-action-view" href="<?= plma_e($item['url']) ?>"><i class="fa-regular fa-eye"></i> View</a>
+              <?php if ($isEvent): ?><a class="plma-action" href="my-events-ads.php?attendees=<?= (int)$item['id'] ?>#attendees"><i class="fa-solid fa-users"></i> Attendees</a><?php endif; ?>
               <?php if ($item['status'] !== 'Completed'): ?>
                 <a class="plma-action" href="post-event-ad.php?edit=<?= (int)$item['id'] ?>&amp;kind=<?= plma_e($item['type']) ?>"><i class="fa-regular fa-pen-to-square"></i> <?= $item['status'] === 'Rejected' ? 'Edit & Resubmit' : 'Edit' ?></a>
               <?php endif; ?>
@@ -133,6 +149,22 @@ function plma_e($value) { return htmlspecialchars((string)$value, ENT_QUOTES, 'U
 
     <div class="plma-empty" id="plmaEmpty" hidden><span><i class="fa-regular fa-calendar-xmark"></i></span><h3>You have not posted any events or advertisements yet.</h3><p>Start by sharing an event or promoting something useful with your community.</p><a class="plma-primary-btn" href="post-event-ad.php"><i class="fa-solid fa-plus"></i> Post Now</a></div>
     <div class="plma-no-results" id="plmaNoResults" hidden><i class="fa-solid fa-magnifying-glass"></i><strong>No matching posts found</strong><p>Try changing your search or filters.</p><button type="button" id="plmaResetFilters">Clear filters</button></div>
+    <?php if ($att): ?>
+    <div class="plv-card" id="attendees" style="margin-top:28px">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap">
+        <div><h2 style="margin:0 0 6px"><i class="fa-solid fa-users"></i> Attendees — <?= plma_e($att['event']['title']) ?></h2>
+        <p style="margin:0 0 14px"><?= date('D, d M Y', strtotime($att['event']['event_date'])) ?> · <?= (int)$att['registrations'] ?> registration<?= $att['registrations'] == 1 ? '' : 's' ?> · <?= (int)$att['seats_taken'] ?> seat<?= $att['seats_taken'] == 1 ? '' : 's' ?> booked<?= $att['capacity'] ? ' of ' . (int)$att['capacity'] . ' (' . (int)$att['seats_left'] . ' left)' : '' ?></p></div>
+        <div style="display:flex;gap:8px"><?php if ($att['attendees']): ?><a class="plma-action" href="my-events-ads.php?attendees=<?= $attId ?>&amp;csv=1"><i class="fa-solid fa-file-csv"></i> Download CSV</a><?php endif; ?><a class="plma-action" href="my-events-ads.php"><i class="fa-solid fa-xmark"></i> Close</a></div>
+      </div>
+      <?php if (!$att['attendees']): ?><p class="plv-muted">No one has registered yet.</p><?php else: ?>
+      <div style="overflow-x:auto"><table class="plma-att-table" style="width:100%;border-collapse:collapse;font-size:14px">
+        <thead><tr style="text-align:left;border-bottom:1px solid #e5e7eb"><th style="padding:8px">#</th><th style="padding:8px">Name</th><th style="padding:8px">Mobile</th><th style="padding:8px">Email</th><th style="padding:8px">Seats</th><th style="padding:8px">Registered</th></tr></thead>
+        <tbody><?php foreach ($att['attendees'] as $i => $p): ?><tr style="border-bottom:1px solid #f1f5f9"><td style="padding:8px"><?= $i + 1 ?></td><td style="padding:8px"><strong><?= plma_e($p['name']) ?></strong></td>
+          <td style="padding:8px"><?php if ($p['phone']): ?><a href="tel:<?= plma_e($p['phone']) ?>"><?= plma_e($p['phone']) ?></a><?php endif; ?></td><td style="padding:8px"><?php if ($p['email']): ?><a href="mailto:<?= plma_e($p['email']) ?>"><?= plma_e($p['email']) ?></a><?php endif; ?></td>
+          <td style="padding:8px"><?= (int)$p['seats'] ?></td><td style="padding:8px"><?= plma_e(date('d M Y, g:i A', strtotime($p['created_at']))) ?></td></tr><?php endforeach; ?></tbody>
+      </table></div><?php endif; ?>
+    </div>
+    <?php endif; ?>
     <div class="plv-card" id="received" style="margin-top:28px">
       <h2 style="margin:0 0 6px"><i class="fa-solid fa-inbox"></i> Registrations &amp; enquiries received</h2>
       <p style="margin:0 0 14px">People who registered for your events or sent an enquiry about your posts.</p>
@@ -152,9 +184,32 @@ function plma_e($value) { return htmlspecialchars((string)$value, ENT_QUOTES, 'U
       <?php foreach ($myRegs as $r): ?>
       <div class="plv-item" style="display:flex;justify-content:space-between;align-items:center;gap:12px"><div><a href="event-ad-details.php?type=event&amp;id=<?= (int)$r['id'] ?>"><strong><?= plma_e($r['title']) ?></strong></a>
         <small style="display:block"><i class="fa-regular fa-calendar"></i> <?= date('D, d M Y', strtotime($r['event_date'])) ?><?= $r['venue'] ? ' · ' . plma_e($r['venue']) : '' ?> · registered <?= plma_e(web_ago($r['reg_at'])) ?></small></div>
-        <span class="plv-status <?= strtotime($r['event_date']) < strtotime('today') ? 'is-closed' : 'is-approved' ?>"><?= strtotime($r['event_date']) < strtotime('today') ? 'Completed' : 'Upcoming' ?></span></div>
+        <span style="display:flex;gap:8px;align-items:center"><span class="plv-status <?= strtotime($r['event_date']) < strtotime('today') ? 'is-closed' : 'is-approved' ?>"><?= strtotime($r['event_date']) < strtotime('today') ? 'Completed' : 'Upcoming' ?><?= $r['reg_seats'] > 1 ? ' · ' . (int)$r['reg_seats'] . ' seats' : '' ?></span>
+        <?php if (strtotime($r['event_date']) >= strtotime('today')): ?><button type="button" class="plma-action plma-action-delete" data-cancel-reg="<?= (int)$r['id'] ?>"><i class="fa-solid fa-xmark"></i> Cancel</button><?php endif; ?></span></div>
       <?php endforeach; ?>
     </div>
+    <div class="plv-card" id="saved" style="margin-top:20px">
+      <h2 style="margin:0 0 6px"><i class="fa-solid fa-bookmark"></i> Saved events &amp; advertisements</h2>
+      <?php if (!$mySavedEv && !$mySavedAd): ?><p class="plv-muted">Nothing saved yet. Tap <i class="fa-regular fa-bookmark"></i> Save on an event or advertisement to keep it here.</p><?php endif; ?>
+      <?php foreach (array_merge($mySavedEv, $mySavedAd) as $s): $sEv = $s['type'] === 'event'; ?>
+      <div class="plv-item" style="display:flex;justify-content:space-between;align-items:center;gap:12px"><div><a href="<?= plma_e($s['url']) ?>"><strong><?= plma_e($s['title']) ?></strong></a>
+        <small style="display:block"><i class="fa-solid <?= $sEv ? 'fa-calendar-days' : 'fa-bullhorn' ?>"></i> <?= $sEv ? 'Event · ' . plma_e($s['date_text']) . ' · ' . plma_e($s['location_text']) : 'Advertisement · ' . plma_e($s['advertiser']) . ($s['valid_text'] ? ' · ' . plma_e($s['valid_text']) : '') ?></small></div>
+        <span style="display:flex;gap:8px;align-items:center"><?php if ($sEv && $s['past']): ?><span class="plv-status is-closed">Completed</span><?php endif; ?><button type="button" class="plma-action" data-unsave="<?= $sEv ? 'events' : 'ads' ?>" data-id="<?= (int)$s['id'] ?>"><i class="fa-solid fa-bookmark"></i> Remove</button></span></div>
+      <?php endforeach; ?>
+    </div>
+    <script>
+    document.addEventListener('click', async function (e) {
+      var b = e.target.closest('[data-cancel-reg],[data-unsave]'); if (!b) return;
+      if (b.dataset.cancelReg) {
+        if (!confirm('Cancel your registration for this event?')) return;
+        b.disabled = true; var r = await PL.post('events_cancel_registration', { id: b.dataset.cancelReg });
+      } else {
+        b.disabled = true; var r = await PL.post(b.dataset.unsave + '_save', { id: b.dataset.id });
+      }
+      if (r.error) { b.disabled = false; return PL.toast(r.error, true); }
+      PL.toast(b.dataset.cancelReg ? r.message : 'Removed from saved.'); b.closest('.plv-item').remove();
+    });
+    </script>
   </section>
 </main>
 

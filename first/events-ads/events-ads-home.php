@@ -2,6 +2,7 @@
 // Events & Ads home (live: upcoming approved events + current advertisements for the viewer's community and global ones)
 require_once dirname(__DIR__) . '/_web.php';
 $ehEvents = array_map('web_event_card', pl_ent_list(pl_entity('event'), $webCid, ['sort' => 'date'], $webUid, 1, 6, 't.event_date >= CURDATE()', [])['items']);
+$ehPast = array_map('web_event_card', pl_ent_list(pl_entity('event'), $webCid, ['sort' => 'date_desc'], $webUid, 1, 3, 't.event_date < CURDATE()', [])['items']); // Completed events
 $ehAds = array_map('web_ad_card', pl_ent_list(pl_entity('ad'), $webCid, ['sort' => 'recent'], $webUid, 1, 6)['items']);
 $ehCats = pl_categories('events');
 $ehIcons = ['community-meet' => 'fa-people-group', 'cultural' => 'fa-masks-theater', 'educational' => 'fa-graduation-cap', 'sports' => 'fa-futbol', 'business-networking' => 'fa-briefcase',
@@ -77,6 +78,23 @@ include 'header.php'; ?>
       <?php endforeach; ?>
     </div>
   </section>
+
+  <?php if ($ehPast): ?>
+  <section class="pl-events-section">
+    <div class="pl-section-heading">
+      <div><span class="pl-section-kicker">LOOK BACK</span><h2>Completed events</h2><p>Recent events that have already taken place in your community.</p></div>
+      <a class="pl-text-link" href="events-ads-listings.php?type=event&amp;when=past">All completed events <i class="fa-solid fa-arrow-right"></i></a>
+    </div>
+    <div class="pl-listing-grid">
+      <?php foreach ($ehPast as $e): ?>
+      <article class="pl-listing-card">
+        <a class="pl-listing-image" href="<?= h($e['url']) ?>"><img src="<?= h($e['image']) ?>" alt="<?= h($e['title']) ?>" loading="lazy"><span class="pl-listing-label">Completed</span></a>
+        <div class="pl-listing-body"><div class="pl-event-date"><strong><?= h($e['day']) ?></strong><span><?= h($e['mon']) ?></span></div><div class="pl-listing-main"><h3><a href="<?= h($e['url']) ?>"><?= h($e['title']) ?></a></h3><p><i class="fa-solid fa-location-dot"></i> <?= h($e['location_text']) ?></p><a class="pl-card-link" href="<?= h($e['url']) ?>">View event <i class="fa-solid fa-arrow-right"></i></a></div></div>
+      </article>
+      <?php endforeach; ?>
+    </div>
+  </section>
+  <?php endif; ?>
 
   <section class="pl-events-section">
     <div class="pl-section-heading">

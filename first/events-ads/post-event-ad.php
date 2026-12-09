@@ -16,6 +16,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $join = fn(...$p) => trim(implode("\n\n", array_filter(array_map(fn($x) => trim((string)$x), $p), 'strlen')));
     if ($peKind === 'event') {
         $reg = ($in['registration_required'] ?? 'yes') === 'yes';
+        $dl = trim((string)($in['registration_closing_date'] ?? ''));
+        if ($reg && $dl !== '' && !empty($in['event_date']) && $dl > $in['event_date']) { echo json_encode(['ok' => false, 'error' => 'The registration closing date must be on or before the event date.']); exit; }
         $map = [
             'title' => $in['event_name'] ?? '', 'category_id' => $in['event_category'] ?? '', 'organizer' => $in['organiser_name'] ?? '',
             'description' => $join($in['event_short_description'] ?? '', $in['event_description'] ?? ''),
@@ -23,6 +25,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             'venue' => $in['venue_name'] ?? '', 'city' => $in['event_city'] ?? '', 'address' => $in['event_address'] ?? '',
             'contact_phone' => $in['mobile_number'] ?? '', 'contact_email' => $in['email'] ?? '', 'live_link' => $in['live_link'] ?? '',
             'registration_link' => $in['registration_link'] ?? '', 'max_registrations' => $reg ? ($in['max_participants'] ?? '') : '',
+            'registration_open' => $reg ? 1 : 0, 'registration_deadline' => $reg ? $dl : '',
             'registration_details' => $join(
                 $reg ? 'Registration required.' : 'No registration needed — just come along.',
                 ($in['entry_type'] ?? 'free') === 'paid' ? 'Entry fee: ₹' . ($in['entry_fee'] ?? '') : 'Free entry.',
@@ -67,7 +70,8 @@ if ($peEdit) {
         'start_time' => $o['start_time'], 'end_time' => $o['end_time'], 'venue_name' => $o['venue'], 'event_city' => $o['city'], 'event_address' => $o['address'],
         'mobile_number' => $o['contact_phone'], 'email' => $o['contact_email'], 'live_link' => $o['live_link'], 'registration_link' => $o['registration_link'], 'max_participants' => $o['max_registrations'],
         'contact_person' => $d['contact_person'] ?? '', 'whatsapp_number' => $d['whatsapp'] ?? '', 'entry_type' => $d['entry_type'] ?? 'free', 'entry_fee' => $d['entry_fee'] ?? '',
-        'registration_required' => $d['registration_required'] ?? 'yes', 'registration_closing_date' => $d['registration_closing_date'] ?? '', 'visibility' => $o['visibility_type'],
+        'registration_required' => isset($peEdit['registration_open']) ? ($peEdit['registration_open'] ? 'yes' : 'no') : ($d['registration_required'] ?? 'yes'),
+        'registration_closing_date' => (string)($peEdit['registration_deadline'] ?? '') ?: ($d['registration_closing_date'] ?? ''), 'visibility' => $o['visibility_type'],
     ] : [
         'ad_title' => $o['title'], 'advertiser_name' => $o['advertiser'], 'ad_short_description' => $d['short_description'] ?? '', 'ad_description' => (string)$o['description'],
         'ad_website' => $o['link'], 'ad_start_date' => $o['start_date'], 'ad_end_date' => $o['end_date'], 'mobile_number' => $o['contact_phone'], 'email' => $o['contact_email'],

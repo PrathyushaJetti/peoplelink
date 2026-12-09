@@ -228,13 +228,15 @@ $GLOBALS['PL_ENTITIES'] = [
             'registration_details' => ['Registration details', 'textarea'],
             'live_link' => ['External live program link', 'url'],
             'max_registrations' => ['Maximum registrations', 'int'],
+            'registration_open' => ['Members can register on PeopleLink', 'bool', ['default' => 1]],
+            'registration_deadline' => ['Registration closes on', 'date'],
             'image' => ['Event banner', 'image'],
         ],
     ],
     'ad' => [
         'table' => 'advertisements', 'module' => 'events', 'label' => 'Advertisement', 'plural' => 'Advertisements', 'icon' => 'fa-rectangle-ad',
         'scope' => 'mixed', 'approval' => true, 'expires' => 'end_date', 'live_where' => '(t.start_date IS NULL OR t.start_date <= CURDATE())',
-        'api' => 'ads', 'user_post' => true, 'report' => true, 'enquiry' => true, 'extras' => true,
+        'api' => 'ads', 'user_post' => true, 'save' => true, 'report' => true, 'enquiry' => true, 'extras' => true,
         'title' => 'title', 'sub' => 'advertiser', 'thumb' => 'banner', 'list' => ['advertiser', 'start_date', 'end_date', 'payment_status'],
         'search' => ['title', 'advertiser', 'description'],
         'fields' => [
@@ -519,6 +521,7 @@ function pl_register_module_schema(): void {
     pl_need_table('enquiries', 'CREATE TABLE IF NOT EXISTS enquiries (id INT AUTO_INCREMENT PRIMARY KEY, entity VARCHAR(60) NOT NULL, entity_id INT NOT NULL, community_id INT NULL,
         user_id INT NULL, owner_user_id INT NULL, kind VARCHAR(20) DEFAULT \'enquiry\', name VARCHAR(120) NULL, phone VARCHAR(30) NULL, email VARCHAR(160) NULL, message TEXT NULL,
         status VARCHAR(20) DEFAULT \'new\', created_at DATETIME DEFAULT CURRENT_TIMESTAMP, KEY idx_ent (entity, entity_id), KEY idx_owner (owner_user_id))' . $common);
+    pl_need_column('enquiries', 'seats', 'INT DEFAULT 1'); // Seats booked by an event registration
     pl_need_table('content_reports', 'CREATE TABLE IF NOT EXISTS content_reports (id INT AUTO_INCREMENT PRIMARY KEY, entity VARCHAR(60) NOT NULL, entity_id INT NOT NULL, community_id INT NULL,
         user_id INT NULL, reason VARCHAR(255) NULL, details TEXT NULL, action_type VARCHAR(20) DEFAULT \'report\', status VARCHAR(20) DEFAULT \'open\', admin_notes TEXT NULL,
         reviewed_by INT NULL, created_at DATETIME DEFAULT CURRENT_TIMESTAMP, KEY idx_ent (entity, entity_id), KEY idx_status (status))' . $common);

@@ -23,6 +23,17 @@ if ($isAdMode) {
     if ($type === 'event-registration' && scalar("SELECT COUNT(*) FROM enquiries WHERE entity='events' AND entity_id=? AND kind='register' AND user_id=?", [$id, $webUid])) {
         flash('You are already registered for this event.', 'success'); header('Location: ' . $c['url']); exit;
     }
+    $erRow = pl_entity_row(pl_entity('event'), $id);
+    $erSeatsLeft = 6;
+    if ($type === 'event-registration') {
+        if (isset($erRow['registration_open']) && !(int)$erRow['registration_open']) { flash('Registration on PeopleLink is not open for this event.', 'error'); header('Location: ' . $c['url']); exit; }
+        if (!empty($erRow['registration_deadline']) && $erRow['registration_deadline'] < date('Y-m-d')) { flash('Registration for this event has closed.', 'error'); header('Location: ' . $c['url']); exit; }
+        if (!empty($erRow['max_registrations'])) {
+            $erSeatsLeft = (int)$erRow['max_registrations'] - pl_event_seats_taken($id);
+            if ($erSeatsLeft <= 0) { flash('Registrations are full for this event.', 'error'); header('Location: ' . $c['url']); exit; }
+            $erSeatsLeft = min(6, $erSeatsLeft);
+        }
+    }
 }
 if (!empty($c['is_own'])) { flash('This is your own listing.', 'error'); header('Location: ' . $c['url']); exit; }
 $erAction = $isAdMode ? 'ads_enquiry' : 'events_register';
@@ -78,7 +89,7 @@ include 'header.php';
               <div class="pl-field"><label for="mobile">Mobile number <em>*</em></label><div class="input-wrap"><i class="fa-solid fa-mobile-screen-button"></i><input id="mobile" name="mobile" type="tel" value="<?= h($webUser['phone'] ?? '') ?>" placeholder="10-digit mobile number" autocomplete="tel" inputmode="tel" required></div><small class="field-error"></small></div>
               <div class="pl-field"><label for="email">Email address <em>*</em></label><div class="input-wrap"><i class="fa-regular fa-envelope"></i><input id="email" name="email" type="email" value="<?= h($webUser['email'] ?? '') ?>" placeholder="you@example.com" autocomplete="email" required></div><small class="field-error"></small></div>
               <?php if ($type === 'event-registration'): ?>
-              <div class="pl-field"><label for="participants">Number of participants <em>*</em></label><div class="input-wrap"><i class="fa-solid fa-users"></i><select id="participants" name="participants" required><option value="1">1 participant</option><option value="2">2 participants</option><option value="3">3 participants</option><option value="4">4 participants</option><option value="5">5 participants</option><option value="6">6 participants</option></select></div><small class="field-error"></small></div>
+              <div class="pl-field"><label for="participants">Number of participants <em>*</em></label><div class="input-wrap"><i class="fa-solid fa-users"></i><select id="participants" name="participants" required><?php for ($i = 1; $i <= ($erSeatsLeft ?? 6); $i++): ?><option value="<?= $i ?>"><?= $i ?> participant<?= $i > 1 ? 's' : '' ?></option><?php endfor; ?></select></div><small class="field-error"></small></div>
               <?php endif; ?>
             </div>
             <?php if ($type !== 'event-registration'): ?>
