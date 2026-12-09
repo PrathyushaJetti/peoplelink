@@ -1,5 +1,5 @@
 <?php
-// Issue 20: daily and monthly transaction reports - successful, failed, pending and refunded payments, by payment method, with CSV download.
+// Daily and monthly transaction reports - successful, failed, pending and refunded payments, by payment method, with CSV download.
 require __DIR__ . '/_boot.php';
 
 $by = ($_GET['by'] ?? 'day') === 'month' ? 'month' : 'day';

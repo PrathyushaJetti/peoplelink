@@ -76,7 +76,7 @@ $abServices = [
                 <li><i class="fa-solid fa-circle-check"></i> Verified members and families</li>
                 <li><i class="fa-solid fa-circle-check"></i> Built for India, ready for the world</li>
             </ul>
-            <!-- Issue 14: the parent company, shown separately from the product -->
+            <!-- The parent company, shown separately from the product -->
             <div class="ab-company">
                 <img src="images/plt-logo.jpeg" alt="PeopleLink Technologies Private Limited logo">
                 <div><small>Developed &amp; owned by</small><b>PeopleLink Technologies Private Limited (PLT)</b><span>PeopleLink Communities is a product of PeopleLink Technologies Private Limited.</span></div>

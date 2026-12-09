@@ -1,5 +1,5 @@
 <?php
-// Marketplace Search Results (live: marketplace backend). Issue 16: advanced filters on the server - category, sub-category,
+// Marketplace Search Results (live: marketplace backend). Advanced filters on the server - category, sub-category,
 // listing type, condition, price range, negotiable, State / City / Area / Pincode, posted date; Apply / Clear / Reset, chips, count.
 require_once dirname(__DIR__) . '/_web.php';
 require_once dirname(__DIR__) . '/_filters.php';

@@ -4,10 +4,10 @@
 if (realpath($_SERVER['SCRIPT_FILENAME'] ?? '') === __FILE__) { http_response_code(404); exit; }
 
 const PL_MIGRATIONS_VERSION = 5;
-// community icons (Issue 6): the icon the admin picked and an optional uploaded icon image; empty = the default icon
+// community icons: the icon the admin picked and an optional uploaded icon image; empty = the default icon
 pl_need_column('communities', 'icon', 'VARCHAR(40) NULL');
 pl_need_column('communities', 'icon_image', 'VARCHAR(500) NULL');
-// Issue 12: each community's own identity - culture, festivals, activities, more images and a photo gallery (Admin -> Communities)
+// Each community's own identity - culture, festivals, activities, more images and a photo gallery (Admin -> Communities)
 pl_need_column('communities', 'culture', 'TEXT NULL');
 pl_need_column('communities', 'festivals', 'TEXT NULL');
 pl_need_column('communities', 'activities', 'TEXT NULL');
@@ -28,7 +28,7 @@ function pl_run_migrations(): void {
     }
 }
 
-/* Issue 5: Chakali and Rajaka become one community "Chakali/Rajaka"; add Koya, Christian and Muslim. */
+/* Chakali and Rajaka become one community "Chakali/Rajaka"; add Koya, Christian and Muslim. */
 function pl_migrate_2026_11_communities(): void {
     $chakali = rows("SELECT * FROM communities WHERE slug='chakali' LIMIT 1")[0] ?? null;
     $rajaka = rows("SELECT * FROM communities WHERE slug='rajaka' LIMIT 1")[0] ?? null;
@@ -61,12 +61,12 @@ function pl_migrate_2026_12_job_codes(): void {
     db()->exec("UPDATE jobs SET job_code=CONCAT('PLJ', 1000 + id) WHERE job_code IS NULL OR job_code=''");
 }
 
-/* Issue 10: dropdown lists start filled with the values members already saved (sub-caste, gothram, degree, designation, company ...) */
+/* Dropdown lists start filled with the values members already saved (sub-caste, gothram, degree, designation, company ...) */
 function pl_migrate_2026_12_master_prefill(): void {
     if (function_exists('pl_master_import')) pl_master_import();
 }
 
-/* Issue 16: the new filter lists (Country, Industry) start with common values */
+/* The new filter lists (Country, Industry) start with common values */
 function pl_migrate_2026_12_filter_lists(): void {
     if (function_exists('pl_master_start_values')) pl_master_start_values();
 }

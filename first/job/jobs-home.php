@@ -1016,7 +1016,7 @@ if ($webUid) { [$rv] = pl_jobs_pick(web_ctx(), 'job_recent_views v JOIN jobs t O
          FOOTER BOTTOM
     ====================================================== -->
 
-    <?php include (is_file(__DIR__ . '/_parent_company.php') ? __DIR__ : (is_file(dirname(__DIR__) . '/_parent_company.php') ? dirname(__DIR__) : dirname(__DIR__, 3) . '/first')) . '/_parent_company.php'; /* Issue 14: parent company */ ?>
+    <?php include (is_file(__DIR__ . '/_parent_company.php') ? __DIR__ : (is_file(dirname(__DIR__) . '/_parent_company.php') ? dirname(__DIR__) : dirname(__DIR__, 3) . '/first')) . '/_parent_company.php'; /* Parent company */ ?>
     <div class="pl-footer-bottom">
 
         <div class="pl-footer-container">

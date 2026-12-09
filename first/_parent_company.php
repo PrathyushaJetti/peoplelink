@@ -1,5 +1,5 @@
 <?php
-// Issue 14: the parent company (PLT), shown separately from the product (PLC) in every footer.
+// The parent company (PLT), shown separately from the product (PLC) in every footer.
 if (realpath($_SERVER['SCRIPT_FILENAME'] ?? '') === __FILE__) { http_response_code(404); exit; }
 ?>
 <div class="pl-parent-co" aria-label="Parent company">

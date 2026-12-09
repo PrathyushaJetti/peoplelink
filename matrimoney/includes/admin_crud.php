@@ -190,7 +190,7 @@ function pl_admin_handle_post(array $user, array $comm): void {
         case 'activate': case 'deactivate':
             pl_entity_update($E, $id, [$E['active_col'] => $act === 'activate' ? 1 : 0]);
             pl_audit($act, $E['key'], $id, $t, $rc); flash("$t " . ($act === 'activate' ? 'activated' : 'deactivated'));
-            if ($act === 'activate' && $E['key'] === 'package' && ($pk = pl_entity_row($E, $id)) && ($pk['module_key'] ?? '') === 'matrimony') pl_mat_email_offer($pk); // Issue 18
+            if ($act === 'activate' && $E['key'] === 'package' && ($pk = pl_entity_row($E, $id)) && ($pk['module_key'] ?? '') === 'matrimony') pl_mat_email_offer($pk);
             break;
         case 'feature': case 'unfeature':
             pl_entity_update($E, $id, ['is_featured' => $act === 'feature' ? 1 : 0]);
@@ -256,7 +256,7 @@ function pl_admin_save(array $E, int $id, array $user, array $comm): void {
         pl_audit('create', $E['key'], $id, pl_entity_title($E, $cols), $meta['community_id']);
     }
     if ($E['key'] === 'directory') pl_geo_fill($E, $id); // no coordinates entered: look them up from the address
-    if ($E['key'] === 'package' && ($pk = pl_entity_row($E, $id)) && ($pk['module_key'] ?? '') === 'matrimony') pl_mat_email_offer($pk); // Issue 18: offer email
+    if ($E['key'] === 'package' && ($pk = pl_entity_row($E, $id)) && ($pk['module_key'] ?? '') === 'matrimony') pl_mat_email_offer($pk); // Offer email
     if (($E['gallery'] || $E['files']) && !empty($_FILES['gallery']) && pl_files_list(['gallery' => $_FILES['gallery']])) {
         $r = pl_media_add($E, $id, ['gallery' => $_FILES['gallery']], (int)$user['id']);
         if (!empty($r['error'])) { flash('Saved, but: ' . $r['error'], 'error'); pl_go(pl_url(['e' => $E['key'], 'view' => $id])); }

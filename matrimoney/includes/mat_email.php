@@ -1,5 +1,5 @@
 <?php
-/* Issue 18: automatic matrimony emails.
+/* Automatic matrimony emails.
    - Every email goes through pl_mat_email(): eligibility (active profile, valid email, same community), the admin's on/off switches,
      the member's own email settings, then a queue row in mat_email_log. The UNIQUE dedupe_key stops duplicates.
    - The queue is sent after the page has been delivered (shutdown), a few emails per request, and by cron-mat-email.php when a cron job is set.

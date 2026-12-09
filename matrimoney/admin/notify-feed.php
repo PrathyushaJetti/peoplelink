@@ -1,5 +1,5 @@
 <?php
-// Issue 21: the admin bell. Admins only (require_login sends members away).
+// The admin bell. Admins only (require_login sends members away).
 //   GET  ?after=ID         -> {unread, items[latest 15], newest}   (polled every 20 seconds by assets/app.js)
 //   GET  ?go=ID            -> marks it read and opens the record
 //   POST action=read|unread&id=ID, action=read_all  (CSRF)

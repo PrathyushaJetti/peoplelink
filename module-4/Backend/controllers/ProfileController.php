@@ -104,7 +104,7 @@ pl_action('report_profile', function ($x) {
     if (scalar("SELECT COUNT(*) FROM matrimony_reports WHERE reported_profile_id=? AND reporter_user_id=? AND status='open'", [$pid, $x['uid']])) return mat_err('You have already reported this profile. Our team is reviewing it.', 'ALREADY_REPORTED', 409);
     $text = mb_substr($reason . ($details !== '' ? ' — ' . $details : ''), 0, 255);
     db()->prepare('INSERT INTO matrimony_reports (community_id, reported_profile_id, reporter_name, reporter_user_id, reason) VALUES (?,?,?,?,?)')->execute([$x['cid'], $pid, $x['user']['name'], $x['uid'], $text]);
-    admin_notify('complaint', 'Matrimony profile reported', $x['user']['name'] . ' reported profile #' . $pid . '.', 'matrimony/reports-profiles.php', (int)$x['cid'], 'matrimony_reports', (int)db()->lastInsertId()); // Issue 21
+    admin_notify('complaint', 'Matrimony profile reported', $x['user']['name'] . ' reported profile #' . $pid . '.', 'matrimony/reports-profiles.php', (int)$x['cid'], 'matrimony_reports', (int)db()->lastInsertId());
     if (!empty($_POST['also_block'])) pl_block_profile($x['uid'], $x['cid'], $pid, true);
     return ['message' => 'Report submitted. Our team will review it.' . (!empty($_POST['also_block']) ? ' The profile is also blocked.' : '')];
 });

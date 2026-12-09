@@ -1,5 +1,5 @@
 <?php
-// Issue 20: SMS delivery reports (DLR) from the SMS provider. URL (with its key) is shown in Admin > Settings > Payments & SMS Setup.
+// SMS delivery reports (DLR) from the SMS provider. URL (with its key) is shown in Admin > Settings > Payments & SMS Setup.
 // Accepts JSON or form / query values; matches the message by the provider's message / request id and stores the delivery status.
 require_once __DIR__ . '/includes/bridge.php';
 header('Content-Type: application/json');

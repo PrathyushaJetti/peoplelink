@@ -229,7 +229,7 @@ body.receipt{display:grid;place-items:center;padding:30px 16px}.rc{background:#f
   .rt.many .actions.compact .btn{justify-content:center}
 }
 
-/* Issue 21: admin notification bell */
+/* Admin notification bell */
 .top-r{display:flex;align-items:center;gap:14px;flex:none}
 .bell{position:relative}
 .bell-btn{position:relative;width:40px;height:40px;border-radius:12px;border:1px solid var(--line);background:#fff;color:var(--navy);display:grid;place-items:center;cursor:pointer;font-size:1.05rem;transition:background .2s,transform .2s}

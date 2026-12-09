@@ -1,5 +1,5 @@
 <?php
-// Issue 18: delivery log of the automatic matrimony emails, the admin on/off switches, preview and resend.
+// Delivery log of the automatic matrimony emails, the admin on/off switches, preview and resend.
 $GLOBALS['ROOT'] = '../';
 require_once __DIR__ . '/../includes/auth.php'; require_once __DIR__ . '/../includes/layout.php';
 [$user, $comm] = require_login(); $cid = (int)$comm['id'];

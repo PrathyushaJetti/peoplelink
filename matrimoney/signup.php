@@ -13,7 +13,7 @@ foreach ([['members', 'sub_community'], ['matrimony_profiles', 'sub_community']]
 }
 $suSubs = array_map(fn($a) => array_values($a), $suSubs);
 $suPick = (int)($_POST['community_id'] ?? 0) ?: (int)(current_community()['id'] ?? 0);
-// Issue 11: "Join the [Community] Family" - the community picked on the Join the Community page (?c=slug) is selected automatically
+// "Join the [Community] Family" - the community picked on the Join the Community page (?c=slug) is selected automatically
 $suJoinSlug = trim((string)($_POST['c'] ?? $_GET['c'] ?? ''));
 $suJoin = $suJoinSlug !== '' ? (rows('SELECT id, name, slug, about, icon, icon_image FROM communities WHERE is_active=1 AND slug=? LIMIT 1', [$suJoinSlug])[0] ?? null) : null;
 if ($suJoin) { $suPick = (int)$suJoin['id']; if ($_SERVER['REQUEST_METHOD'] === 'POST') $_POST['community_id'] = $suJoin['id']; }
@@ -21,7 +21,7 @@ $suIntro = $suJoin ? trim(preg_replace('/\s+/', ' ', (string)$suJoin['about'])) 
 if ($suIntro !== '' && mb_strlen($suIntro) > 170) $suIntro = rtrim(mb_substr($suIntro, 0, 170)) . '…';
 if ($suJoin && $suIntro === '') $suIntro = 'Connect with families, members, opportunities and services of the ' . $suJoin['name'] . ' community on PeopleLink.';
 $suChange = FRONTEND_URL . 'community-page.php?join=1';
-$suOtp = pl_signup_otp_required(); // Issue 20: the mobile number is verified with an SMS OTP before the account is made
+$suOtp = pl_signup_otp_required(); // The mobile number is verified with an SMS OTP before the account is made
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_check();
     $name = trim($_POST['name'] ?? ''); $email = strtolower(trim($_POST['email'] ?? ''));
@@ -44,7 +44,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 ->execute([$name, $email, $phone, password_hash($pw, PASSWORD_DEFAULT), SIGNUP_ROLE, $isMember ? (int)$suComm['id'] : null, json_encode($suSub !== '' ? ['sub_community' => $suSub] : [], JSON_UNESCAPED_UNICODE)]);
             $newId = (int)db()->lastInsertId();
             if ($isMember) pl_reg_fee_mark_new($newId); // registration completes after the one-time fee
-            admin_notify('user', 'New user registration', $name . ' (' . $email . ') joined the ' . $suComm['name'] . ' community.', 'admin/users.php?view=' . $newId, (int)$suComm['id'], 'users', $newId); // Issue 21
+            admin_notify('user', 'New user registration', $name . ' (' . $email . ') joined the ' . $suComm['name'] . ' community.', 'admin/users.php?view=' . $newId, (int)$suComm['id'], 'users', $newId);
             if ($suSub !== '') pl_master_learn(['sub_community' => $suSub], (int)$suComm['id'], $newId); // reused by the next member
             pl_session_login(['id' => $newId, 'role' => SIGNUP_ROLE]);
             if ($isMember) $_SESSION['community_slug'] = $suComm['slug'];
@@ -130,7 +130,7 @@ $pageTitle = $suJoin ? 'Join the ' . $suJoin['name'] . ' Family' : 'Sign up'; in
     f.sub_community.placeholder = f.community_id.value ? (list.length ? 'Type or choose your sub-community' : 'Type your sub-community') : 'Select your community first';
   }
   if (f.community_id.tagName === 'SELECT') f.community_id.addEventListener('change', fillSubs); fillSubs();
-  // Issue 20: Send OTP / Resend OTP (30 s wait), 10-minute validity
+  // Send OTP / Resend OTP (30 s wait), 10-minute validity
   var send = document.getElementById('suOtpSend'); if (!send) return;
   var box = document.getElementById('suOtpBox'), om = document.getElementById('suOtpMsg'), timer = null;
   var api = <?= json_encode(DASHBOARD_URL . 'api.php') ?>, csrf = <?= json_encode(csrf_token()) ?>;

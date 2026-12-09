@@ -1,5 +1,5 @@
 <?php
-// Brand block for every site header: the PRODUCT - PeopleLink Communities (PLC) - with its logo and domain (Issues 13, 14).
+// Brand block for every site header: the PRODUCT - PeopleLink Communities (PLC) - with its logo and domain.
 // The parent company (PeopleLink Technologies Private Limited, PLT) is shown separately in the footer (_parent_company.php).
 // Used inside <a class="pl-logo"> in all headers, so the branding is the same on every page.
 if (realpath($_SERVER['SCRIPT_FILENAME'] ?? '') === __FILE__) { http_response_code(404); exit; }
@@ -38,7 +38,7 @@ if (realpath($_SERVER['SCRIPT_FILENAME'] ?? '') === __FILE__) { http_response_co
 }
 @media (max-width: 380px) { .pl-logo { gap: 7px; } .pl-logo .pl-brand-mark { height: 40px; } .pl-brand-name { font-size: 15px; } .pl-brand-ltd { font-size: 7.5px; letter-spacing: .08em; } .pl-brand-domain { font-size: 9.5px; } }
 
-/* Issue 15: the header (logo, name, menu) stays fixed at the top while scrolling.
+/* The header (logo, name, menu) stays fixed at the top while scrolling.
    position:sticky keeps the header's own space in the page, so it never covers content.
    The thin top bar scrolls away (the script below sets top = -topbar height); the logo + menu row stays. */
 .pl-header { position: sticky !important; top: 0; z-index: 9999; background: #fff; transition: box-shadow .25s ease; }

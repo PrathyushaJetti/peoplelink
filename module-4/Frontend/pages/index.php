@@ -91,7 +91,7 @@ $mhRegister = !$user ? DASHBOARD_URL . 'signup.php?next=' . urlencode(MAT_URL . 
   <?php endif; ?>
 </div>
 
-<?php /* Issue 19: matchmaking promise band. Matrimony shows only matchmaking; the founder is on the main About Us page (first/about.php). */ ?>
+<?php /* Matchmaking promise band. Matrimony shows only matchmaking; the founder is on the main About Us page (first/about.php). */ ?>
 <section class="mx-begin">
   <div class="mat-wrap mx-begin-in">
     <div class="mx-begin-copy">

@@ -7,7 +7,7 @@ pl_action('send_interest', function ($x) use ($__send) {
     if (empty($r['error'])) {
         $me = pl_my_profile($x['uid'], $x['cid']);
         mat_notify((int)($_POST['profile_id'] ?? 0), $x['cid'], 'New interest received', $me['full_name'] . ' (' . $me['profile_code'] . ') is interested in your profile.', 'matrimony_new_interest', (int)$me['id']);
-        // Issue 18: both sent an interest to each other = mutual match, emailed to both
+        // Both sent an interest to each other = mutual match, emailed to both
         $to = (int)($_POST['profile_id'] ?? 0);
         if (scalar("SELECT COUNT(*) FROM matrimony_interests WHERE sender_id=? AND receiver_id=? AND status IN ('sent','accepted')", [$to, (int)$me['id']])) {
             pl_mat_email_mutual((int)$me['id'], $to); pl_mat_email_mutual($to, (int)$me['id']);

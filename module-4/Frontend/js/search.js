@@ -38,7 +38,7 @@
   function mark() {
     $$("input, select", form).forEach((el) => el.classList.toggle("is-set", String(el.value).trim() !== ""));
     sort.classList.toggle("is-set", sort.value !== "recent");
-    // Issue 16: a section with a filter in use stays open and shows a green dot
+    // A section with a filter in use stays open and shows a green dot
     $$(".mat-more", form).forEach((d) => { const on = $$("input, select", d).some((el) => String(el.value).trim() !== ""); d.classList.toggle("has-set", on); if (on) d.open = true; });
   }
   // State > District > Mandal > Village: a new upper level empties the levels below it

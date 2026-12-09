@@ -1,5 +1,5 @@
 <?php
-/* Module 4 - Matrimony settings. Database credentials are NOT here: they come from matrimoney/config.php. */
+/* Matrimony settings. Database credentials are NOT here: they come from matrimoney/config.php. */
 
 const MAT_MODULE   = 'matrimony';   // module_key used in packages / transactions / user_packages
 const MAT_MIN_AGE  = 18;

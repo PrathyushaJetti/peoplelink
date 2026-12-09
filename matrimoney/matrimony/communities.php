@@ -30,14 +30,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $v = [mb_substr($name, 0, 80), $slug, !empty($_POST['is_active']) ? 1 : 0, (int)($_POST['sort_order'] ?? 0),
               trim($_POST['about'] ?? ''), trim($_POST['intro'] ?? ''), trim($_POST['history'] ?? '')];
         $cols = ['name', 'slug', 'is_active', 'sort_order', 'about', 'intro', 'history'];
-        // Issue 12: the community's own values, culture, festivals and activities
+        // The community's own values, culture, festivals and activities
         foreach (['values_text', 'culture', 'festivals', 'activities'] as $tc) { $cols[] = $tc; $v[] = trim((string)($_POST[$tc] ?? '')); }
         // Community Home configuration (content itself comes live from the modules by community_id)
         $order = [];
         foreach (array_keys(PL_HOME_MODULES) as $mk) if (!empty($_POST['hm_on'][$mk])) $order[$mk] = (int)($_POST['hm_order'][$mk] ?? 0);
         asort($order);
         array_push($cols, 'welcome_text', 'home_modules'); array_push($v, trim($_POST['welcome_text'] ?? ''), implode(',', array_keys($order)));
-        // community icon (Issue 6): one of the Font Awesome icons, or an uploaded image that replaces it
+        // community icon: one of the Font Awesome icons, or an uploaded image that replaces it
         $icon = (string)($_POST['icon'] ?? '');
         $cols[] = 'icon'; $v[] = in_array($icon, pl_comm_icon_choices(), true) ? $icon : null;
         $old = $id ? (rows('SELECT banner, about_banner, icon_image, history_image, culture_image, gallery FROM communities WHERE id=?', [$id])[0] ?? []) : [];

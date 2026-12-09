@@ -1,4 +1,4 @@
-/* Issue 16: advanced filter panel (first/_filters.php) - PeopleLink theme: blue #1261a8 / navy #073b70 / green #42b72a */
+/* Advanced filter panel (first/_filters.php) - PeopleLink theme: blue #1261a8 / navy #073b70 / green #42b72a */
 .plf, .plf * { box-sizing: border-box; }
 .plf { font-family: Inter, system-ui, -apple-system, "Segoe UI", sans-serif; color: #092B4C; background: #fff; border: 1px solid #dbe7f1; border-radius: 20px; box-shadow: 0 14px 36px rgba(9, 43, 76, .07); }
 .plf-form { display: flex; flex-direction: column; margin: 0; }

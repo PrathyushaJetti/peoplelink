@@ -14,7 +14,7 @@ const PL_OTP_MAX_TRIES = 5;
 const PL_OTP_RESEND_SECONDS = 30;
 
 /* SMS is available once the provider URL is set in config.php (SMS_API_URL) */
-function pl_otp_sms_ready(): bool { return pl_sms_ready(); } // Issue 20: Airtel DLT / SMS settings (includes/integrations.php)
+function pl_otp_sms_ready(): bool { return pl_sms_ready(); } // Airtel DLT / SMS settings (includes/integrations.php)
 
 /* 'email' + address or 'mobile' + 10-digit number -> ['user'=>row|null] or ['error'=>...] */
 function pl_otp_find_user(string $type, string $value): array {

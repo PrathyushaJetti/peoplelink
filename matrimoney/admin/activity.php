@@ -1,5 +1,5 @@
 <?php
-// Issue 21: full history of the admin bell notifications, with filters and read/unread per admin.
+// Full history of the admin bell notifications, with filters and read/unread per admin.
 require __DIR__ . '/_boot.php';
 $aid = (int)$user['id'];
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {

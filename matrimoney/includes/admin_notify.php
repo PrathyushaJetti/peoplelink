@@ -1,5 +1,5 @@
 <?php
-/* Issue 21: admin notifications - every important member activity on the website creates one row here.
+/* Admin notifications - every important member activity on the website creates one row here.
    Shown by the bell at the top right of every admin page (admin/notify-feed.php gives the live count and list),
    and in the full history (admin/activity.php). Read / unread is kept per admin. Loaded from bridge.php. */
 if (realpath($_SERVER['SCRIPT_FILENAME'] ?? '') === __FILE__) { http_response_code(404); exit; }

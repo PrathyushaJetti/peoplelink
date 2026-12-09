@@ -1,5 +1,5 @@
 <?php
-// Issue 20: Payments & SMS Setup - Razorpay keys, UPI QR, settlement account, Airtel DLT SMS (entity, sender, templates), with test buttons.
+// Payments & SMS Setup - Razorpay keys, UPI QR, settlement account, Airtel DLT SMS (entity, sender, templates), with test buttons.
 // Secrets are write-only: the page shows only whether they are saved. A value set in config.php wins and cannot be changed here.
 require __DIR__ . '/_boot.php';
 require_once __DIR__ . '/../includes/payments.php';

@@ -53,7 +53,7 @@ function pl_comm_icon_css(): string {
         . '.pl-ci i{font-family:"Font Awesome 6 Free"!important;font-weight:900!important;font-style:normal!important;line-height:1}.pl-ci img{width:100%;height:100%;object-fit:cover;background:#fff}.pl-ci.sm{width:36px;height:36px;border-radius:11px;font-size:16px}.pl-ci.xs{width:28px;height:28px;border-radius:9px;font-size:13px;box-shadow:none}</style>';
 }
 
-/* ---------- Issue 12: every community's own look ---------- */
+/* ---------- Every community's own look ---------- */
 
 /* the community's uploaded gallery photos (Admin -> Communities), newest first */
 function pl_comm_gallery(array $c): array {

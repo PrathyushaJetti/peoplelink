@@ -200,7 +200,7 @@ function render_header(string $title, string $active, array $user, array $commun
     <div class="top-l"><button class="menu-btn" id="menuBtn" aria-label="Menu"><?= icon('fa-bars') ?></button>
       <div><h2><?= e($title) ?></h2><div class="crumb"><?= e($community['name']) ?> › <?= e(str_replace('/', ' › ', $active ?: $title)) ?></div></div></div>
     <div class="top-r">
-    <?php $anUnread = function_exists('pl_an_unread') ? (function () use ($user) { try { return pl_an_unread((int)$user['id']); } catch (Throwable $e) { return 0; } })() : 0; /* Issue 21: notification bell */ ?>
+    <?php $anUnread = function_exists('pl_an_unread') ? (function () use ($user) { try { return pl_an_unread((int)$user['id']); } catch (Throwable $e) { return 0; } })() : 0; /* Notification bell */ ?>
     <div class="bell" id="plBell" data-feed="<?= e($root . 'admin/notify-feed.php') ?>" data-all="<?= e($root . 'admin/activity.php') ?>" data-csrf="<?= e(csrf_token()) ?>">
       <button type="button" class="bell-btn" aria-label="Notifications<?= $anUnread ? ' (' . (int)$anUnread . ' unread)' : '' ?>" aria-haspopup="true" aria-expanded="false"><?= icon('fa-bell') ?><span class="bell-n"<?= $anUnread ? '' : ' hidden' ?>><?= $anUnread > 99 ? '99+' : (int)$anUnread ?></span></button>
       <div class="bell-panel" hidden role="dialog" aria-label="Notifications">

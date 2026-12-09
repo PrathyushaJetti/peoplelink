@@ -1,5 +1,5 @@
 <?php
-/* Issue 16: advanced filters, shared by every search (community members, matrimony, directory, jobs, marketplace).
+/* Advanced filters, shared by every search (community members, matrimony, directory, jobs, marketplace).
    A module describes its filters once as  key => [mode, SQL expression(s)]  and pl_flt_sql() turns the submitted
    values into a safe WHERE part (always bound parameters, never pasted values).
    Modes:

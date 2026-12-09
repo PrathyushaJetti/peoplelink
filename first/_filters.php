@@ -1,5 +1,5 @@
 <?php
-/* Issue 16: one advanced filter panel for every search page (Community Members, Directory, Marketplace, Jobs ...).
+/* One advanced filter panel for every search page (Community Members, Directory, Marketplace, Jobs ...).
    A page lists its filter groups by key; the labels, input types and fixed choices come from plf_def() below,
    the suggestions come from the central master data (first/js/pl-master.js, values the admin manages in Master Data),
    and the SQL comes from matrimoney/includes/filters.php. Apply Filters / Clear Filters / Reset, the number of

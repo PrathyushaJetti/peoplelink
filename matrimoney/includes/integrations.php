@@ -1,5 +1,5 @@
 <?php
-/* Issue 20: credentials for Razorpay and SMS (Airtel DLT), the SMS engine with its delivery log, and mobile OTP for registration.
+/* Credentials for Razorpay and SMS (Airtel DLT), the SMS engine with its delivery log, and mobile OTP for registration.
    Credentials: a value filled in config.php wins; otherwise the one saved in Admin > Settings > Payments & SMS Setup (settings table, keys int_*).
    Secrets are never printed back on any page. Loaded from bridge.php. */
 if (realpath($_SERVER['SCRIPT_FILENAME'] ?? '') === __FILE__) { http_response_code(404); exit; }

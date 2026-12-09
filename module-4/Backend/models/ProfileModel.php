@@ -51,7 +51,7 @@ function mat_log_visit(int $viewerProfileId, int $profileId): void {
     if ($viewerProfileId === $profileId) return;
     db()->prepare('INSERT INTO matrimony_profile_views (viewer_profile_id, profile_id, viewed_on, view_count) VALUES (?,?,CURDATE(),1)
         ON DUPLICATE KEY UPDATE view_count=view_count+1, last_viewed_at=NOW()')->execute([$viewerProfileId, $profileId]);
-    if (function_exists('pl_mat_email_viewed')) try { pl_mat_email_viewed($profileId, $viewerProfileId); } catch (Throwable $e) { error_log('PL mat email: ' . $e->getMessage()); } // Issue 18
+    if (function_exists('pl_mat_email_viewed')) try { pl_mat_email_viewed($profileId, $viewerProfileId); } catch (Throwable $e) { error_log('PL mat email: ' . $e->getMessage()); }
 }
 
 function mat_visitors(int $profileId): array {

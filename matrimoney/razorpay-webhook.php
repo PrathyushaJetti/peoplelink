@@ -13,7 +13,7 @@ $ev = json_decode($body, true) ?: [];
 $payment = $ev['payload']['payment']['entity'] ?? null;
 $orderId = $payment['order_id'] ?? ($ev['payload']['order']['entity']['id'] ?? null);
 $t = $orderId ? (rows('SELECT * FROM transactions WHERE razorpay_order_id=?', [$orderId])[0] ?? null) : null;
-// Issue 20: UPI QR payments have no order; the QR code (or its notes) tells the transaction
+// UPI QR payments have no order; the QR code (or its notes) tells the transaction
 $qr = $ev['payload']['qr_code']['entity'] ?? null;
 if (!$t && ($qr || $payment)) {
     $qrId = $qr['id'] ?? ($payment['qr_code_id'] ?? null);

@@ -1,5 +1,5 @@
 <?php
-/* Module 4 - Matrimony backend. Loaded by matrimoney/includes/ext/matrimony.php, so every action is served by the shared
+/* Matrimony backend. Loaded by matrimoney/includes/ext/matrimony.php, so every action is served by the shared
    router matrimoney/api.php (same session, CSRF, community lock and response format as the rest of PeopleLink). */
 
 require_once __DIR__ . '/config/matrimony.php';

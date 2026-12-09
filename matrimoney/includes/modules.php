@@ -754,14 +754,14 @@ function pl_entity_insert(array $E, array $cols, array $meta): int {
     db()->prepare("INSERT INTO {$E['table']} (" . implode(',', array_keys($cols)) . ') VALUES (' . implode(',', array_fill(0, count($cols), '?')) . ')')->execute(array_values($cols));
     $id = (int)db()->lastInsertId();
     if ($E['code']) db()->prepare("UPDATE {$E['table']} SET {$E['code'][0]}=? WHERE id=?")->execute([$E['code'][1] . (1000 + $id), $id]);
-    if (function_exists('pl_an_entity_insert')) pl_an_entity_insert($E, $id, $cols); // Issue 21
+    if (function_exists('pl_an_entity_insert')) pl_an_entity_insert($E, $id, $cols);
     return $id;
 }
 
 function pl_entity_update(array $E, int $id, array $cols): void {
     if (!$cols) return;
     db()->prepare("UPDATE {$E['table']} SET " . implode(',', array_map(fn($k) => "$k=?", array_keys($cols))) . ' WHERE id=?')->execute(array_merge(array_values($cols), [$id]));
-    if (function_exists('pl_an_entity_update')) pl_an_entity_update($E, $id, $cols); // Issue 21
+    if (function_exists('pl_an_entity_update')) pl_an_entity_update($E, $id, $cols);
 }
 
 function pl_entity_delete(array $E, int $id): void {
@@ -982,7 +982,7 @@ function pl_push_users(array $uids, string $title, string $body, array $data = [
 }
 
 function pl_sms(?string $phone, string $msg): bool {
-    // Issue 20: through the DLT template "alert" (includes/integrations.php), logged in sms_log
+    // Through the DLT template "alert" (includes/integrations.php), logged in sms_log
     if (!pl_setting('sms_enabled') || !pl_sms_ready() || pl_phone10($phone) === '' || pl_sms_template('alert')['id'] === '') return false;
     return pl_sms_send((string)$phone, 'alert', [mb_substr($msg, 0, 120)])['ok'];
 }

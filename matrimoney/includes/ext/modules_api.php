@@ -84,7 +84,7 @@ function pl_api_enquiry(array $E, array $x, array $r, string $kind = 'enquiry'):
     db()->prepare('INSERT INTO enquiries (entity, entity_id, community_id, user_id, owner_user_id, kind, name, phone, email, message) VALUES (?,?,?,?,?,?,?,?,?,?)')
         ->execute([$E['table'], $r['id'], $r['community_id'], $x['uid'], $r['user_id'], $kind, mb_substr(trim((string)($_POST['name'] ?? $x['user']['name'])), 0, 120), mb_substr($phone, 0, 30), mb_substr($email, 0, 160), $msg]);
     $t = pl_entity_title($E, $r);
-    admin_notify($kind === 'register' ? 'event' : 'enquiry', $kind === 'register' ? 'New event registration' : 'New enquiry: ' . $E['label'], $x['user']['name'] . ($kind === 'register' ? ' registered for ' : ' sent an enquiry about ') . "“$t”.", 'admin/enquiries.php', $r['community_id'] ? (int)$r['community_id'] : null, 'enquiries', (int)db()->lastInsertId()); // Issue 21
+    admin_notify($kind === 'register' ? 'event' : 'enquiry', $kind === 'register' ? 'New event registration' : 'New enquiry: ' . $E['label'], $x['user']['name'] . ($kind === 'register' ? ' registered for ' : ' sent an enquiry about ') . "“$t”.", 'admin/enquiries.php', $r['community_id'] ? (int)$r['community_id'] : null, 'enquiries', (int)db()->lastInsertId());
     if ($r['user_id']) pl_notify_user((int)$r['user_id'], $r['community_id'] ? (int)$r['community_id'] : null, $kind === 'register' ? 'New event registration' : 'New enquiry',
         $x['user']['name'] . ($kind === 'register' ? ' registered for ' : ' sent an enquiry about ') . "\"$t\".", 'enquiry', $E['table'], (int)$r['id']);
     return ['message' => $kind === 'register' ? 'You are registered.' : 'Your enquiry has been sent.', 'enquiry_id' => (int)db()->lastInsertId()];
@@ -195,7 +195,7 @@ function pl_api_register(string $key): void {
         if (scalar("SELECT COUNT(*) FROM content_reports WHERE entity=? AND entity_id=? AND user_id=? AND status='open'", [$E['table'], $r['id'], $x['uid']])) return ['message' => 'You have already reported this. Our team is reviewing it.'];
         db()->prepare('INSERT INTO content_reports (entity, entity_id, community_id, user_id, reason, details, action_type) VALUES (?,?,?,?,?,?,?)')
             ->execute([$E['table'], $r['id'], $r['community_id'], $x['uid'], $reason, mb_substr(trim((string)($_POST['details'] ?? '')), 0, 2000), ($_POST['type'] ?? '') === 'block' ? 'block' : 'report']);
-        admin_notify('complaint', 'Complaint: ' . $E['label'] . ' reported', $x['user']['name'] . ' reported “' . pl_entity_title($E, $r) . '”: ' . $reason, 'admin/reports.php?tab=reported', $r['community_id'] ? (int)$r['community_id'] : null, 'content_reports', (int)db()->lastInsertId()); // Issue 21
+        admin_notify('complaint', 'Complaint: ' . $E['label'] . ' reported', $x['user']['name'] . ' reported “' . pl_entity_title($E, $r) . '”: ' . $reason, 'admin/reports.php?tab=reported', $r['community_id'] ? (int)$r['community_id'] : null, 'content_reports', (int)db()->lastInsertId());
         return ['message' => 'Report submitted. Our team will review it.'];
     });
 }

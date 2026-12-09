@@ -10,7 +10,7 @@ function mat_notify(int $profileId, int $cid, string $title, string $message, st
     if (str_contains($event, 'interest') && !$prefs['notifyInterests']) $push = false;
     if (str_contains($event, 'contact') && !$prefs['notifyContacts']) $push = false;
     pl_notify_user($uid, $cid, $title, $message, MAT_NOTIFY_TYPE, $event, $relatedProfileId, $push);
-    // Issue 18: the same event also sends an email (the member's email settings decide)
+    // The same event also sends an email (the member's email settings decide)
     try { pl_mat_email_from_notice($profileId, $title, $message, $event, $relatedProfileId); } catch (Throwable $e) { error_log('PL mat email: ' . $e->getMessage()); }
 }
 

@@ -1,4 +1,4 @@
-/* Issue 16: advanced filter panel behaviour (first/_filters.php)
+/* Advanced filter panel behaviour (first/_filters.php)
    - phones/tablets: "Filters" button slides the panel in, backdrop / X / Escape closes it
    - State -> District -> Mandal -> Village: changing a level empties the levels below it
    - empty fields are not sent, so the page address stays short and shareable */

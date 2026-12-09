@@ -21,7 +21,7 @@ $$('.top h2,.crumb,.card-h h3,.auth-card h2,.pick h1,.auth-art h1,.soon h3').for
  const base=.15+Math.min(idx,8)*.09;
  el.innerHTML=el.innerHTML.split(/<br\s*\/?>/i).map((line,n)=>'<span class="mask"><span style="--d:'+(base+n*.14).toFixed(2)+'s">'+line+'</span></span>').join('');
 });
-/* Issue 21: admin notification bell - polls every 20 seconds, no page refresh needed */
+/* Admin notification bell - polls every 20 seconds, no page refresh needed */
 (()=>{const b=$('#plBell');if(!b)return;
  const btn=$('.bell-btn',b),pan=$('.bell-panel',b),list=$('.bell-list',b),cnt=$('.bell-n',b),feed=b.dataset.feed,base0=document.title.replace(/^\(\d+\+?\) /,'');
  let newest=null,busy=false,toasts=null;

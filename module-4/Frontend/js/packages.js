@@ -52,7 +52,7 @@
       modal: { ondismiss: () => { toast("Payment cancelled.", "err"); mine(); } },
     });
     rz.on("payment.failed", (e) => { toast((e.error && e.error.description) || "Payment failed.", "err"); mine(); });
-    // Issue 20: "Scan UPI QR" or online checkout
+    // "Scan UPI QR" or online checkout
     window.PLPay ? PLPay.open(r, { post, checkout: () => rz.open(), color: "#d6336c", onClose: () => mine(),
       onPaid: (v) => { modal("Payment successful", "<p>Your package is active. Transaction ID: <b>" + esc(v.txn_code || "") + "</b></p><div class='mat-actions'><button class='mat-btn' data-close>OK</button></div>"); mine(); } })
       : rz.open();

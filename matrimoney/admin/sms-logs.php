@@ -1,5 +1,5 @@
 <?php
-// Issue 20: OTP & SMS delivery status (sms_log). OTP codes are never stored; numbers are shown masked.
+// OTP & SMS delivery status (sms_log). OTP codes are never stored; numbers are shown masked.
 require __DIR__ . '/_boot.php';
 $st = in_array($_GET['status'] ?? '', ['sent', 'delivered', 'failed', 'undelivered'], true) ? $_GET['status'] : '';
 $pu = isset(PL_SMS_TEMPLATES[$_GET['purpose'] ?? '']) ? $_GET['purpose'] : '';

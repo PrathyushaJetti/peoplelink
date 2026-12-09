@@ -15,7 +15,7 @@
     <div class="pl-navbar">
         <div class="pl-container">
             <a href="<?= $F ?>index.php" class="pl-logo" aria-label="PeopleLink Home">
-                <?php include dirname(__DIR__, 3) . '/first/_brand.php'; /* Issue 13: same brand block as every site header */ ?>
+                <?php include dirname(__DIR__, 3) . '/first/_brand.php'; /* Same brand block as every site header */ ?>
             </a>
 
             <button type="button" class="pl-mobile-toggle" id="plMobileToggle" aria-label="Open navigation" aria-expanded="false">

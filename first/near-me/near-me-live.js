@@ -1,5 +1,5 @@
 /* PeopleLink – Near Me (live). Results come from the backend action nearme_list, which searches the
-   Professional & Business Directory (Module 6) by GPS distance or by city / area / pincode.
+   Professional & Business Directory by GPS distance or by city / area / pincode.
    This script takes over the page controls (capture phase) so the old demo handlers in main.js do not run. */
 (function () {
   "use strict";

@@ -30,7 +30,7 @@ function pl_txn_create(array $user, int $cid, int $packageId, ?string $refEntity
     // no gateway keys yet: say so clearly and do not leave a failed transaction behind
     if (!pl_rzp_ready())
         return ['error' => 'Online payment is not set up yet. Please contact support.', 'code' => 'PAYMENT_NOT_CONFIGURED', '_code' => 503];
-    // Issue 20: no second payment for the same thing a moment later (double tap, two tabs); the one-time registration fee only once
+    // No second payment for the same thing a moment later (double tap, two tabs); the one-time registration fee only once
     if ($pk['module_key'] === 'registration' && function_exists('pl_reg_fee_due') && !pl_reg_fee_due($user))
         return ['error' => 'Your registration fee is already paid.', 'code' => 'ALREADY_PAID', '_code' => 409];
     $recent = rows("SELECT txn_code FROM transactions WHERE user_id=? AND package_id=? AND status='paid' AND paid_at > NOW() - INTERVAL 10 MINUTE AND (ref_entity <=> ?) AND (ref_id <=> ?) LIMIT 1",
@@ -72,7 +72,7 @@ function pl_activate_package(array $t): void {
 }
 
 /* Idempotent: safe to call from the app callback, the webhook and admin reconcile.
-   Issue 20: a second, different captured payment for a transaction that is already paid (e.g. paid by QR and by checkout) is refunded automatically. */
+   A second, different captured payment for a transaction that is already paid (e.g. paid by QR and by checkout) is refunded automatically. */
 function pl_txn_paid(array $t, array $payment, ?string $signature = null): void {
     if (in_array($t['status'], ['paid', 'refunded'], true)) {
         if (!empty($payment['id']) && $payment['id'] !== $t['razorpay_payment_id'] && ($payment['status'] ?? '') === 'captured') pl_txn_refund_duplicate($t, $payment);
@@ -83,7 +83,7 @@ function pl_txn_paid(array $t, array $payment, ?string $signature = null): void 
     $t = pl_txn((int)$t['id']);
     pl_activate_package($t);
     pl_audit('payment:paid', null, (int)$t['id'], $t['txn_code'] . ' ' . $t['amount'], $t['community_id'] ? (int)$t['community_id'] : null);
-    admin_notify('payment', 'Payment received: ₹' . number_format((float)$t['amount'], 2), pl_an_user_name((int)$t['user_id']) . ' paid for ' . $t['package_name'] . ' (' . (PL_PACKAGE_MODULES[$t['module_key']] ?? $t['module_key']) . ') · ' . $t['txn_code'] . ($t['method'] ? ' · ' . strtoupper(str_replace('_', ' ', $t['method'])) : '') . '.', 'admin/transactions.php?view=' . (int)$t['id'], $t['community_id'] ? (int)$t['community_id'] : null, 'transactions', (int)$t['id']); // Issue 21
+    admin_notify('payment', 'Payment received: ₹' . number_format((float)$t['amount'], 2), pl_an_user_name((int)$t['user_id']) . ' paid for ' . $t['package_name'] . ' (' . (PL_PACKAGE_MODULES[$t['module_key']] ?? $t['module_key']) . ') · ' . $t['txn_code'] . ($t['method'] ? ' · ' . strtoupper(str_replace('_', ' ', $t['method'])) : '') . '.', 'admin/transactions.php?view=' . (int)$t['id'], $t['community_id'] ? (int)$t['community_id'] : null, 'transactions', (int)$t['id']);
     pl_notify_user((int)$t['user_id'], $t['community_id'] ? (int)$t['community_id'] : null, 'Payment successful', 'Your payment of ₹' . number_format((float)$t['amount'], 2) . ' for ' . $t['package_name'] . ' is confirmed. Receipt: ' . $t['txn_code'], 'payment', 'transactions', (int)$t['id']);
     if ($t['razorpay_qr_id'] ?? null) pl_qr_close($t); // paid: the QR cannot be paid a second time
     // payment SMS (only when its DLT template ID is saved)
@@ -91,20 +91,20 @@ function pl_txn_paid(array $t, array $payment, ?string $signature = null): void 
         try { pl_sms_send($ph, 'payment', [number_format((float)$t['amount'], 2, '.', ''), mb_substr((string)$t['package_name'], 0, 30), $t['txn_code']], (int)$t['user_id']); } catch (Throwable $e) { error_log('PL pay sms: ' . $e->getMessage()); }
 }
 
-/* Issue 20: the same transaction was paid twice: refund the extra payment in full and record it (once per payment) */
+/* The same transaction was paid twice: refund the extra payment in full and record it (once per payment) */
 function pl_txn_refund_duplicate(array $t, array $payment): void {
     if (scalar("SELECT COUNT(*) FROM audit_log WHERE action='payment:duplicate_refund' AND entity_id=? AND details LIKE ?", [(int)$t['id'], $payment['id'] . ' refunded%'])) return;
     if (($payment['amount_refunded'] ?? 0) >= ($payment['amount'] ?? 1)) return; // already refunded at Razorpay
     [$http, $r] = pl_rzp('POST', 'payments/' . rawurlencode($payment['id']) . '/refund', ['amount' => (int)$payment['amount'], 'notes' => ['reason' => 'Duplicate payment for ' . $t['txn_code']]]);
     $ok = $http === 200;
-    admin_notify('payment', $ok ? 'Duplicate payment refunded automatically' : 'Duplicate payment — refund FAILED, please refund manually', $t['txn_code'] . ': extra payment ' . $payment['id'] . ' of ₹' . number_format($payment['amount'] / 100, 2) . '.', 'admin/transactions.php?view=' . (int)$t['id'], $t['community_id'] ? (int)$t['community_id'] : null, 'transactions', (int)$t['id'], 1); // Issue 21
+    admin_notify('payment', $ok ? 'Duplicate payment refunded automatically' : 'Duplicate payment — refund FAILED, please refund manually', $t['txn_code'] . ': extra payment ' . $payment['id'] . ' of ₹' . number_format($payment['amount'] / 100, 2) . '.', 'admin/transactions.php?view=' . (int)$t['id'], $t['community_id'] ? (int)$t['community_id'] : null, 'transactions', (int)$t['id'], 1);
     pl_audit('payment:duplicate_refund', null, (int)$t['id'], $payment['id'] . ($ok ? ' refunded ' : ' REFUND FAILED ') . ($payment['amount'] / 100) . ($ok ? '' : ': ' . ($r['error']['description'] ?? 'error')), $t['community_id'] ? (int)$t['community_id'] : null);
     pl_notify_user((int)$t['user_id'], $t['community_id'] ? (int)$t['community_id'] : null, $ok ? 'Duplicate payment refunded' : 'Duplicate payment received',
         $ok ? 'You paid twice for ' . $t['package_name'] . '. The extra ₹' . number_format($payment['amount'] / 100, 2) . ' has been refunded and will reach your account in 5-7 working days.'
             : 'You paid twice for ' . $t['package_name'] . '. Our team will refund the extra payment. Reference: ' . $payment['id'], 'payment', 'transactions', (int)$t['id']);
 }
 
-/* ---------- Issue 20: UPI QR (Razorpay QR Codes: Google Pay, PhonePe, Paytm, BHIM, any UPI app) ---------- */
+/* ---------- UPI QR (Razorpay QR Codes: Google Pay, PhonePe, Paytm, BHIM, any UPI app) ---------- */
 
 function pl_qr_enabled(): bool { return pl_rzp_ready() && (bool)pl_setting('upi_qr_enabled'); }
 

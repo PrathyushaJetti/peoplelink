@@ -20,7 +20,7 @@ const PL_MASTER_FIELDS = [
     'state' => ['State', null], 'district' => ['District', 'state'], 'mandal' => ['Mandal', 'district'], 'village' => ['Village', 'mandal'],
     'city' => ['City / Town', null], 'sub_community' => ['Sub-community / Sub-caste', 'community'], 'gothram' => ['Gothram', null], 'native_place' => ['Native place', null],
     'qualification' => ['Qualification / Degree / Course', null], 'occupation' => ['Occupation / Profession', null], 'designation' => ['Designation', null], 'company' => ['Company / Business', null],
-    // Issue 16 (advanced filters): more central lists
+    // More central lists
     'country' => ['Country', null], 'specialization' => ['Specialization', null], 'industry' => ['Industry', null],
 ];
 /* form field names (any module) -> master field */
@@ -151,7 +151,7 @@ function pl_master_import(): array {
     return ['imported' => $n, 'total' => (int)scalar('SELECT COUNT(*) FROM master_values')];
 }
 
-/* Issue 16: starting values for Country and Industry (admins can add, rename, hide and merge them in Master Data) */
+/* Starting values for Country and Industry (admins can add, rename, hide and merge them in Master Data) */
 const PL_MASTER_START = [
     'country' => ['India', 'United States', 'United Kingdom', 'Canada', 'Australia', 'United Arab Emirates', 'Saudi Arabia', 'Qatar', 'Kuwait', 'Oman', 'Bahrain', 'Singapore', 'Malaysia', 'Germany', 'New Zealand', 'Ireland', 'Netherlands', 'France', 'Japan', 'South Africa'],
     'industry' => ['Information Technology', 'Software & IT Services', 'Banking & Finance', 'Insurance', 'Healthcare & Hospitals', 'Pharmaceuticals', 'Education & Training', 'Government & Public Sector', 'Defence & Police', 'Agriculture & Farming', 'Manufacturing', 'Construction & Real Estate', 'Engineering', 'Automobile', 'Retail & Trading', 'Textiles & Garments', 'Transport & Logistics', 'Hospitality & Tourism', 'Media & Entertainment', 'Telecom', 'Legal Services', 'Consulting', 'Food & Beverages', 'Energy & Power', 'Non-profit & Social Work', 'Self Business', 'Other Services'],

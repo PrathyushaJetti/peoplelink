@@ -289,7 +289,7 @@ document.addEventListener("DOMContentLoaded", function () {
                 modal: { ondismiss: function () { setBusy(false); } }
             });
             rz.on("payment.failed", function (e) { alert((e && e.error && e.error.description) || "Payment failed. Please try again."); });
-            // Issue 20: "Scan UPI QR" or online checkout
+            // "Scan UPI QR" or online checkout
             if (window.PLPay) PLPay.open(order, { post: PL.post, checkout: function () { rz.open(); },
                 onPaid: function (v) {
                     const today = new Date(); const exp = new Date(); exp.setDate(exp.getDate() + Number(selectedPackage.validity || 0));

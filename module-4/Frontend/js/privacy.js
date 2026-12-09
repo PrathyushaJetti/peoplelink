@@ -6,7 +6,7 @@
     if (form.profile_visibility.value !== "visible" && !(await Mat.ask("Hide your profile from search?", "Yes, hide it", true))) return;
     report(await busy(e.submitter, () => post("matrimony_privacy_save", new FormData(form))));
   });
-  // Issue 18: the email kinds show only while "Send me matrimony emails" is on
+  // The email kinds show only while "Send me matrimony emails" is on
   const allMail = form.querySelector("[name=email_all]"), mailList = form.querySelector(".mat-email-list");
   if (allMail && mailList) allMail.addEventListener("change", () => { mailList.hidden = !allMail.checked; });
   async function blocked() {

@@ -14,7 +14,7 @@ $lockedGender = $me && $me['gender'];
   <div class="mat-grid2">
     <aside class="mat-panel mat-filters closed" id="filterPanel">
       <h2><i class="fa-solid fa-sliders"></i> Filters</h2>
-      <form id="filterForm" class="mat-form" novalidate data-plm-filter><?php /* Issue 16: suggestions come from the central lists, filters never add values */ ?>
+      <form id="filterForm" class="mat-form" novalidate data-plm-filter><?php /* Suggestions come from the central lists, filters never add values */ ?>
         <div class="mat-f"><label for="fq">Name or profile ID</label><input id="fq" name="q" placeholder="e.g. PL-MAT-1007"></div>
         <?php if (!$lockedGender): ?>
         <div class="mat-f"><label for="fg">Looking for</label><select id="fg" name="gender"><option value="">Bride or groom</option><option value="Female">Bride</option><option value="Male">Groom</option></select></div>

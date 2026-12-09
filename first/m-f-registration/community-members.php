@@ -1,5 +1,5 @@
 <?php
-// PeopleLink - Community Members search (Issue 16): find members of your community with advanced filters
+// PeopleLink - Community Members search: find members of your community with advanced filters
 // (name, surname, gender, age, sub-caste, gothram, State > District > Mandal > Village, education, work, registration date ...).
 // Only members of the same community; each member's privacy settings decide what is shown.
 require_once dirname(__DIR__) . '/_web.php';
@@ -19,7 +19,7 @@ $cmQ = trim((string)($_GET['q'] ?? ''));
 $cmSort = in_array($_GET['sort'] ?? '', ['recent', 'oldest'], true) ? $_GET['sort'] : 'recent';
 $cmPage = max(1, (int)($_GET['page'] ?? 1));
 
-// visible profiles: 'public' and 'members' (same community, logged in); the filters of Issue 16 on top
+// visible profiles: 'public' and 'members' (same community, logged in); the advanced filters on top
 $cmArgs = [];
 $cmWhere = "COALESCE(t.profile_visibility, 'members') IN ('public','members')" . pl_flt_sql(pl_flt_members(), $_GET, $cmArgs);
 if ($cmQ !== '') { // name, city or occupation (never phone / email: they are private)

@@ -19,7 +19,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $nm = rows('SELECT full_name FROM matrimony_profiles WHERE id=?', [$id])[0]['full_name'];
                 notify($cid, $act === 'approve' ? 'Profile approved' : 'Profile needs changes', $nm . ($act === 'approve' ? ' — your matrimony profile is now live.' : ' — your matrimony profile was not approved. Please update and resubmit.'), 'approval', 'profile:' . $id);
             }
-            if ($act === 'approve') pl_mat_email_approved($id); // Issue 18: email the member + matching / new-profile emails to the community
+            if ($act === 'approve') pl_mat_email_approved($id); // Email the member + matching / new-profile emails to the community
             flash('Profile ' . ['approve'=>'approved','reject'=>'rejected','activate'=>'activated','deactivate'=>'deactivated'][$act]);
         }
     }

@@ -1,5 +1,5 @@
 <?php
-// Issue 18: unsubscribe link in every matrimony email (no login needed; the signed link is the proof).
+// Unsubscribe link in every matrimony email (no login needed; the signed link is the proof).
 // GET shows a confirm button; POST turns the email kind (or all matrimony emails) off. Mail apps send a one-click POST.
 require_once __DIR__ . '/includes/bridge.php';
 pl_ensure_schema();

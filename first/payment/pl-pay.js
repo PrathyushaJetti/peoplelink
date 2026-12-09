@@ -1,4 +1,4 @@
-/* Issue 20: choose how to pay - "Scan UPI QR" (Google Pay, PhonePe, Paytm, BHIM, any UPI app) or Razorpay online checkout.
+/* Choose how to pay - "Scan UPI QR" (Google Pay, PhonePe, Paytm, BHIM, any UPI app) or Razorpay online checkout.
    Usage, right after the server created the order:
      PLPay.open(order, { post: (action, data) => Promise<json>, checkout: () => rz.open(), onPaid: (info) => {...}, color: "#07579D" });
    The QR is verified on the server (Razorpay) - this file only shows it and asks the server for the status every few seconds. */

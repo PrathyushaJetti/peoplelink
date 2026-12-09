@@ -1,5 +1,5 @@
 <?php
-// Directory Search Results (live: directory backend). Issue 16: advanced filters on the server - listing type, category,
+// Directory Search Results (live: directory backend). Advanced filters on the server - listing type, category,
 // sub-category, State > District > Mandal > Village, city, qualification, specialization, designation, experience, date ...
 require_once dirname(__DIR__) . '/_web.php';
 require_once dirname(__DIR__) . '/_filters.php';

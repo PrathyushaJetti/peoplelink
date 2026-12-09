@@ -1,7 +1,7 @@
 <?php
 // Page 37 – Job Search Results (live data: same backend as the mobile app, matrimoney/includes/jobs_api.php)
 require_once dirname(__DIR__) . '/_web.php';
-require_once dirname(__DIR__) . '/_filters.php'; // Issue 16: advanced filters
+require_once dirname(__DIR__) . '/_filters.php'; // Advanced filters
 
 $keyword = trim($_GET['keyword'] ?? '');
 $location = trim($_GET['location'] ?? '');
@@ -20,7 +20,7 @@ $apiSort = ['latest' => 'latest', 'relevant' => 'relevant', 'salary_high' => 'sa
 $filters = ['keyword' => $keyword, 'location' => $location, 'job_type' => $jobType, 'sort' => $apiSort];
 if (in_array($jobScope, ['community', 'global'], true)) $filters['visibility'] = $jobScope;
 if ($category !== '') $filters['category'] = $category;
-// Issue 16: company, role, industry, qualification, employment type, work mode, experience, State / District / City, salary, dates
+// Company, role, industry, qualification, employment type, work mode, experience, State / District / City, salary, dates
 $jbCats = []; foreach (pl_categories('jobs') as $c) if (empty($c['parent_id'])) $jbCats[$c['slug'] ?: (string)$c['id']] = $c['name'];
 $jbGroups = [
     ['title' => 'Job', 'icon' => 'fa-briefcase', 'fields' => [
@@ -672,7 +672,7 @@ $displayJobs = $filteredJobs; // all 20 of this page (page numbers below)
          FOOTER BOTTOM
     ====================================================== -->
 
-    <?php include (is_file(__DIR__ . '/_parent_company.php') ? __DIR__ : (is_file(dirname(__DIR__) . '/_parent_company.php') ? dirname(__DIR__) : dirname(__DIR__, 3) . '/first')) . '/_parent_company.php'; /* Issue 14: parent company */ ?>
+    <?php include (is_file(__DIR__ . '/_parent_company.php') ? __DIR__ : (is_file(dirname(__DIR__) . '/_parent_company.php') ? dirname(__DIR__) : dirname(__DIR__, 3) . '/first')) . '/_parent_company.php'; /* Parent company */ ?>
     <div class="pl-footer-bottom">
 
         <div class="pl-footer-container">

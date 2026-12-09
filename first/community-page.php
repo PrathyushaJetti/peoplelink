@@ -24,7 +24,7 @@ include('header.php');
 if (!$cm):
     $all = rows('SELECT id, name, slug, about, icon, icon_image FROM communities WHERE is_active=1 ORDER BY sort_order, name');
     $accents = ['#1261a8', '#42b72a', '#f7941d', '#e72d55', '#7434c4', '#10a8a1'];
-    $plJoinMode = !$plLoggedUser; // Issue 11: visitors join a community from here
+    $plJoinMode = !$plLoggedUser; // Visitors join a community from here
     ?>
 <style>
 .plc-hero { background: linear-gradient(135deg, #0b3d73 0%, #1261a8 55%, #1685c8 100%); color: #fff; padding: 72px 20px 96px; text-align: center; position: relative; overflow: hidden; }
@@ -166,7 +166,7 @@ a.plc-card, a.plc-card:hover, a.plc-card:visited { text-decoration: none; color:
 </script>
 <?php include('footer.php'); return; endif; ?>
 <?php
-/* Issue 12: everything below belongs to this community only - its own images (Admin -> Communities), leaders, events and numbers */
+/* Everything below belongs to this community only - its own images (Admin -> Communities), leaders, events and numbers */
 $cmColor = pl_comm_icon_data($cm)[1];
 $cmGal = pl_comm_gallery($cm);
 $cmLines = fn($t) => array_values(array_filter(array_map('trim', preg_split('/\r?\n/', (string)$t))));
@@ -318,7 +318,7 @@ $cmStats = [
 
                     <div class="pl-hero-buttons">
 
-                        <?php if (!$plLoggedUser): /* Issue 11: join straight from the community page */ ?>
+                        <?php if (!$plLoggedUser): /* Join straight from the community page */ ?>
                         <a href="/peoplelink/matrimoney/signup.php?c=<?= urlencode($cm['slug']) ?>" class="pl-about-btn pl-primary-btn pl-join-btn">
                             <i class="bi bi-person-plus-fill"></i> Join the <?= e($cm['name']) ?> Family
                         </a>
