@@ -209,7 +209,10 @@ include('header.php'); ?>
                         <?php if (!empty($ldOne['term_period'])): ?><span><i class="bi bi-calendar3"></i> <?= h($ldOne['term_period']) ?></span><?php endif; ?>
                         <?php $loc = trim(implode(', ', array_filter([$ldOne['city'] ?? '', $ldOne['region'] ?? ''])), ', '); if ($loc !== ''): ?><span><i class="bi bi-geo-alt-fill"></i> <?= h($loc) ?></span><?php endif; ?>
                     </div>
-                    <p style="white-space:pre-line"><?= h($ldOne['short_profile'] ?: 'Profile details will be added soon.') ?></p>
+                    <?php if (!empty($ldOne['organisation'])): ?><p style="margin:0 0 10px"><i class="bi bi-building"></i> <strong><?= h($ldOne['organisation']) ?></strong></p><?php endif; ?>
+                    <p style="white-space:pre-line"><?= h($ldOne['short_profile'] ?: ($ldOne['biography'] ?? '' ? '' : 'Profile details will be added soon.')) ?></p>
+                    <?php if (!empty($ldOne['biography'])): ?><h3 style="margin:18px 0 6px;font-size:18px">Biography</h3><p style="white-space:pre-line"><?= h($ldOne['biography']) ?></p><?php endif; ?>
+                    <?php if (!empty($ldOne['organisation_details'])): ?><h3 style="margin:18px 0 6px;font-size:18px">About <?= h($ldOne['organisation'] ?: 'the organisation') ?></h3><p style="white-space:pre-line"><?= h($ldOne['organisation_details']) ?></p><?php endif; ?>
                     <?php if (!empty($ldOne['show_contact']) && ($ldOne['phone'] || $ldOne['email'])): ?>
                     <p style="display:flex;gap:18px;flex-wrap:wrap">
                         <?php if ($ldOne['phone']): ?><a style="color:#07579D;text-decoration:none;font-weight:600" href="tel:<?= h($ldOne['phone']) ?>"><i class="bi bi-telephone-fill"></i> <?= h($ldOne['phone']) ?></a><?php endif; ?>
@@ -266,6 +269,7 @@ include('header.php'); ?>
                         <div class="pl-leader-designation"><?= h(strtoupper($l['designation'] ?: ($ldGlobal ? 'Global leadership' : 'Community leadership'))) ?></div>
                         <h3><?= h($l['name']) ?></h3>
                         <strong class="pl-role"><?= h($l['leadership_role']) ?></strong>
+                        <?php if (!empty($l['organisation'])): ?><div style="font-size:13px;color:#475569;margin-top:4px"><i class="bi bi-building"></i> <?= h($l['organisation']) ?></div><?php endif; ?>
                         <div class="pl-profile-meta">
                             <?php if (!empty($l['term_period'])): ?><span><i class="bi bi-calendar3"></i> <?= h($l['term_period']) ?></span><?php endif; ?>
                             <?php $loc = trim(implode(', ', array_filter([$l['city'] ?? '', $l['region'] ?? ''])), ', '); if ($loc !== ''): ?><span><i class="bi bi-geo-alt-fill"></i> <?= h($loc) ?></span><?php endif; ?>
@@ -481,7 +485,7 @@ include('header.php'); ?>
                     <div class="pl-search-field"><i class="bi bi-person-badge"></i>
                         <select name="role"><option value="">Role</option><?php foreach ($ldOpts('leadership_role') as $o): ?><option<?= $ldF['leadership_role'] === $o ? ' selected' : '' ?>><?= h($o) ?></option><?php endforeach; ?></select></div>
                     <div class="pl-search-field"><i class="bi bi-person"></i>
-                        <input type="text" name="q" value="<?= h($ldF['q']) ?>" placeholder="Leader name"></div>
+                        <input type="text" name="q" value="<?= h($ldF['q']) ?>" placeholder="Name or organisation"></div>
                     <button type="submit" class="pl-leader-search-btn">Search Leaders <i class="bi bi-search"></i></button>
                 </form>
 
