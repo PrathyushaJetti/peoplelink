@@ -18,7 +18,36 @@ pl_action('payment_receipt', function ($x) {
     return ['receipt' => pl_txn_out($t) + ['receipt_no' => $t['txn_code'], 'paid_by' => $x['user']['name'], 'email' => $x['user']['email'], 'community' => pl_community_names()[$t['community_id']] ?? null]];
 }, false, false);
 pl_action('payment_active_packages', fn($x) => ['packages' => pl_user_packages($x['uid'], isset(PL_PACKAGE_MODULES[$_GET['module'] ?? '']) ? $_GET['module'] : null)], false, false);
-foreach (['payment_history', 'payment_status', 'payment_receipt', 'payment_active_packages', 'payment_verify'] as $__a) pl_action_nocomm($__a);
+// own transactions with filters: status, module, from, to (Y-m-d), page
+pl_action('my_transactions', function ($x) {
+    $w = 'user_id=?'; $a = [$x['uid']];
+    $st = (string)($_GET['status'] ?? '');
+    if (in_array($st, ['created', 'pending', 'paid', 'failed', 'refunded'], true)) { $w .= ' AND status=?'; $a[] = $st; }
+    if (isset(PL_PACKAGE_MODULES[$_GET['module'] ?? ''])) { $w .= ' AND module_key=?'; $a[] = $_GET['module']; }
+    foreach (['from' => '>=', 'to' => '<='] as $k => $op)
+        if (preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)($_GET[$k] ?? ''))) { $w .= " AND DATE(created_at) $op ?"; $a[] = $_GET[$k]; }
+    $page = max(1, (int)($_GET['page'] ?? 1)); $per = 20;
+    $total = (int)scalar("SELECT COUNT(*) FROM transactions WHERE $w", $a);
+    return ['transactions' => array_map('pl_txn_out', rows("SELECT * FROM transactions WHERE $w ORDER BY id DESC LIMIT $per OFFSET " . (($page - 1) * $per), $a)),
+        'total' => $total, 'page' => $page, 'pages' => (int)ceil($total / $per)];
+}, false, false);
+pl_action('transaction_details', function ($x) {
+    $t = rows('SELECT * FROM transactions WHERE id=? AND user_id=?', [(int)($_GET['id'] ?? 0), $x['uid']])[0] ?? null;
+    if (!$t) return ['error' => 'Transaction not found.', 'code' => 'NOT_FOUND', '_code' => 404];
+    $up = rows('SELECT starts_at, expires_at, status FROM user_packages WHERE transaction_id=?', [$t['id']])[0] ?? null;
+    return ['transaction' => pl_txn_out($t) + ['error' => $t['error_text'], 'community' => pl_community_names()[$t['community_id']] ?? null, 'package_activation' => $up]];
+}, false, false);
+// every package the user bought, active and expired
+pl_action('package_history', function ($x) {
+    db()->exec("UPDATE user_packages SET status='expired' WHERE status='active' AND expires_at < NOW()");
+    $mod = isset(PL_PACKAGE_MODULES[$_GET['module'] ?? '']) ? $_GET['module'] : null;
+    return ['packages' => rows('SELECT up.id, up.package_id, up.module_key module, p.name, up.starts_at, up.expires_at, up.status, up.transaction_id, t.amount, t.txn_code
+        FROM user_packages up LEFT JOIN packages p ON p.id=up.package_id LEFT JOIN transactions t ON t.id=up.transaction_id
+        WHERE up.user_id=?' . ($mod ? ' AND up.module_key=?' : '') . ' ORDER BY up.id DESC LIMIT 100', $mod ? [$x['uid'], $mod] : [$x['uid']])];
+}, false, false);
+foreach (['create_payment_order' => 'payment_create_order', 'verify_payment' => 'payment_verify', 'active_package' => 'payment_active_packages'] as $__new => $__old)
+    $GLOBALS['PL_ACTIONS'][$__new] = $GLOBALS['PL_ACTIONS'][$__old];
+foreach (['payment_history', 'payment_status', 'payment_receipt', 'payment_active_packages', 'payment_verify', 'verify_payment', 'active_package', 'my_transactions', 'transaction_details', 'package_history'] as $__a) pl_action_nocomm($__a);
 
 /* UPI QR. payment_qr_create (POST transaction_id from payment_create_order) -> show qr_image -> poll payment_qr_status until status = paid.
    Payment is verified on the server with Razorpay (and by the qr_code.credited webhook); the app never decides that it is paid. */

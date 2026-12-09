@@ -211,5 +211,6 @@ function pl_user_packages(int $uid, ?string $module = null): array {
 function pl_txn_out(array $t): array {
     return ['id' => (int)$t['id'], 'txn_code' => $t['txn_code'], 'module' => $t['module_key'], 'package' => $t['package_name'], 'amount' => (float)$t['amount'], 'currency' => $t['currency'],
         'status' => $t['status'], 'method' => $t['method'], 'razorpay_order_id' => $t['razorpay_order_id'], 'razorpay_payment_id' => $t['razorpay_payment_id'],
-        'refund_status' => $t['refund_status'], 'created_at' => $t['created_at'], 'paid_at' => $t['paid_at']];
+        'refund_status' => $t['refund_status'], 'refund_amount' => $t['refund_amount'] !== null ? (float)$t['refund_amount'] : null, 'package_id' => $t['package_id'] ? (int)$t['package_id'] : null,
+        'created_at' => $t['created_at'], 'paid_at' => $t['paid_at']];
 }

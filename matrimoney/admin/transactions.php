@@ -45,6 +45,9 @@ $cf = (string)($_GET['cf'] ?? ''); $q = trim((string)($_GET['q'] ?? '')); $mod =
 $w = '1=1'; $a = [];
 if ($cf !== 'all') { $w .= ' AND t.community_id=?'; $a[] = ctype_digit($cf) ? (int)$cf : $cid; }
 if ($mod !== '' && isset(PL_PACKAGE_MODULES[$mod])) { $w .= ' AND t.module_key=?'; $a[] = $mod; }
+$from = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)($_GET['from'] ?? '')) ? $_GET['from'] : ''; $to = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)($_GET['to'] ?? '')) ? $_GET['to'] : '';
+if ($from !== '') { $w .= ' AND DATE(t.created_at) >= ?'; $a[] = $from; }
+if ($to !== '') { $w .= ' AND DATE(t.created_at) <= ?'; $a[] = $to; }
 render_header('Payments & Transactions', 'auto', $user, $comm);
 if ($tab === 'txn'):
     if ($q !== '') { $w .= ' AND (t.txn_code LIKE ? OR t.razorpay_order_id LIKE ? OR t.razorpay_payment_id LIKE ? OR u.email LIKE ? OR u.name LIKE ?)'; array_push($a, "%$q%", "%$q%", "%$q%", "%$q%", "%$q%"); }
@@ -59,14 +62,16 @@ if ($tab === 'txn'):
     echo pl_stat_cards([['Total Revenue', [(float)($sum['paid']['s'] ?? 0), '₹'], 'fa-indian-rupee-sign'], ['Successful', $n('paid'), 'fa-circle-check'],
         ['Pending', $n('created') + $n('pending'), 'fa-hourglass-half'], ['Failed', $n('failed'), 'fa-triangle-exclamation'], ['Refunded', $n('refunded'), 'fa-rotate-left'],
         ['Total Transactions', array_sum(array_map('intval', array_column($sum, 'c'))), 'fa-receipt']]);
-    $keep = ['q' => $q, 'cf' => $cf, 'module' => $mod]; ?>
+    $keep = ['q' => $q, 'cf' => $cf, 'module' => $mod, 'from' => $from, 'to' => $to]; ?>
 <div class="tabs anim"><a class="on" href="transactions.php">Transactions</a><a href="transactions.php?tab=packages">Active packages</a><a href="manage.php?e=package">Packages & pricing</a></div>
 <div class="tabs anim"><?php foreach (['' => 'All', 'paid' => 'Successful', 'created' => 'Pending', 'failed' => 'Failed', 'refunded' => 'Refunded'] as $s => $l): ?><a class="<?= $status === $s ? 'on' : '' ?>" href="<?= e(pl_url($keep + ['status' => $s], 'transactions.php')) ?>"><?= $l ?></a><?php endforeach; ?></div>
 <div class="card anim">
   <?php if (!pl_rzp_ready()): ?><div class="alert error">Razorpay keys are not set yet — add them in <a class="lnk" href="integrations.php">Settings › Payments &amp; SMS Setup</a>.</div><?php endif; ?>
   <form class="toolbar" method="get"><input type="hidden" name="status" value="<?= e($status) ?>"><input class="grow" name="q" value="<?= e($q) ?>" placeholder="Transaction ID, Razorpay order / payment ID, user">
     <select name="module"><option value="">All modules</option><?php foreach (PL_PACKAGE_MODULES as $k => $l): ?><option value="<?= $k ?>" <?= $mod === $k ? 'selected' : '' ?>><?= e($l) ?></option><?php endforeach; ?></select>
-    <?= pl_community_select('cf', $cf === '' ? (string)$cid : $cf, true) ?><button class="btn btn-primary"><?= icon('fa-magnifying-glass') ?> Search</button></form>
+    <?= pl_community_select('cf', $cf === '' ? (string)$cid : $cf, true) ?>
+    <input type="date" name="from" value="<?= e($from) ?>" title="From date"><input type="date" name="to" value="<?= e($to) ?>" title="To date">
+    <button class="btn btn-primary"><?= icon('fa-magnifying-glass') ?> Search</button></form>
   <?php if (!$list): ?><div class="empty"><?= icon('fa-receipt', 'big') ?>No transactions found.</div><?php else: ?>
   <div class="tw"><table class="rt"><thead><tr><th>Transaction</th><th>User</th><th>Community</th><th>Module / Package</th><th>Amount</th><th>Razorpay</th><th>Method</th><th>Date</th><th>Status</th><th></th></tr></thead><tbody>
   <?php foreach ($list as $r): ?><tr>
