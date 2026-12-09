@@ -6,7 +6,7 @@ $pageTitle = "Account & Privacy Settings";
 $asFlash = $_SESSION['as_flash'] ?? null; unset($_SESSION['as_flash']);
 $asError = null;
 $visMap = ['visible' => 'public', 'limited' => 'members', 'hidden' => 'private'];
-$asFlags = ['show_mobile', 'show_email', 'show_city', 'show_address', 'show_professional', 'show_family', 'show_matrimony', 'show_marketplace_contact',
+$asFlags = ['show_mobile', 'show_email', 'show_city', 'show_address', 'show_professional', 'show_family', 'show_matrimony', 'show_marketplace_contact', 'allow_contact_requests',
     'app_notifications', 'sms_notifications', 'email_notifications', 'community_updates', 'payment_updates'];
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -29,6 +29,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $n = pl_revoke_all_sessions($acUid, true);
         $_SESSION['as_flash'] = $n ? "Logged out of $n other device(s)." : 'No other devices were logged in.';
         header('Location: account-settings.php'); exit;
+    } elseif ($op === 'delete_request') {
+        if (!password_verify((string)($_POST['password'] ?? ''), (string)$acUser['password_hash'])) $asError = 'The password is wrong. No deletion request was sent.';
+        else {
+            pl_request_account_delete($acUid, (string)($_POST['reason'] ?? ''), $acCid ?: null);
+            $_SESSION['as_flash'] = 'Your deletion request was sent. Our team will review it; you can cancel it here until then.';
+            header('Location: account-settings.php'); exit;
+        }
+    } elseif ($op === 'cancel_delete') {
+        db()->prepare("UPDATE users SET status='active', delete_requested_at=NULL, delete_reason=NULL WHERE id=? AND status='deletion_requested'")->execute([$acUid]);
+        pl_audit('user:delete_cancelled', null, $acUid, 'by user (website)');
+        $_SESSION['as_flash'] = 'Your deletion request is cancelled.';
+        header('Location: account-settings.php'); exit;
     } elseif ($op === 'deactivate') {
         if (!password_verify((string)($_POST['password'] ?? ''), (string)$acUser['password_hash'])) $asError = 'The password is wrong. Your account was not deactivated.';
         else {
@@ -41,6 +53,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 
 $settings = [];
+$asDeleteAt = ($acUser['status'] ?? '') === 'deletion_requested' ? (string)$acUser['delete_requested_at'] : '';
 foreach ($asFlags as $k) $settings[$k] = $acPrefs[$k] ?? (in_array($k, ['show_mobile', 'show_email', 'show_address', 'show_family', 'sms_notifications'], true) ? false : true);
 foreach (['app_notifications' => 'push_enabled', 'sms_notifications' => 'sms_enabled', 'email_notifications' => 'email_enabled'] as $k => $api) if (isset($acPrefs[$api]) && !isset($acPrefs[$k])) $settings[$k] = (bool)$acPrefs[$api];
 $settings['profile_visibility'] = array_flip($visMap)[$acMember['profile_visibility'] ?? ($acPrefs['profile_visibility'] ?? 'members')] ?? 'limited';
@@ -201,6 +214,7 @@ function settingChecked($settings, $key) {
                         ['show_family', 'Family Details', 'Show family-related information', 'bi-people'],
                         ['show_matrimony', 'Matrimony Profile', 'Allow your matrimony profile to be discoverable', 'bi-heart'],
                         ['show_marketplace_contact', 'Marketplace Contact Details', 'Show contact details on your marketplace listings', 'bi-shop'],
+                        ['allow_contact_requests', 'Allow Contact Requests', 'Let members send you contact requests', 'bi-person-plus'],
                     ];
 
                     foreach ($privacyOptions as $option):
@@ -398,16 +412,25 @@ function settingChecked($settings, $key) {
                     </button>
                 </div>
 
-                <a href="/peoplelink/new/account-deletion.php" class="pl-action-row pl-danger-row">
+                <div class="pl-action-row pl-danger-row">
                     <div class="pl-action-icon danger-icon">
                         <i class="bi bi-trash3"></i>
                     </div>
                     <div class="pl-action-text">
                         <strong>Request Account Deletion</strong>
-                        <span>Review the deletion process, consequences and applicable policy.</span>
+                        <?php if ($asDeleteAt): ?>
+                        <span>Requested on <?= ac_e(ac_date($asDeleteAt)) ?>. Our team is reviewing it.</span>
+                        <?php else: ?>
+                        <span>Ask us to delete your account. <a href="/peoplelink/new/account-deletion.php">How deletion works</a></span>
+                        <?php endif; ?>
                     </div>
-                    <span class="pl-link-label danger-text">Request Deletion <i class="bi bi-arrow-right"></i></span>
-                </a>
+                    <?php if ($asDeleteAt): ?>
+                    <form action="account-settings.php" method="POST"><input type="hidden" name="csrf" value="<?= ac_e(csrf_token()) ?>"><input type="hidden" name="op" value="cancel_delete">
+                        <button type="submit" class="pl-danger-outline-button">Cancel Request</button></form>
+                    <?php else: ?>
+                    <button type="button" class="pl-danger-outline-button" id="openDeleteModal">Request Deletion</button>
+                    <?php endif; ?>
+                </div>
             </div>
         </section>
 
@@ -450,6 +473,35 @@ function settingChecked($settings, $key) {
     </div>
 </main>
 <style>.pl-as-alert{border-radius:12px;padding:14px 18px;margin:0 0 18px;font-weight:600}.pl-as-alert.ok{background:#e9f8ee;color:#17663a;border:1px solid #b9e6c8}.pl-as-alert.err{background:#fdecee;color:#9b1c2c;border:1px solid #f5c2c9}</style>
+
+<div class="pl-modal-backdrop" id="deleteModal" aria-hidden="true">
+    <div class="pl-confirm-modal" role="dialog" aria-modal="true" aria-labelledby="deleteModalTitle">
+        <div class="pl-confirm-icon"><i class="bi bi-trash3"></i></div>
+        <button type="button" class="pl-modal-close" data-close-delete aria-label="Close dialog"><i class="bi bi-x-lg"></i></button>
+        <h2 id="deleteModalTitle">Request account deletion?</h2>
+        <p>Our team will review your request and delete your account and profiles. You can cancel the request until it is approved.</p>
+        <form action="account-settings.php" method="POST">
+            <input type="hidden" name="csrf" value="<?= ac_e(csrf_token()) ?>"><input type="hidden" name="op" value="delete_request">
+            <label for="deleteReason" style="display:block;font-weight:600;margin:0 0 6px">Reason (optional)</label>
+            <textarea id="deleteReason" name="reason" rows="2" maxlength="255" style="width:100%;padding:11px 14px;border:1px solid #d6dee8;border-radius:10px;margin:0 0 12px"></textarea>
+            <label for="deletePassword" style="display:block;font-weight:600;margin:0 0 6px">Enter your password to confirm</label>
+            <input type="password" id="deletePassword" name="password" required autocomplete="current-password" style="width:100%;padding:11px 14px;border:1px solid #d6dee8;border-radius:10px;margin:0 0 14px">
+            <div class="pl-modal-actions">
+                <button type="button" class="pl-cancel-button" data-close-delete>Cancel</button>
+                <button type="submit" class="pl-danger-button">Send Request</button>
+            </div>
+        </form>
+    </div>
+</div>
+<script>
+(function () {
+  var m = document.getElementById('deleteModal'), o = document.getElementById('openDeleteModal');
+  function show(on) { m.classList.toggle('active', on); m.classList.toggle('show', on); m.classList.toggle('is-open', on); m.setAttribute('aria-hidden', on ? 'false' : 'true'); m.style.display = on ? 'flex' : ''; }
+  if (o) o.addEventListener('click', function () { show(true); });
+  m.querySelectorAll('[data-close-delete]').forEach(function (b) { b.addEventListener('click', function () { show(false); }); });
+  m.addEventListener('click', function (e) { if (e.target === m) show(false); });
+})();
+</script>
 
 <!-- Deactivation Confirmation Modal -->
 <div class="pl-modal-backdrop" id="deactivateModal" aria-hidden="true">

@@ -13,7 +13,7 @@ function current_user(): ?array {
     $u = $st->fetch() ?: null;
     if (!$u) return null;
     // suspended / inactive accounts and devices that were logged out are treated as logged out
-    if (in_array($u['status'] ?? 'active', ['inactive', 'suspended', 'deleted'], true) || !pl_session_touch($u)) { unset($_SESSION['uid']); return null; }
+    if (in_array($u['status'] ?? 'active', ['inactive', 'suspended', 'blocked', 'deleted'], true) || !pl_session_touch($u)) { unset($_SESSION['uid']); return null; }
     return $u;
 }
 

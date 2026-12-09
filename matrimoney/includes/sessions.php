@@ -110,8 +110,43 @@ function pl_session_touch(array $u): bool {
 function pl_login_status_error(array $u): ?array {
     $st = $u['status'] ?? 'active';
     if ($st === 'suspended') return ['error' => 'Your account is suspended. Please contact PeopleLink support.', 'code' => 'ACCOUNT_SUSPENDED', '_code' => 403];
+    if ($st === 'blocked') return ['error' => 'Your account is blocked. Please contact PeopleLink support.', 'code' => 'ACCOUNT_BLOCKED', '_code' => 403];
     if ($st === 'inactive') return ['error' => 'Your account is inactive. Please contact PeopleLink support.', 'code' => 'ACCOUNT_INACTIVE', '_code' => 403];
     if ($st === 'deleted') return ['error' => 'This account has been deleted.', 'code' => 'ACCOUNT_DELETED', '_code' => 403];
     if ($st === 'deactivated') db()->prepare("UPDATE users SET status='active' WHERE id=?")->execute([(int)$u['id']]);
     return null;
+}
+
+function pl_request_account_delete(int $uid, string $reason, ?int $cid): void {
+    db()->prepare("UPDATE users SET status='deletion_requested', delete_requested_at=NOW(), delete_reason=? WHERE id=?")->execute([mb_substr(trim($reason), 0, 255), $uid]);
+    pl_audit('user:delete_requested', null, $uid, 'by user', $cid);
+    if (function_exists('admin_notify')) admin_notify('user', 'Account deletion request', (rows('SELECT name FROM users WHERE id=?', [$uid])[0]['name'] ?? 'A member') . ' asked to delete their account.', 'admin/users.php?status=delete_requests', $cid, 'users', $uid);
+}
+
+// saved jobs, listings, profiles etc. of one user, grouped by module
+function pl_saved_items(int $uid, int $cid, int $limit = 6): array {
+    $out = [];
+    $mat = rows("SELECT p.id, p.full_name, p.profile_code, s.created_at FROM matrimony_saved s JOIN matrimony_profiles p ON p.id=s.profile_id
+        WHERE s.user_id=? AND p.status='approved' AND p.is_active=1 ORDER BY s.id DESC", [$uid]);
+    $out['matrimony'] = ['label' => 'Matrimony Profiles', 'icon' => 'fa-heart', 'count' => count($mat), 'all' => '/peoplelink/module-4/Frontend/pages/saved.php',
+        'items' => array_map(fn($r) => ['id' => (int)$r['id'], 'title' => $r['full_name'], 'sub' => $r['profile_code'], 'image' => null, 'saved_at' => $r['created_at'],
+            'url' => '/peoplelink/module-4/Frontend/pages/profile.php?id=' . (int)$r['id']], array_slice($mat, 0, $limit))];
+    $types = [
+        'job' => ['Jobs', 'fa-briefcase', '/peoplelink/first/job/job-details.php?id=', '/peoplelink/first/job/saved-jobs.php'],
+        'mp_listing' => ['Marketplace Listings', 'fa-store', '/peoplelink/first/marketplace/marketplace-listing-details.php?id=', null],
+        'directory' => ['Professionals & Businesses', 'fa-user-tie', '/peoplelink/first/bussiness/professional-business-profile-details.php?id=', null],
+        'event' => ['Events', 'fa-calendar-days', '/peoplelink/first/events-ads/event-ad-details.php?type=event&id=', '/peoplelink/first/events-ads/my-events-ads.php#saved'],
+        'ad' => ['Advertisements', 'fa-bullhorn', '/peoplelink/first/events-ads/event-ad-details.php?type=ad&id=', '/peoplelink/first/events-ads/my-events-ads.php#saved'],
+    ];
+    foreach ($types as $k => [$label, $icon, $url, $all]) {
+        $E = pl_entity($k); $tc = $E['title']; $th = $E['thumb'] ?? null;
+        $list = rows("SELECT t.id, t.$tc title" . ($th ? ", t.$th thumb" : '') . ", f.created_at FROM favourites f JOIN {$E['table']} t ON t.id=f.entity_id
+            WHERE f.user_id=? AND f.entity=? AND t.status='approved' AND t.is_active=1 AND (t.community_id=? OR t.community_id IS NULL" . ($E['scope'] === 'mixed' ? " OR t.visibility_type='global'" : '') . ") ORDER BY f.id DESC",
+            [$uid, $E['table'], $cid]);
+        $show = array_slice($list, 0, $limit);
+        $covers = pl_ent_covers($E, array_column($show, 'id'));
+        $out[$k] = ['label' => $label, 'icon' => $icon, 'count' => count($list), 'all' => $all, 'items' => array_map(fn($r) => ['id' => (int)$r['id'], 'title' => (string)$r['title'],
+            'sub' => '', 'image' => ($r['thumb'] ?? null) ?: ($covers[$r['id']] ?? null), 'saved_at' => $r['created_at'], 'url' => $url . (int)$r['id']], $show)];
+    }
+    return $out;
 }

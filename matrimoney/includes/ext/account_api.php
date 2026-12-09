@@ -2,7 +2,7 @@
 // App API: User Profile / Account - profile, settings, privacy, password, devices (max active devices), deactivate, delete request, notifications.
 
 /* on/off preferences kept in users.prefs besides push / sms / email (website settings page), default on */
-const PL_ACCOUNT_FLAGS = ['community_updates', 'payment_updates', 'show_city', 'show_professional', 'show_matrimony', 'show_marketplace_contact'];
+const PL_ACCOUNT_FLAGS = ['community_updates', 'payment_updates', 'show_city', 'show_professional', 'show_matrimony', 'show_marketplace_contact', 'allow_contact_requests'];
 
 function pl_account_out(array $u): array {
     $p = json_decode($u['prefs'] ?? '', true) ?: [];
@@ -93,10 +93,29 @@ pl_action('account_deactivate', function ($x) {
 });
 pl_action('account_delete_request', function ($x) {
     if (!password_verify((string)($_POST['password'] ?? ''), (string)$x['user']['password_hash'])) return ['error' => 'Password is wrong.', 'code' => 'INVALID_CREDENTIALS', '_code' => 401];
-    db()->prepare('UPDATE users SET delete_requested_at=NOW(), delete_reason=? WHERE id=?')->execute([mb_substr(trim((string)($_POST['reason'] ?? '')), 0, 255), $x['uid']]);
-    pl_audit('user:delete_requested', null, $x['uid'], 'by user', $x['cid'] ?: null);
+    pl_request_account_delete($x['uid'], (string)($_POST['reason'] ?? ''), $x['cid'] ?: null);
     return ['message' => 'Your account deletion request has been received. Our team will process it.'];
 });
+pl_action('account_delete_cancel', function ($x) {
+    if (($x['user']['status'] ?? '') !== 'deletion_requested') return ['error' => 'There is no deletion request to cancel.', 'code' => 'VALIDATION_ERROR'];
+    db()->prepare("UPDATE users SET status='active', delete_requested_at=NULL, delete_reason=NULL WHERE id=?")->execute([$x['uid']]);
+    pl_audit('user:delete_cancelled', null, $x['uid'], 'by user');
+    return ['message' => 'Your deletion request is cancelled.'];
+});
+pl_action_nocomm('account_delete_cancel');
+
+
+/* Everything the member saved, newest first: matrimony profiles, jobs, marketplace, professionals, events, ads */
+pl_action('saved_items_summary', function ($x) {
+    $all = pl_saved_items($x['uid'], (int)$x['cid'], max(0, min(20, (int)($_GET['limit'] ?? 6))));
+    return ['total' => array_sum(array_column($all, 'count')), 'sections' => $all];
+}, false, false);
+
+// names used in the app spec
+foreach (['my_profile' => 'account_profile', 'account_details' => 'account_profile', 'change_password' => 'account_change_password', 'active_devices' => 'account_devices',
+    'logout_device' => 'account_logout_device', 'logout_all_devices' => 'account_logout_all', 'notification_preferences' => 'account_settings',
+    'update_notification_preferences' => 'account_settings_save', 'deactivate_account' => 'account_deactivate', 'delete_account_request' => 'account_delete_request'] as $__new => $__old)
+    $GLOBALS['PL_ACTIONS'][$__new] = $GLOBALS['PL_ACTIONS'][$__old];
 foreach (['account_devices', 'account_logout_device', 'account_logout_all', 'account_deactivate', 'account_delete_request'] as $__a) pl_action_nocomm($__a);
 
 /* in-app notifications (personal + community broadcasts) */

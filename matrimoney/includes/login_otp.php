@@ -51,7 +51,7 @@ function pl_otp_send(string $type, string $value): array {
     if ((int)scalar('SELECT COUNT(*) FROM login_otps WHERE ip=? AND created_at > NOW() - INTERVAL 1 HOUR', [$ip]) >= 20)
         return ['error' => 'Too many codes requested. Please try again later.', 'code' => 'RATE_LIMITED'];
     $dev = null;
-    if ($u && !in_array($u['status'] ?? 'active', ['suspended', 'deleted'], true)
+    if ($u && !in_array($u['status'] ?? 'active', ['suspended', 'blocked', 'deleted'], true)
         && (int)scalar('SELECT COUNT(*) FROM login_otps WHERE user_id=? AND created_at > NOW() - INTERVAL 1 HOUR', [$u['id']]) < 5) {
         $code = str_pad((string)random_int(0, 999999), 6, '0', STR_PAD_LEFT);
         db()->prepare('UPDATE login_otps SET used_at=NOW() WHERE user_id=? AND used_at IS NULL')->execute([(int)$u['id']]); // only the newest code works

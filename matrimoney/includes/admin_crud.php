@@ -30,7 +30,7 @@ function pl_btn(string $ent, int $id, string $act, string $label, string $cls = 
 
 function pl_status_badge(string $s): string {
     $map = ['in_progress' => 'open', 'resolved' => 'approved', 'offered' => 'open', 'connected' => 'accepted', 'none' => 'inactive', 'new' => 'open', 'replied' => 'accepted',
-        'created' => 'pending', 'paid' => 'paid', 'refunded' => 'warned', 'reviewed' => 'approved', 'dismissed' => 'closed', 'deactivated' => 'inactive', 'suspended' => 'rejected', 'deleted' => 'rejected'];
+        'created' => 'pending', 'paid' => 'paid', 'refunded' => 'warned', 'reviewed' => 'approved', 'dismissed' => 'closed', 'deactivated' => 'inactive', 'suspended' => 'rejected', 'blocked' => 'rejected', 'deletion_requested' => 'warned', 'deleted' => 'rejected'];
     return badge($map[$s] ?? $s, pl_status_label($s));
 }
 

@@ -18,7 +18,7 @@ function pl_reset_request(string $email): ?string {
     // limits: 3 links per account and 10 per IP address per hour
     if ((int)scalar('SELECT COUNT(*) FROM password_resets WHERE ip=? AND created_at > NOW() - INTERVAL 1 HOUR', [$ip]) >= 10) return null;
     $u = rows('SELECT * FROM users WHERE LOWER(email)=? LIMIT 1', [$email])[0] ?? null;
-    if (!$u || in_array($u['status'] ?? 'active', ['suspended', 'deleted'], true)) return null;
+    if (!$u || in_array($u['status'] ?? 'active', ['suspended', 'blocked', 'deleted'], true)) return null;
     if ((int)scalar('SELECT COUNT(*) FROM password_resets WHERE user_id=? AND created_at > NOW() - INTERVAL 1 HOUR', [$u['id']]) >= 3) return null;
     $token = bin2hex(random_bytes(32));
     db()->prepare('INSERT INTO password_resets (user_id, token_hash, expires_at, ip) VALUES (?,?, NOW() + INTERVAL ' . PL_RESET_MINUTES . ' MINUTE, ?)')

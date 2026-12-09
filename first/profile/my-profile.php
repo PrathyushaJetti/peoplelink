@@ -90,9 +90,9 @@ $linkedSections = [
 $accountSummary = [
     [
         'label' => 'Saved Items',
-        'value' => (string)(ac_count('SELECT COUNT(*) FROM favourites WHERE user_id=?', [$acUid]) + ac_count('SELECT COUNT(*) FROM matrimony_saved WHERE user_id=?', [$acUid]) + ac_count('SELECT COUNT(*) FROM saved_jobs WHERE user_id=?', [$acUid])),
+        'value' => (string)array_sum(array_column(pl_saved_items($acUid, (int)$acCid, 0), 'count')),
         'icon' => 'bookmark',
-        'url' => '../saved-profiles.php'
+        'url' => 'saved-items.php'
     ],
     [
         'label' => 'Active Packages',

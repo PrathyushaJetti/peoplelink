@@ -138,13 +138,15 @@ pl_action('family_member_remove', fn($x) => pl_family_child_delete($x, 'family_m
 pl_action('privacy_settings', function ($x) {
     $m = pl_my_member($x['uid'], $x['cid']); $p = json_decode($x['user']['prefs'] ?? '', true) ?: [];
     return ['privacy' => ['profile_visibility' => $m['profile_visibility'] ?? ($p['profile_visibility'] ?? 'members'), 'contact_visibility' => $m['contact_visibility'] ?? 'members',
-        'family_visibility' => $m['family_visibility'] ?? 'members', 'mobile_visibility' => $p['mobile_visibility'] ?? 'members', 'email_visibility' => $p['email_visibility'] ?? 'members'],
+        'family_visibility' => $m['family_visibility'] ?? 'members', 'mobile_visibility' => $p['mobile_visibility'] ?? 'members', 'email_visibility' => $p['email_visibility'] ?? 'members',
+        'allow_contact_requests' => (bool)($p['allow_contact_requests'] ?? true)],
         'options' => ['profile_visibility' => PL_VISIBILITY, 'contact_visibility' => PL_CONTACT_VIS, 'family_visibility' => PL_CONTACT_VIS, 'mobile_visibility' => PL_CONTACT_VIS, 'email_visibility' => PL_CONTACT_VIS]];
 }, false, false);
 pl_action('privacy_settings_save', function ($x) {
     $set = [];
     foreach (['profile_visibility' => PL_VISIBILITY, 'contact_visibility' => PL_CONTACT_VIS, 'family_visibility' => PL_CONTACT_VIS, 'mobile_visibility' => PL_CONTACT_VIS, 'email_visibility' => PL_CONTACT_VIS] as $k => $opts)
         if (isset($_POST[$k])) { if (!isset($opts[$_POST[$k]])) return ['error' => 'Invalid value for ' . str_replace('_', ' ', $k) . '.', 'code' => 'VALIDATION_ERROR']; $set[$k] = $_POST[$k]; }
+    if (isset($_POST['allow_contact_requests'])) $set['allow_contact_requests'] = in_array(strtolower((string)$_POST['allow_contact_requests']), ['1', 'true', 'yes', 'on'], true);
     if (!$set) return ['error' => 'Nothing to update.', 'code' => 'VALIDATION_ERROR'];
     $m = pl_my_member($x['uid'], $x['cid']);
     $mc = array_intersect_key($set, array_flip(['profile_visibility', 'contact_visibility', 'family_visibility']));
@@ -156,6 +158,7 @@ pl_action('privacy_settings_save', function ($x) {
 
 $GLOBALS['PL_ACTIONS']['account_privacy'] = $GLOBALS['PL_ACTIONS']['privacy_settings'];
 $GLOBALS['PL_ACTIONS']['account_privacy_save'] = $GLOBALS['PL_ACTIONS']['privacy_settings_save'];
+$GLOBALS['PL_ACTIONS']['update_privacy_settings'] = $GLOBALS['PL_ACTIONS']['privacy_settings_save'];
 
 pl_action('member_important_dates', function ($x) {
     $days = min(90, max(1, (int)($_GET['days'] ?? 30))); $out = [];

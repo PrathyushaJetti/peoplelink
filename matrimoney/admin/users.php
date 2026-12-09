@@ -12,12 +12,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     switch ($act) {
         case 'status':
             $new = (string)($_POST['value'] ?? '');
-            if (!in_array($new, ['active', 'inactive', 'suspended'], true)) break;
+            if (!in_array($new, ['active', 'inactive', 'suspended', 'blocked'], true)) break;
             $reason = mb_substr(trim((string)($_POST['reason'] ?? '')), 0, 255);
-            db()->prepare('UPDATE users SET status=?, status_reason=? WHERE id=?')->execute([$new, $reason ?: null, $id]);
+            db()->prepare('UPDATE users SET status=?, status_reason=?' . ($new === 'active' ? ', delete_requested_at=NULL, delete_reason=NULL' : '') . ' WHERE id=?')->execute([$new, $reason ?: null, $id]);
             if ($new !== 'active') pl_revoke_all_sessions($id);
             pl_audit('user:' . $new, null, $id, $u['email'] . ($reason ? ' — ' . $reason : ''), $u['community_id'] ? (int)$u['community_id'] : null);
-            $msg = $new === 'active' ? 'Your PeopleLink account is active again.' : 'Your PeopleLink account has been ' . ($new === 'suspended' ? 'suspended' : 'deactivated') . ($reason ? ": $reason" : '.');
+            $msg = $new === 'active' ? 'Your PeopleLink account is active again.' : 'Your PeopleLink account has been ' . (['suspended' => 'suspended', 'blocked' => 'blocked'][$new] ?? 'deactivated') . ($reason ? ": $reason" : '.');
             pl_notify_user($id, $u['community_id'] ? (int)$u['community_id'] : null, 'Account ' . $new, $msg, 'account', null, null, $new === 'active');
             pl_sms($u['phone'], 'PeopleLink: ' . $msg);
             flash('Account is now ' . $new); break;
@@ -45,7 +45,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             pl_revoke_all_sessions($id);
             pl_audit('user:deleted', null, $id, $u['email']); flash('Account marked as deleted. The user can no longer log in.'); break;
         case 'delete_reject':
-            db()->prepare('UPDATE users SET delete_requested_at=NULL, delete_reason=NULL WHERE id=?')->execute([$id]);
+            db()->prepare("UPDATE users SET delete_requested_at=NULL, delete_reason=NULL, status=IF(status='deletion_requested','active',status) WHERE id=?")->execute([$id]);
+            pl_notify_user($id, $u['community_id'] ? (int)$u['community_id'] : null, 'Account deletion request', 'Your account deletion request was not approved. Your account stays active; please contact support for details.', 'account');
             pl_audit('user:delete_rejected', null, $id, $u['email']); flash('Delete request cleared'); break;
     }
     header('Location: ' . $back); exit;
@@ -67,7 +68,7 @@ if (isset($_GET['view'])):
 <div class="card anim"><div class="card-h"><div><h3><?= e($u['name']) ?></h3><small class="muted">#<?= (int)$u['id'] ?> · <?= e($u['role']) ?> · joined <?= dshort($u['created_at']) ?></small></div>
   <div class="actions"><?= pl_status_badge($st) ?><?= $u['delete_requested_at'] && $st !== 'deleted' ? badge('pending', 'Delete requested') : '' ?></div></div>
   <div class="actions">
-    <?php foreach (['active' => ['Activate', 'btn-blue'], 'inactive' => ['Deactivate', 'btn-orange'], 'suspended' => ['Suspend', 'btn-red']] as $s => [$l, $c]) if ($s !== $st && $st !== 'deleted'): ?>
+    <?php foreach (['active' => ['Activate', 'btn-blue'], 'inactive' => ['Deactivate', 'btn-orange'], 'suspended' => ['Suspend', 'btn-red'], 'blocked' => ['Block', 'btn-red']] as $s => [$l, $c]) if ($s !== $st && $st !== 'deleted'): ?>
       <button type="button" class="btn btn-sm <?= $c ?>" data-open="stDlg" data-fill="<?= e(json_encode(['value' => $s])) ?>" data-title="<?= e($l) ?> account"><?= e($l) ?></button><?php endif; ?>
     <button type="button" class="btn btn-sm btn-line" data-open="pwDlg"><?= icon('fa-key') ?> Set temporary password</button>
     <a class="btn btn-sm btn-line" href="users.php"><?= icon('fa-arrow-left') ?> All users</a></div></div>
@@ -87,7 +88,7 @@ if (isset($_GET['view'])):
   </div>
   <form method="post" class="toolbar mt"><?= pl_csrf_field() ?><input type="hidden" name="id" value="<?= (int)$u['id'] ?>"><input type="hidden" name="action" value="community"><?= pl_community_select('community_id', (string)$u['community_id']) ?><button class="btn btn-sm btn-line">Change community</button></form></div>
   <div class="card"><div class="card-h"><h3>Privacy & notifications</h3></div><div class="kv one">
-    <?php foreach (['profile_visibility' => 'Profile visibility', 'mobile_visibility' => 'Mobile visibility', 'email_visibility' => 'Email visibility', 'push_enabled' => 'Push notifications', 'sms_enabled' => 'SMS', 'email_enabled' => 'Email updates'] as $k => $l): ?>
+    <?php foreach (['profile_visibility' => 'Profile visibility', 'mobile_visibility' => 'Mobile visibility', 'email_visibility' => 'Email visibility', 'allow_contact_requests' => 'Contact requests', 'push_enabled' => 'Push notifications', 'sms_enabled' => 'SMS', 'email_enabled' => 'Email updates'] as $k => $l): ?>
       <div><span><?= $l ?></span><b><?= e(isset($p[$k]) ? (is_bool($p[$k]) ? ($p[$k] ? 'On' : 'Off') : (PL_VISIBILITY[$p[$k]] ?? $p[$k])) : 'Default') ?></b></div><?php endforeach; ?>
     <?php if ($u['delete_requested_at']): ?><div><span>Delete request</span><b><?= dshort($u['delete_requested_at']) ?> <small><?= e($u['delete_reason']) ?></small></b></div><?php endif; ?>
   </div>
@@ -124,7 +125,7 @@ $status = (string)($_GET['status'] ?? ''); $q = trim((string)($_GET['q'] ?? ''))
 $w = '1=1'; $a = [];
 if ($cf !== 'all') { $w .= ' AND u.community_id=?'; $a[] = ctype_digit($cf) ? (int)$cf : $cid; }
 if ($q !== '') { $w .= ' AND (u.name LIKE ? OR u.email LIKE ? OR u.phone LIKE ?' . (ctype_digit($q) ? ' OR u.id=?' : '') . ')'; array_push($a, "%$q%", "%$q%", "%$q%"); if (ctype_digit($q)) $a[] = (int)$q; }
-$tabs = ['' => ['All', '1=1'], 'active' => ['Active', "COALESCE(u.status,'active')='active'"], 'inactive' => ['Inactive', "u.status='inactive'"], 'suspended' => ['Suspended', "u.status='suspended'"],
+$tabs = ['' => ['All', '1=1'], 'active' => ['Active', "COALESCE(u.status,'active')='active'"], 'inactive' => ['Inactive', "u.status='inactive'"], 'suspended' => ['Suspended', "u.status='suspended'"], 'blocked' => ['Blocked', "u.status='blocked'"],
     'deactivated' => ['Self-deactivated', "u.status='deactivated'"], 'delete_requests' => ['Delete requests', "u.delete_requested_at IS NOT NULL AND u.status<>'deleted'"], 'deleted' => ['Deleted', "u.status='deleted'"]];
 if (!isset($tabs[$status])) $status = '';
 $counts = []; foreach ($tabs as $k => [, $sql]) $counts[$k] = scalar("SELECT COUNT(*) FROM users u WHERE $w AND $sql", $a);

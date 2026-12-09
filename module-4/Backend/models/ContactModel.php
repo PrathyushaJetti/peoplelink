@@ -17,7 +17,8 @@ function mat_contact_request(int $uid, int $cid, int $profileId, string $message
     $to = rows("SELECT * FROM matrimony_profiles WHERE id=? AND community_id=? AND status='approved' AND is_active=1", [$profileId, $cid])[0] ?? null;
     if (!$to) return mat_err('Profile not found.', 'PROFILE_NOT_FOUND', 404);
     if ($e = mat_can_reach($me, $to, $uid)) return $e;
-    if (!pl_mat_privacy($to)['allowContactRequests']) return mat_err($to['full_name'] . ' is not accepting contact requests.', 'PRIVACY_RESTRICTED', 403);
+    $toPrefs = json_decode((string)(rows('SELECT prefs FROM users WHERE id=?', [(int)$to['user_id']])[0]['prefs'] ?? ''), true) ?: [];
+    if (!pl_mat_privacy($to)['allowContactRequests'] || ($toPrefs['allow_contact_requests'] ?? true) === false) return mat_err($to['full_name'] . ' is not accepting contact requests.', 'PRIVACY_RESTRICTED', 403);
     $old = rows('SELECT * FROM matrimony_contact_requests WHERE requester_profile_id=? AND target_profile_id=?', [$me['id'], $to['id']])[0] ?? null;
     if ($old && $old['status'] === 'pending') return mat_err('You already sent a contact request to this member.', 'ALREADY_REQUESTED', 409);
     if ($old && $old['status'] === 'approved') return mat_err('Contact details are already shared with you.', 'ALREADY_APPROVED', 409);
