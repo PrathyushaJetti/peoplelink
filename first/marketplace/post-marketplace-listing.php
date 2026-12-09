@@ -8,39 +8,50 @@ $pmEditId = (int)($_GET['edit'] ?? $_POST['edit_id'] ?? 0);
 $pmEdit = $pmEditId ? pl_api_own($E, $pmEditId, $webUid) : null;
 if ($pmEditId && !$pmEdit) { flash('Listing not found.', 'error'); header('Location: my-marketplace-listings.php'); exit; }
 
-/* design names -> marketplace categories in the database */
-function pm_category_id(string $name): int {
-    $alias = ['Furniture' => 'Furniture/Home', 'Products' => 'Other'];
-    $n = $alias[$name] ?? $name;
-    return (int)scalar("SELECT id FROM categories WHERE module='marketplace' AND parent_id IS NULL AND LOWER(name)=LOWER(?) LIMIT 1", [$n]);
+/* categories, subcategories and their fields all come from the admin panel */
+$pmCats = pl_categories('marketplace');
+$pmCatIds = []; $pmSubs = [];
+foreach ($pmCats as $c) { $pmCatIds[(int)$c['id']] = $c['name']; foreach ($c['subcategories'] as $s) $pmSubs[(int)$c['id']][] = ['id' => (int)$s['id'], 'name' => $s['name']]; }
+function pm_cat_icon(array $c): string {
+    if (!empty($c['icon'])) return $c['icon'];
+    $n = strtolower($c['name']);
+    foreach (['propert' => 'fa-home', 'car' => 'fa-car', 'bike' => 'fa-motorcycle', 'electron' => 'fa-laptop', 'furnit' => 'fa-couch', 'fashion' => 'fa-tshirt',
+        'book' => 'fa-book', 'sport' => 'fa-futbol', 'service' => 'fa-tools', 'product' => 'fa-shopping-bag'] as $k => $i) if (str_contains($n, $k)) return $i;
+    return 'fa-ellipsis-h';
 }
-function pm_sub_id(int $parent, string $name): int {
-    if ($name === '' || !$parent) return 0;
-    return (int)scalar("SELECT id FROM categories WHERE module='marketplace' AND parent_id=? AND (LOWER(name)=LOWER(?) OR LOWER(name) LIKE LOWER(?)) LIMIT 1", [$parent, $name, '%' . $name . '%']);
-}
+pl_mp_seed_fields();
+$pmFields = [];
+foreach (rows('SELECT * FROM marketplace_category_fields WHERE is_active=1 ORDER BY sort_order, id') as $f) $pmFields[(int)$f['category_id']][] = pl_mp_field_out($f);
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     header('Content-Type: application/json; charset=utf-8');
     if (!hash_equals((string)($_SESSION['csrf'] ?? ''), (string)($_POST['csrf'] ?? ''))) { echo json_encode(['ok' => false, 'error' => 'Your session expired. Please refresh the page and try again.']); exit; }
     $in = $_POST;
-    $catId = pm_category_id((string)($in['category'] ?? ''));
-    if (!$catId) { echo json_encode(['ok' => false, 'error' => 'Please choose a category.']); exit; }
-    $cond = ['Like New' => 'Like new', 'Not Applicable' => 'Not applicable', 'Refurbished' => 'Used'][$in['condition'] ?? ''] ?? ($in['condition'] ?? '');
+    $catId = (int)($in['category'] ?? 0);
+    if (!isset($pmCatIds[$catId])) { echo json_encode(['ok' => false, 'error' => 'Please choose a category.']); exit; }
+    $subId = (int)($in['subcategory'] ?? 0);
+    if ($subId && !in_array($subId, array_column($pmSubs[$catId] ?? [], 'id'), true)) $subId = 0;
+    $cond = $in['condition'] ?? '';
+    $draft = !empty($in['as_draft']);
     $desc = trim(trim((string)($in['short_description'] ?? '')) . "\n\n" . trim((string)($in['description'] ?? '')));
     $map = [
-        'category_id' => $catId, 'subcategory_id' => pm_sub_id($catId, (string)($in['subcategory'] ?? '')) ?: '',
+        'category_id' => $catId, 'subcategory_id' => $subId ?: '',
         'title' => $in['title'] ?? '', 'description' => $desc,
-        'listing_type' => ($in['category'] ?? '') === 'Services' ? 'Service' : 'Sell',
+        'listing_type' => str_contains(strtolower($pmCatIds[$catId]), 'service') ? 'Service' : 'Sell',
         'price' => preg_replace('/[^\d.]/', '', (string)($in['price'] ?? '')), 'price_negotiable' => ($in['price_type'] ?? '') === 'Negotiable' ? 1 : 0,
-        'item_condition' => in_array($cond, ['New', 'Like new', 'Used', 'Not applicable'], true) ? $cond : '',
+        'item_condition' => in_array($cond, PL_MP_CONDITIONS, true) ? $cond : '',
         'location' => $in['locality'] ?? '', 'city' => $in['city'] ?? '',
         'contact_name' => $in['seller_name'] ?? '', 'phone' => $in['mobile'] ?? '', 'whatsapp' => $in['whatsapp'] ?? '', 'email' => $in['email'] ?? '',
         'visibility_type' => ($in['visibility'] ?? '') === 'Public' ? 'global' : 'community',
     ];
     // everything else in the form (category-specific specs, address, map link, contact methods) is kept as listing details
-    $skip = array_flip(['csrf', 'category', 'subcategory', 'condition', 'price', 'price_type', 'short_description', 'description', 'title', 'locality', 'city', 'seller_name', 'mobile', 'whatsapp', 'email', 'visibility', 'edit_id']);
+    $skip = array_flip(['csrf', 'category', 'subcategory', 'condition', 'price', 'price_type', 'short_description', 'description', 'title', 'locality', 'city', 'seller_name', 'mobile', 'whatsapp', 'email', 'visibility', 'edit_id', 'as_draft', 'save_as_draft', 'submit_draft']);
     foreach ($in as $k => $v) if (!isset($skip[$k]) && !isset($map[$k]) && (is_array($v) ? $v : trim((string)$v) !== '')) $map[$k] = is_array($v) ? implode(', ', $v) : trim((string)$v);
-    if ($pmEdit) $map['id'] = $pmEditId;
+    if ($pmEdit) {
+        $map['id'] = $pmEditId;
+        // a draft stays a draft on "Save Draft"; "Submit" sends it for approval
+        if ($pmEdit['status'] === 'draft' && !$draft) $map['submit_draft'] = 1;
+    } elseif ($draft) $map['save_as_draft'] = 1;
     $_POST = ['csrf' => $in['csrf']]; // only the mapped fields go to the backend
     $r = web_call($pmEdit ? 'marketplace_update' : 'marketplace_create', $map + ['csrf' => $_POST['csrf']], true);
     if (!empty($r['error'])) { echo json_encode(['ok' => false, 'error' => $r['error']]); exit; }
@@ -54,14 +65,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 $pmFill = [];
 if ($pmEdit) {
     $d = json_decode((string)($pmEdit['details'] ?? ''), true) ?: [];
-    $cat = (string)(rows('SELECT name FROM categories WHERE id=?', [(int)$pmEdit['category_id']])[0]['name'] ?? '');
-    $sub = $pmEdit['subcategory_id'] ? (string)(rows('SELECT name FROM categories WHERE id=?', [(int)$pmEdit['subcategory_id']])[0]['name'] ?? '') : '';
     $parts = preg_split('/\n\s*\n/', (string)$pmEdit['description'], 2);
+    $cond = '';
+    foreach (PL_MP_CONDITIONS as $c) if (strcasecmp($c, (string)$pmEdit['item_condition']) === 0) $cond = $c;
     $pmFill = $d + [
-        'category' => ['Furniture/Home' => 'Furniture'][$cat] ?? $cat, 'subcategory' => $sub, 'title' => $pmEdit['title'],
+        'category' => (string)(int)$pmEdit['category_id'], 'subcategory' => $pmEdit['subcategory_id'] ? (string)(int)$pmEdit['subcategory_id'] : '', 'title' => $pmEdit['title'],
         'short_description' => $parts[0] ?? '', 'description' => $parts[1] ?? '',
         'price' => $pmEdit['price'] !== null ? (string)(int)$pmEdit['price'] : '', 'price_type' => $pmEdit['price_negotiable'] ? 'Negotiable' : 'Fixed',
-        'condition' => ['Like new' => 'Like New', 'Not applicable' => 'Not Applicable'][$pmEdit['item_condition'] ?? ''] ?? ($pmEdit['item_condition'] ?? ''),
+        'condition' => $cond,
         'locality' => $pmEdit['location'], 'city' => $pmEdit['city'], 'seller_name' => $pmEdit['contact_name'], 'mobile' => $pmEdit['phone'],
         'whatsapp' => $pmEdit['whatsapp'], 'email' => $pmEdit['email'], 'visibility' => $pmEdit['visibility_type'] === 'global' ? 'Public' : 'Community',
     ];
@@ -135,70 +146,15 @@ include 'header.php'; ?>
                             </div>
 
                             <div class="pl-post-category-grid">
+                                <?php foreach ($pmCats as $c): ?>
                                 <label class="pl-post-category-option">
-                                    <input type="radio" name="category"
-                                           value="Property" required>
+                                    <input type="radio" name="category" value="<?= (int)$c['id'] ?>" required>
                                     <span class="pl-post-category-box">
-                                        <i class="fas fa-home"></i>
-                                        <strong>Property</strong>
+                                        <i class="fas <?= e(pm_cat_icon($c)) ?>"></i>
+                                        <strong><?= e($c['name']) ?></strong>
                                     </span>
                                 </label>
-
-                                <label class="pl-post-category-option">
-                                    <input type="radio" name="category" value="Cars">
-                                    <span class="pl-post-category-box">
-                                        <i class="fas fa-car"></i>
-                                        <strong>Cars</strong>
-                                    </span>
-                                </label>
-
-                                <label class="pl-post-category-option">
-                                    <input type="radio" name="category" value="Bikes">
-                                    <span class="pl-post-category-box">
-                                        <i class="fas fa-motorcycle"></i>
-                                        <strong>Bikes</strong>
-                                    </span>
-                                </label>
-
-                                <label class="pl-post-category-option">
-                                    <input type="radio" name="category" value="Electronics">
-                                    <span class="pl-post-category-box">
-                                        <i class="fas fa-laptop"></i>
-                                        <strong>Electronics</strong>
-                                    </span>
-                                </label>
-
-                                <label class="pl-post-category-option">
-                                    <input type="radio" name="category" value="Furniture">
-                                    <span class="pl-post-category-box">
-                                        <i class="fas fa-couch"></i>
-                                        <strong>Furniture</strong>
-                                    </span>
-                                </label>
-
-                                <label class="pl-post-category-option">
-                                    <input type="radio" name="category" value="Products">
-                                    <span class="pl-post-category-box">
-                                        <i class="fas fa-shopping-bag"></i>
-                                        <strong>Products</strong>
-                                    </span>
-                                </label>
-
-                                <label class="pl-post-category-option">
-                                    <input type="radio" name="category" value="Services">
-                                    <span class="pl-post-category-box">
-                                        <i class="fas fa-tools"></i>
-                                        <strong>Services</strong>
-                                    </span>
-                                </label>
-
-                                <label class="pl-post-category-option">
-                                    <input type="radio" name="category" value="Other">
-                                    <span class="pl-post-category-box">
-                                        <i class="fas fa-ellipsis-h"></i>
-                                        <strong>Other</strong>
-                                    </span>
-                                </label>
+                                <?php endforeach; ?>
                             </div>
                         </section>
 
@@ -235,11 +191,7 @@ include 'header.php'; ?>
                                     <label for="plPostCondition">Condition <span>*</span></label>
                                     <select id="plPostCondition" name="condition" required>
                                         <option value="">Select condition</option>
-                                        <option value="New">New</option>
-                                        <option value="Like New">Like New</option>
-                                        <option value="Used">Used</option>
-                                        <option value="Refurbished">Refurbished</option>
-                                        <option value="Not Applicable">Not Applicable</option>
+                                        <?php foreach (PL_MP_CONDITIONS as $c): ?><option value="<?= e($c) ?>"><?= e($c) ?></option><?php endforeach; ?>
                                     </select>
                                 </div>
 
@@ -307,243 +259,8 @@ include 'header.php'; ?>
                                 </div>
                             </div>
 
-                            <!-- Property Fields -->
-                            <div class="pl-post-dynamic-group" data-category="Property" hidden>
-                                <div class="pl-post-form-grid">
-                                    <div class="pl-post-field">
-                                        <label for="plPostPropertyType">Property Type</label>
-                                        <select id="plPostPropertyType" name="property_type">
-                                            <option value="">Select property type</option>
-                                            <option>Apartment / Flat</option>
-                                            <option>Independent House</option>
-                                            <option>Villa</option>
-                                            <option>Residential Plot</option>
-                                            <option>Commercial Property</option>
-                                            <option>Shop / Office</option>
-                                            <option>Land</option>
-                                            <option>Other</option>
-                                        </select>
-                                    </div>
-
-                                    <div class="pl-post-field">
-                                        <label for="plPostAreaSize">Area / Size</label>
-                                        <input type="number" id="plPostAreaSize"
-                                               name="area_size" min="0"
-                                               placeholder="Enter area">
-                                    </div>
-
-                                    <div class="pl-post-field">
-                                        <label for="plPostAreaUnit">Area Unit</label>
-                                        <select id="plPostAreaUnit" name="area_unit">
-                                            <option value="sqft">Square Feet</option>
-                                            <option value="sqm">Square Metres</option>
-                                            <option value="sqyd">Square Yards</option>
-                                            <option value="acre">Acres</option>
-                                            <option value="bigha">Bigha</option>
-                                        </select>
-                                    </div>
-
-                                    <div class="pl-post-field">
-                                        <label for="plPostBedrooms">Bedrooms</label>
-                                        <input type="number" id="plPostBedrooms"
-                                               name="bedrooms" min="0" placeholder="Number of bedrooms">
-                                    </div>
-
-                                    <div class="pl-post-field">
-                                        <label for="plPostBathrooms">Bathrooms</label>
-                                        <input type="number" id="plPostBathrooms"
-                                               name="bathrooms" min="0" placeholder="Number of bathrooms">
-                                    </div>
-
-                                    <div class="pl-post-field">
-                                        <label for="plPostFurnishing">Furnishing</label>
-                                        <select id="plPostFurnishing" name="furnishing">
-                                            <option value="">Select furnishing</option>
-                                            <option>Furnished</option>
-                                            <option>Semi-Furnished</option>
-                                            <option>Unfurnished</option>
-                                        </select>
-                                    </div>
-                                </div>
-                            </div>
-
-                            <!-- Cars and Bikes -->
-                            <div class="pl-post-dynamic-group" data-category="Cars,Bikes" hidden>
-                                <div class="pl-post-form-grid">
-                                    <div class="pl-post-field">
-                                        <label for="plPostVehicleBrand">Brand</label>
-                                        <input type="text" id="plPostVehicleBrand"
-                                               name="vehicle_brand" placeholder="Example: Honda">
-                                    </div>
-
-                                    <div class="pl-post-field">
-                                        <label for="plPostVehicleModel">Model</label>
-                                        <input type="text" id="plPostVehicleModel"
-                                               name="vehicle_model" placeholder="Enter model">
-                                    </div>
-
-                                    <div class="pl-post-field">
-                                        <label for="plPostVehicleYear">Manufacturing Year</label>
-                                        <input type="number" id="plPostVehicleYear"
-                                               name="vehicle_year" min="1950" max="2100"
-                                               placeholder="Example: 2023">
-                                    </div>
-
-                                    <div class="pl-post-field">
-                                        <label for="plPostKilometres">Kilometres Driven</label>
-                                        <input type="number" id="plPostKilometres"
-                                               name="kilometres_driven" min="0"
-                                               placeholder="Example: 25000">
-                                    </div>
-
-                                    <div class="pl-post-field">
-                                        <label for="plPostFuelType">Fuel Type</label>
-                                        <select id="plPostFuelType" name="fuel_type">
-                                            <option value="">Select fuel type</option>
-                                            <option>Petrol</option>
-                                            <option>Diesel</option>
-                                            <option>Electric</option>
-                                            <option>Hybrid</option>
-                                            <option>CNG</option>
-                                            <option>Other</option>
-                                        </select>
-                                    </div>
-
-                                    <div class="pl-post-field">
-                                        <label for="plPostOwnership">Ownership</label>
-                                        <select id="plPostOwnership" name="ownership">
-                                            <option value="">Select ownership</option>
-                                            <option>First Owner</option>
-                                            <option>Second Owner</option>
-                                            <option>Third Owner</option>
-                                            <option>Fourth or More Owner</option>
-                                        </select>
-                                    </div>
-                                </div>
-                            </div>
-
-                            <!-- Electronics -->
-                            <div class="pl-post-dynamic-group" data-category="Electronics" hidden>
-                                <div class="pl-post-form-grid">
-                                    <div class="pl-post-field">
-                                        <label for="plPostElectronicBrand">Brand</label>
-                                        <input type="text" id="plPostElectronicBrand"
-                                               name="electronic_brand" placeholder="Enter brand">
-                                    </div>
-
-                                    <div class="pl-post-field">
-                                        <label for="plPostElectronicModel">Model</label>
-                                        <input type="text" id="plPostElectronicModel"
-                                               name="electronic_model" placeholder="Enter model">
-                                    </div>
-
-                                    <div class="pl-post-field">
-                                        <label for="plPostPurchaseYear">Purchase Year</label>
-                                        <input type="number" id="plPostPurchaseYear"
-                                               name="purchase_year" min="1950" max="2100"
-                                               placeholder="Example: 2025">
-                                    </div>
-
-                                    <div class="pl-post-field">
-                                        <label for="plPostWarranty">Warranty</label>
-                                        <select id="plPostWarranty" name="warranty">
-                                            <option value="">Select warranty status</option>
-                                            <option>Under Warranty</option>
-                                            <option>Warranty Expired</option>
-                                            <option>No Warranty</option>
-                                            <option>Not Sure</option>
-                                        </select>
-                                    </div>
-                                </div>
-                            </div>
-
-                            <!-- Furniture -->
-                            <div class="pl-post-dynamic-group" data-category="Furniture" hidden>
-                                <div class="pl-post-form-grid">
-                                    <div class="pl-post-field">
-                                        <label for="plPostFurnitureType">Furniture Type</label>
-                                        <input type="text" id="plPostFurnitureType"
-                                               name="furniture_type"
-                                               placeholder="Example: Sofa, Bed, Table">
-                                    </div>
-
-                                    <div class="pl-post-field">
-                                        <label for="plPostMaterial">Material</label>
-                                        <input type="text" id="plPostMaterial"
-                                               name="material"
-                                               placeholder="Example: Wood, Metal">
-                                    </div>
-
-                                    <div class="pl-post-field">
-                                        <label for="plPostDimensions">Dimensions</label>
-                                        <input type="text" id="plPostDimensions"
-                                               name="dimensions"
-                                               placeholder="Length × Width × Height">
-                                    </div>
-                                </div>
-                            </div>
-
-                            <!-- Products -->
-                            <div class="pl-post-dynamic-group" data-category="Products" hidden>
-                                <div class="pl-post-form-grid">
-                                    <div class="pl-post-field">
-                                        <label for="plPostProductBrand">Brand (Optional)</label>
-                                        <input type="text" id="plPostProductBrand"
-                                               name="product_brand" placeholder="Enter brand">
-                                    </div>
-
-                                    <div class="pl-post-field">
-                                        <label for="plPostStock">Available Quantity</label>
-                                        <input type="number" id="plPostStock"
-                                               name="stock_quantity" min="1"
-                                               placeholder="Enter quantity">
-                                    </div>
-                                </div>
-                            </div>
-
-                            <!-- Services -->
-                            <div class="pl-post-dynamic-group" data-category="Services" hidden>
-                                <div class="pl-post-form-grid">
-                                    <div class="pl-post-field">
-                                        <label for="plPostServiceType">Service Type</label>
-                                        <input type="text" id="plPostServiceType"
-                                               name="service_type"
-                                               placeholder="Example: Home Painting">
-                                    </div>
-
-                                    <div class="pl-post-field">
-                                        <label for="plPostServiceCharge">Pricing Basis</label>
-                                        <select id="plPostServiceCharge" name="service_pricing">
-                                            <option value="">Select pricing basis</option>
-                                            <option>Fixed Price</option>
-                                            <option>Starting From</option>
-                                            <option>Per Hour</option>
-                                            <option>Per Day</option>
-                                            <option>Per Item</option>
-                                            <option>Request a Quote</option>
-                                        </select>
-                                    </div>
-
-                                    <div class="pl-post-field pl-post-full">
-                                        <label for="plPostServiceCoverage">Service Area</label>
-                                        <input type="text" id="plPostServiceCoverage"
-                                               name="service_area"
-                                               placeholder="Where do you provide this service?">
-                                    </div>
-                                </div>
-                            </div>
-
-                            <!-- Other -->
-                            <div class="pl-post-dynamic-group" data-category="Other" hidden>
-                                <div class="pl-post-form-grid">
-                                    <div class="pl-post-field pl-post-full">
-                                        <label for="plPostOtherType">Item Type</label>
-                                        <input type="text" id="plPostOtherType"
-                                               name="other_type"
-                                               placeholder="Describe the item or listing type">
-                                    </div>
-                                </div>
-                            </div>
+                            <!-- Fields come from Admin > Marketplace > Category Fields (window.PM_FIELDS) -->
+                            <div class="pl-post-form-grid" id="plPostDynFields"></div>
                         </section>
 
                         <!-- Images -->
@@ -835,10 +552,12 @@ include 'header.php'; ?>
                             <i class="fas fa-eye"></i> Preview Listing
                         </button>
 
+                        <?php if (!$pmEdit || $pmEdit['status'] === 'draft'): ?>
                         <button type="button" class="pl-post-btn pl-post-draft-btn"
                                 id="plPostSaveDraft">
                             <i class="far fa-save"></i> Save Draft
                         </button>
+                        <?php endif; ?>
 
                         <button type="submit" class="pl-post-btn pl-post-submit-btn"
                                 id="plPostSubmit">
@@ -916,5 +635,5 @@ include 'header.php'; ?>
 </main>
 
 
-<script>window.PM_EDIT_ID=<?= (int)($pmEdit['id'] ?? 0) ?>;window.PM_FILL=<?= json_encode($pmFill, JSON_HEX_TAG | JSON_HEX_AMP) ?>;</script>
+<script>window.PM_EDIT_ID=<?= (int)($pmEdit['id'] ?? 0) ?>;window.PM_STATUS=<?= json_encode((string)($pmEdit['status'] ?? '')) ?>;window.PM_SUBS=<?= json_encode((object)$pmSubs, JSON_HEX_TAG | JSON_HEX_AMP) ?>;window.PM_FIELDS=<?= json_encode((object)$pmFields, JSON_HEX_TAG | JSON_HEX_AMP) ?>;window.PM_FILL=<?= json_encode($pmFill, JSON_HEX_TAG | JSON_HEX_AMP) ?>;</script>
 <?php include 'footer.php'; ?>

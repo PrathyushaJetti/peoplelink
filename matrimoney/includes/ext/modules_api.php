@@ -58,6 +58,14 @@ function pl_api_update(array $E, array $x, ?array $r): array {
     if ($err) return ['error' => $err, 'code' => 'VALIDATION_ERROR'];
     if ($E['scope'] === 'mixed' && in_array($_POST['visibility_type'] ?? '', ['community', 'global'], true)) $cols['visibility_type'] = $_POST['visibility_type'];
     $re = $E['statuses'] && in_array($r[$E['status_col']], ['approved', 'rejected'], true) && in_array('pending', $E['statuses'], true);
+    // modules with 'reapprove_fields': an approved item goes back to review only when one of those fields really changed
+    if ($re && !empty($E['reapprove_fields']) && $r[$E['status_col']] === 'approved') {
+        $re = false;
+        foreach ($E['reapprove_fields'] as $c) if (array_key_exists($c, $cols)) {
+            $a = $cols[$c]; $b = $r[$c] ?? null;
+            if (is_numeric($a) && is_numeric($b) ? (float)$a != (float)$b : trim((string)$a) !== trim((string)$b)) { $re = true; break; }
+        }
+    }
     if ($re) $cols[$E['status_col']] = 'pending';
     foreach ($E['fields'] as $c => $f) if ($f['type'] === 'image' && array_key_exists($c, $cols) && $cols[$c] !== $r[$c]) pl_delete_file($r[$c]);
     // a changed address without new coordinates: look the location up again
@@ -84,7 +92,7 @@ function pl_api_enquiry(array $E, array $x, array $r, string $kind = 'enquiry'):
     db()->prepare('INSERT INTO enquiries (entity, entity_id, community_id, user_id, owner_user_id, kind, name, phone, email, message) VALUES (?,?,?,?,?,?,?,?,?,?)')
         ->execute([$E['table'], $r['id'], $r['community_id'], $x['uid'], $r['user_id'], $kind, mb_substr(trim((string)($_POST['name'] ?? $x['user']['name'])), 0, 120), mb_substr($phone, 0, 30), mb_substr($email, 0, 160), $msg]);
     $t = pl_entity_title($E, $r);
-    admin_notify($kind === 'register' ? 'event' : 'enquiry', $kind === 'register' ? 'New event registration' : 'New enquiry: ' . $E['label'], $x['user']['name'] . ($kind === 'register' ? ' registered for ' : ' sent an enquiry about ') . "“$t”.", 'admin/enquiries.php', $r['community_id'] ? (int)$r['community_id'] : null, 'enquiries', (int)db()->lastInsertId());
+    admin_notify($kind === 'register' ? 'event' : 'enquiry', $kind === 'register' ? 'New event registration' : 'New enquiry: ' . $E['label'], $x['user']['name'] . ($kind === 'register' ? ' registered for ' : ' sent an enquiry about ') . "“{$t}”.", 'admin/enquiries.php', $r['community_id'] ? (int)$r['community_id'] : null, 'enquiries', (int)db()->lastInsertId());
     if ($r['user_id']) pl_notify_user((int)$r['user_id'], $r['community_id'] ? (int)$r['community_id'] : null, $kind === 'register' ? 'New event registration' : 'New enquiry',
         $x['user']['name'] . ($kind === 'register' ? ' registered for ' : ' sent an enquiry about ') . "\"$t\".", 'enquiry', $E['table'], (int)$r['id']);
     return ['message' => $kind === 'register' ? 'You are registered.' : 'Your enquiry has been sent.', 'enquiry_id' => (int)db()->lastInsertId()];

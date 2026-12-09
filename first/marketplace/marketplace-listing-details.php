@@ -23,6 +23,11 @@ $mdTel = preg_replace('/[^\d+]/', '', (string)($m['phone'] ?? ''));
 $mdSimilar = array_map('web_mp_card', array_values(array_filter(web_ent_list('mp_listing', ['category_id' => $m['category_id'], 'sort' => 'recent'], 4)['items'] ?? [], fn($s) => (int)$s['id'] !== $mdId)));
 $mdSimilar = array_slice($mdSimilar, 0, 3);
 $fmtKey = fn($k) => ucwords(str_replace(['_', '-'], ' ', (string)$k));
+// specifications use the labels from Admin > Category Fields (spec 5B section 14)
+if (!empty($mdRes['item']['specs'])) { $mdDetails = array_column($mdRes['item']['specs'], 'value', 'label'); $fmtKey = fn($k) => (string)$k; }
+else unset($mdDetails['contact_methods'], $mdDetails['save_as_draft']);
+$mdStatus = (string)($mdRes['item']['listing_status'] ?? '');
+$mdStatusText = ['sold' => 'Sold', 'closed' => 'Closed', 'expired' => 'Expired', 'pending_approval' => 'Pending approval', 'draft' => 'Draft', 'rejected' => 'Rejected'][$mdStatus] ?? 'Not available';
 include 'header.php'; ?>
 
 
@@ -36,7 +41,7 @@ include 'header.php'; ?>
                     <div class="pl-md-gallery">
                         <div class="pl-md-main-image">
                             <img src="<?= h($mdImages[0] ?? 'images/no-photo.svg') ?>" id="plMdMainImage" alt="<?= h($m['title']) ?>">
-                            <span class="pl-md-image-status"><i class="fas fa-check-circle"></i> <?= $mdOpen ? 'Available' : 'Not available' ?></span>
+                            <span class="pl-md-image-status"><i class="fas fa-check-circle"></i> <?= $mdOpen ? 'Available' : h($mdStatusText) ?></span>
                             <?php if (count($mdImages) > 1): ?><span class="pl-md-image-count" id="plMdImageCount">1 / <?= count($mdImages) ?></span><?php endif; ?>
                         </div>
                         <?php if (count($mdImages) > 1): ?>
@@ -51,7 +56,7 @@ include 'header.php'; ?>
                         <div class="pl-md-listing-heading"><h1><?= h($m['title']) ?></h1><div class="pl-md-meta-line"><span><i class="fas fa-map-marker-alt"></i> <?= h($m['location_text']) ?></span><span><i class="far fa-calendar-alt"></i> Posted <?= h(date('d F Y', strtotime($m['created_at']))) ?></span></div></div>
                         <div class="pl-md-price-row">
                             <div><span class="pl-md-price-label"><?= ($m['listing_type'] ?? '') === 'Rent' ? 'Rent' : 'Asking Price' ?></span><div class="pl-md-price"><?= h($m['price_text']) ?></div><?php if (!empty($m['price_negotiable'])): ?><span class="pl-md-price-type"><i class="fas fa-handshake"></i> Price negotiable</span><?php endif; ?></div>
-                            <span class="pl-md-availability"><span></span> <?= $mdOpen ? 'Available' : 'Not available' ?></span>
+                            <span class="pl-md-availability"><span></span> <?= $mdOpen ? 'Available' : h($mdStatusText) ?></span>
                         </div>
                         <div class="pl-md-actions">
                             <?php if (!$mdOwn): ?><button type="button" class="pl-md-btn pl-md-save" data-live="1" data-save-id="<?= $mdId ?>" data-saved="<?= !empty($m['saved']) ? '1' : '0' ?>" aria-pressed="<?= !empty($m['saved']) ? 'true' : 'false' ?>"><i class="<?= !empty($m['saved']) ? 'fas' : 'far' ?> fa-heart"></i> <span>Save Listing</span></button>
@@ -109,11 +114,13 @@ include 'header.php'; ?>
                             <div><i class="fas fa-users"></i> <span>Community: <?= h($m['community_name'] ?? 'All communities') ?></span></div>
                             <?php if ($mdSeller['created_at']): ?><div><i class="far fa-calendar-alt"></i> <span>Member since: <?= h(date('M Y', strtotime($mdSeller['created_at']))) ?></span></div><?php endif; ?>
                         </div>
-                        <?php if (!$mdOwn): ?><a href="#plMdContact" class="pl-md-sidebar-contact">Contact Seller <i class="fas fa-arrow-right"></i></a><?php endif; ?>
+                        <?php if (!$mdOwn): ?><a href="#plMdContact" class="pl-md-sidebar-contact">Contact Seller <i class="fas fa-arrow-right"></i></a>
+                        <?php if ($webUser): ?><div class="pl-md-seller-tools"><button type="button" id="plMdReportSeller"><i class="fas fa-user-shield"></i> Report seller</button><button type="button" id="plMdBlockSeller" data-id="<?= $mdId ?>"><i class="fas fa-ban"></i> Block seller</button></div><?php endif; ?><?php endif; ?>
                         <p class="pl-md-privacy-note"><i class="fas fa-lock"></i> Contact information is shared according to member privacy settings.</p>
                     </section>
 
-                    <?php if (!$mdOwn): ?>
+                    <?php if (!$mdOwn && !$mdOpen): ?><section class="pl-md-card pl-md-contact-card" id="plMdContact"><div class="pl-md-sidebar-heading"><h2>Contact Seller</h2><i class="fas fa-comments"></i></div><p>This listing is <?= h(strtolower($mdStatusText)) ?>, so new enquiries are not accepted.</p></section><?php endif; ?>
+                    <?php if (!$mdOwn && $mdOpen): ?>
                     <section class="pl-md-card pl-md-contact-card" id="plMdContact">
                         <div class="pl-md-sidebar-heading"><h2>Contact Seller</h2><i class="fas fa-comments"></i></div>
                         <p>Interested in this listing? Contact the seller for more information.</p>
@@ -130,7 +137,7 @@ include 'header.php'; ?>
                         <div><span>Listing ID</span><strong>PL<?= str_pad((string)$mdId, 3, '0', STR_PAD_LEFT) ?></strong></div>
                         <div><span>Posted Date</span><strong><?= h(date('d F Y', strtotime($m['created_at']))) ?></strong></div>
                         <div><span>Last Updated</span><strong><?= h(date('d F Y', strtotime($m['updated_at']))) ?></strong></div>
-                        <div><span>Status</span><strong class="pl-md-green-text"><?= $mdOpen ? 'Available' : h(ucfirst((string)$mdRow['status'])) ?></strong></div>
+                        <div><span>Status</span><strong class="pl-md-green-text"><?= $mdOpen ? 'Available' : h($mdStatusText) ?></strong></div>
                         <?php if (!$mdOwn): ?><button type="button" id="plMdReport" class="pl-md-report-btn"><i class="fas fa-flag"></i> Report this listing</button><?php endif; ?>
                     </section>
                 </aside>
@@ -164,8 +171,22 @@ include 'header.php'; ?>
             <h2 id="plMdReportTitle">Report this Listing</h2>
             <p class="pl-md-modal-subtitle">Tell us why this listing needs review.</p>
             <form id="plMdReportLive" data-id="<?= $mdId ?>">
-                <div class="pl-md-form-group"><label for="plMdReportReason">Reason for Report</label><select id="plMdReportReason" name="reason" required><option value="">Select a reason</option><option>Misleading information</option><option>Spam or duplicate listing</option><option>Suspected fraud</option><option>Prohibited item</option><option>Other</option></select></div>
+                <div class="pl-md-form-group"><label for="plMdReportReason">Reason for Report</label><select id="plMdReportReason" name="reason" required><option value="">Select a reason</option><?php foreach (PL_MP_REPORT_REASONS as $rr): ?><option><?= h($rr) ?></option><?php endforeach; ?></select></div>
                 <div class="pl-md-form-group"><label for="plMdReportMessage">Additional Details</label><textarea id="plMdReportMessage" name="details" rows="3" placeholder="Additional details (optional)"></textarea></div>
+                <button type="submit" class="pl-md-submit-enquiry">Submit Report <i class="fas fa-paper-plane"></i></button>
+            </form>
+        </div>
+    </div>
+    <div class="pl-md-modal" id="plMdSellerModal" aria-hidden="true">
+        <div class="pl-md-modal-backdrop" data-seller-close></div>
+        <div class="pl-md-modal-dialog" role="dialog" aria-modal="true" aria-labelledby="plMdSellerTitle">
+            <button type="button" class="pl-md-modal-close" data-seller-close aria-label="Close"><i class="fas fa-times"></i></button>
+            <div class="pl-md-modal-icon pl-md-report-icon"><i class="fas fa-user-shield"></i></div>
+            <h2 id="plMdSellerTitle">Report Seller</h2>
+            <p class="pl-md-modal-subtitle">Our team reviews every report. The seller is not told who reported them.</p>
+            <form id="plMdSellerLive" data-id="<?= $mdId ?>">
+                <div class="pl-md-form-group"><label for="plMdSellerReason">Reason</label><select id="plMdSellerReason" name="reason" required><option value="">Select a reason</option><?php foreach (PL_MP_SELLER_REASONS as $rr): ?><option><?= h($rr) ?></option><?php endforeach; ?></select></div>
+                <div class="pl-md-form-group"><label for="plMdSellerMsg">Additional Details</label><textarea id="plMdSellerMsg" name="details" rows="3" placeholder="Additional details (optional)"></textarea></div>
                 <button type="submit" class="pl-md-submit-enquiry">Submit Report <i class="fas fa-paper-plane"></i></button>
             </form>
         </div>
@@ -193,6 +214,16 @@ document.addEventListener('DOMContentLoaded', function () {
   }
   wire('plMdEnquiryLive', 'marketplace_enquiry', 'plMdEnquiryModal', 'Your enquiry has been sent.');
   wire('plMdReportLive', 'marketplace_report', 'plMdReportModal', 'Report submitted.');
+  wire('plMdSellerLive', 'marketplace_report_seller', 'plMdSellerModal', 'Report submitted.');
+  var sm = document.getElementById('plMdSellerModal'), rs = document.getElementById('plMdReportSeller'), bs = document.getElementById('plMdBlockSeller');
+  if (rs) rs.addEventListener('click', function () { sm.classList.add('open'); sm.setAttribute('aria-hidden', 'false'); document.body.style.overflow = 'hidden'; });
+  document.querySelectorAll('[data-seller-close]').forEach(function (b) { b.addEventListener('click', function () { sm.classList.remove('open'); sm.setAttribute('aria-hidden', 'true'); document.body.style.overflow = ''; }); });
+  if (bs) bs.addEventListener('click', async function () {
+    if (!confirm('Block this seller? You will no longer see their listings and they cannot receive enquiries from you. You can unblock them later from your settings.')) return;
+    bs.disabled = true;
+    try { var r = await PL.post('marketplace_block_seller', { id: bs.dataset.id }); if (!r.ok) { PL.toast(r.error || 'Could not block this seller.', true); return; } PL.toast(r.message || 'Seller blocked.'); setTimeout(function () { location.href = 'marketplace-search-results.php'; }, 900); }
+    catch (e) {} finally { bs.disabled = false; }
+  });
 });
 </script>
 

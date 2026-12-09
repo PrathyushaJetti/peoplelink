@@ -651,6 +651,7 @@ function pl_remove_device_token(int $uid, string $token): array {
 }
 
 require_once __DIR__ . '/modules.php';
+require_once __DIR__ . '/marketplace.php'; // Marketplace spec 5B: dynamic fields, lifecycle, enquiries, blocks
 require_once __DIR__ . '/registration_fee.php';
 require_once __DIR__ . '/master_data.php';
 require_once __DIR__ . '/filters.php'; // Advanced filters shared by every search

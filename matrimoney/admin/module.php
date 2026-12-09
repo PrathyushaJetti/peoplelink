@@ -4,12 +4,17 @@ require __DIR__ . '/_boot.php';
 
 $DASH = [
     'marketplace' => ['Marketplace Dashboard', 'mp_listing', [
-        ['Total Listings', 'mp_listing', '1=1', 'fa-store'],
-        ['Pending Listings', 'mp_listing', "t.status='pending'", 'fa-hourglass-half'],
-        ['Approved & Active', 'mp_listing', "t.status='approved' AND t.is_active=1 AND (t.expires_at IS NULL OR t.expires_at>=NOW())", 'fa-circle-check'],
-        ['Rejected', 'mp_listing', "t.status='rejected'", 'fa-ban'],
-        ['Expired / Closed', 'mp_listing', "(t.status='closed' OR t.expires_at<NOW())", 'fa-box-archive'],
-        ['Featured', 'mp_listing', 't.is_featured=1', 'fa-star'],
+        // spec 5B section 35
+        ['Total Listings', 'mp_listing', "t.status<>'draft'", 'fa-store'],
+        ['Active Listings', 'mp_listing', "t.status='approved' AND t.is_active=1 AND (t.expires_at IS NULL OR t.expires_at>=NOW())", 'fa-circle-check'],
+        ['Pending Approval', 'mp_listing', "t.status='pending'", 'fa-hourglass-half'],
+        ['Rejected Listings', 'mp_listing', "t.status='rejected'", 'fa-ban'],
+        ['Sold Listings', 'mp_listing', "t.status='sold'", 'fa-handshake'],
+        ['Closed Listings', 'mp_listing', "t.status='closed'", 'fa-box-archive'],
+        ['Expired Listings', 'mp_listing', "(t.status='expired' OR (t.status='approved' AND t.expires_at<NOW()))", 'fa-calendar-xmark'],
+        ['Total Enquiries', fn() => scalar("SELECT COUNT(*) FROM enquiries WHERE entity='mp_listings'"), null, 'fa-comments'],
+        ['Reported Listings', fn() => scalar("SELECT COUNT(DISTINCT entity_id) FROM content_reports WHERE entity='mp_listings' AND status='open'"), null, 'fa-flag'],
+        ['New Listings Today', 'mp_listing', 't.created_at >= CURDATE()', 'fa-calendar-day'],
     ]],
     'members' => ['Members & Family Dashboard', 'member', [
         ['Total Members', 'member', '1=1', 'fa-users'],
@@ -89,6 +94,7 @@ echo pl_stat_cards(array_map(fn($c) => [$c[0], $c[1] instanceof Closure ? ($c[1]
 </div>
 <?php if ($E['statuses']): ?><div class="card anim"><div class="card-h"><h3>Waiting for approval</h3><a class="btn btn-line btn-sm" href="manage.php?e=<?= e($mainKey) ?>&status=pending">View all <?= icon('fa-arrow-right') ?></a></div><?= pl_admin_table($E, $pending, $E['scope'] === 'mixed') ?></div><?php endif; ?>
 <div class="card anim"><div class="card-h"><h3>Recently added</h3></div><?= pl_admin_table($E, $recent, $E['scope'] === 'mixed') ?></div>
+<?php if ($m === 'marketplace'): include __DIR__ . '/_mp_analytics.php'; endif; // spec 5B section 43 ?>
 <?php if ($m === 'events'): $AE = pl_entity('ad'); $aa = []; $ab = pl_admin_base($AE, $cid, $aa, []); ?>
 <div class="card anim"><div class="card-h"><h3>Recent advertisements</h3><a class="btn btn-line btn-sm" href="manage.php?e=ad">Manage ads <?= icon('fa-arrow-right') ?></a></div><?= pl_admin_table($AE, rows("SELECT t.* FROM advertisements t WHERE $ab ORDER BY t.id DESC LIMIT 6", $aa), true) ?></div>
 <?php endif;

@@ -2132,9 +2132,6 @@ document.addEventListener("DOMContentLoaded", function () {
 
     const categoryDetails = document.getElementById("plPostCategoryDetails");
     const dynamicTitle = document.getElementById("plPostDynamicTitle");
-    const dynamicGroups = Array.from(
-        document.querySelectorAll(".pl-post-dynamic-group")
-    );
 
     const mainImageInput = document.getElementById("plPostMainImage");
     const additionalImagesInput = document.getElementById("plPostAdditionalImages");
@@ -2153,78 +2150,10 @@ document.addEventListener("DOMContentLoaded", function () {
     const shortDescription = document.getElementById("plPostShortDescription");
     const description = document.getElementById("plPostDescription");
 
-    const subcategories = {
-        Property: [
-            "Apartment / Flat",
-            "Independent House",
-            "Villa",
-            "Residential Plot",
-            "Commercial Property",
-            "Shop / Office",
-            "Land",
-            "Other"
-        ],
-        Cars: [
-            "Hatchback",
-            "Sedan",
-            "SUV",
-            "Luxury Car",
-            "Electric Car",
-            "Other"
-        ],
-        Bikes: [
-            "Motorcycle",
-            "Scooter",
-            "Electric Scooter",
-            "Electric Bike",
-            "Other"
-        ],
-        Electronics: [
-            "Mobile Phones",
-            "Laptops",
-            "Computers",
-            "Tablets",
-            "Televisions",
-            "Cameras",
-            "Home Appliances",
-            "Accessories",
-            "Other"
-        ],
-        Furniture: [
-            "Sofa",
-            "Bed",
-            "Table",
-            "Chair",
-            "Wardrobe",
-            "Office Furniture",
-            "Other"
-        ],
-        Products: [
-            "Clothing",
-            "Footwear",
-            "Books",
-            "Home Products",
-            "Handmade Products",
-            "Accessories",
-            "Other"
-        ],
-        Services: [
-            "Home Services",
-            "Repair & Maintenance",
-            "Professional Services",
-            "Education & Training",
-            "Events",
-            "Business Services",
-            "Other"
-        ],
-        Other: [
-            "Collectibles",
-            "Sports Equipment",
-            "Musical Instruments",
-            "Hobby Items",
-            "Other"
-        ]
-    };
+    /* Subcategories and category fields come from the admin panel (window.PM_SUBS / window.PM_FIELDS) */
+    const subcategories = window.PM_SUBS || {};
+    const categoryFields = window.PM_FIELDS || {};
+    const dynFields = document.getElementById("plPostDynFields");
 
     let currentObjectUrls = [];
     let previousFocus = null;
@@ -2241,69 +2170,121 @@ document.addEventListener("DOMContentLoaded", function () {
         }, 3000);
     }
 
-    /* Selected category */
+    /* Selected category (id) */
     function getSelectedCategory() {
         const selected = form.querySelector('input[name="category"]:checked');
         return selected ? selected.value : "";
     }
 
+    function getSelectedCategoryName() {
+        const selected = form.querySelector('input[name="category"]:checked');
+        const label = selected && selected.closest("label").querySelector("strong");
+        return label ? label.textContent.trim() : "";
+    }
+
     /* Rebuild subcategories */
     function updateSubcategories(category, selectedValue) {
         const select = document.getElementById("plPostSubcategory");
+        const list = subcategories[category] || [];
 
         select.replaceChildren();
 
         const placeholder = document.createElement("option");
         placeholder.value = "";
-        placeholder.textContent = "Select subcategory";
+        placeholder.textContent = list.length ? "Select subcategory" : "No subcategories";
         select.appendChild(placeholder);
 
-        (subcategories[category] || []).forEach(function (name) {
-            const option = document.createElement("option");
-            option.value = name;
-            option.textContent = name;
-
-            if (selectedValue === name) {
-                option.selected = true;
-            }
-
+        list.forEach(function (sub) {
+            const option = new Option(sub.name, String(sub.id));
+            if (String(selectedValue) === String(sub.id)) option.selected = true;
             select.appendChild(option);
         });
+
+        select.required = list.length > 0;
+        select.disabled = !list.length;
     }
 
-    /* Show fields for selected category */
+    /* One input for a field definition from the admin panel */
+    function buildField(f, value) {
+        const wrap = document.createElement("div");
+        wrap.className = "pl-post-field" + (f.type === "textarea" ? " pl-post-full" : "");
+
+        const id = "plPostDyn_" + f.key;
+        const label = document.createElement("label");
+        label.htmlFor = id;
+        label.textContent = f.label + " ";
+        if (f.required) {
+            const star = document.createElement("span");
+            star.textContent = "*";
+            label.appendChild(star);
+        }
+
+        let input;
+        if (f.type === "select" || f.type === "yesno") {
+            input = document.createElement("select");
+            input.appendChild(new Option("Select " + f.label.toLowerCase(), ""));
+            (f.options || []).forEach(function (o) { input.appendChild(new Option(o, o)); });
+            if (value && !(f.options || []).some(function (o) { return o.toLowerCase() === String(value).toLowerCase(); })) input.appendChild(new Option(value, value));
+            const match = (f.options || []).find(function (o) { return o.toLowerCase() === String(value || "").toLowerCase(); });
+            input.value = match || value || "";
+        } else if (f.type === "textarea") {
+            input = document.createElement("textarea");
+            input.rows = 3;
+            input.value = value || "";
+        } else {
+            input = document.createElement("input");
+            input.type = f.type === "number" ? "number" : (f.type === "date" ? "date" : "text");
+            if (f.type === "number") { input.min = "0"; input.step = "any"; }
+            input.value = value || "";
+        }
+
+        input.id = id;
+        input.name = f.key;
+        input.required = !!f.required;
+        if (f.placeholder) input.placeholder = f.placeholder;
+        else if (input.tagName !== "SELECT") input.placeholder = "Enter " + f.label.toLowerCase();
+
+        wrap.append(label, input);
+        return wrap;
+    }
+
+    /* Show fields for the selected category + subcategory (values already typed are kept) */
+    function renderCategoryFields() {
+        const category = getSelectedCategory();
+        const sub = document.getElementById("plPostSubcategory").value;
+        const kept = {};
+
+        dynFields.querySelectorAll("[name]").forEach(function (el) { kept[el.name] = el.value; });
+        dynFields.replaceChildren();
+
+        const seen = {};
+        const list = (categoryFields[category] || []).concat(sub ? (categoryFields[sub] || []) : []);
+        list.forEach(function (f) {
+            if (seen[f.key]) return;
+            seen[f.key] = true;
+            const fill = (window.PM_FILL || {})[f.key];
+            dynFields.appendChild(buildField(f, kept[f.key] !== undefined ? kept[f.key] : (fill !== undefined ? fill : "")));
+        });
+
+        categoryDetails.hidden = !category || !dynFields.children.length;
+    }
+
     function updateCategoryFields() {
         const category = getSelectedCategory();
 
-        categoryDetails.hidden = !category;
-
-        dynamicGroups.forEach(function (group) {
-            const categories = (group.dataset.category || "")
-                .split(",")
-                .map(function (item) {
-                    return item.trim();
-                });
-
-            const isVisible = categories.includes(category);
-            group.hidden = !isVisible;
-
-            // Hidden category fields must not block form submission.
-            group.querySelectorAll("input, select, textarea").forEach(function (field) {
-                field.disabled = !isVisible;
-            });
-        });
-
         if (!category) {
+            categoryDetails.hidden = true;
             document.getElementById("plPostSubcategory").replaceChildren();
             return;
         }
 
-        dynamicTitle.textContent = category + " Details";
+        dynamicTitle.textContent = getSelectedCategoryName() + " Details";
 
         const currentSubcategory =
             document.getElementById("plPostSubcategory").value;
 
         updateSubcategories(category, currentSubcategory);
+        renderCategoryFields();
     }
 
     form.querySelectorAll('input[name="category"]').forEach(function (radio) {
@@ -2311,6 +2292,8 @@ document.addEventListener("DOMContentLoaded", function () {
             updateCategoryFields();
         });
     });
+
+    document.getElementById("plPostSubcategory").addEventListener("change", renderCategoryFields);
 
     /* Character counters */
     function updateCharacterCount(input, output) {
@@ -2458,8 +2441,8 @@ document.addEventListener("DOMContentLoaded", function () {
     function getFormDataForPreview() {
         return {
             title: getFieldValue("plPostTitle"),
-            category: getSelectedCategory(),
-            subcategory: getFieldValue("plPostSubcategory"),
+            category: getSelectedCategoryName(),
+            subcategory: (function () { const s = document.getElementById("plPostSubcategory"); return s.value ? s.options[s.selectedIndex].text : ""; })(),
             condition: getFieldValue("plPostCondition"),
             price: getFieldValue("plPostPrice"),
             priceType: getRadioValue("price_type"),
@@ -2514,6 +2497,10 @@ document.addEventListener("DOMContentLoaded", function () {
             "Price",
             data.price ? "₹" + data.price + " · " + data.priceType : ""
         );
+        dynFields.querySelectorAll(".pl-post-field").forEach(function (w) {
+            const el = w.querySelector("[name]");
+            if (el && el.value.trim()) appendPreviewItem(w.querySelector("label").firstChild.textContent.trim(), el.value.trim(), el.tagName === "TEXTAREA");
+        });
         appendPreviewItem("City", data.city);
         appendPreviewItem("Area / Locality", data.locality);
         appendPreviewItem("Seller", data.seller);
@@ -2597,157 +2584,55 @@ document.addEventListener("DOMContentLoaded", function () {
         openModal(previewModal);
     });
 
-    /* Draft storage: text fields only, for this browser */
-    const draftStorageKey = "peoplelink_marketplace_listing_draft";
+    /* Save / submit through post-marketplace-listing.php (marketplace backend, same as the app).
+       Save Draft keeps the listing private in My Listings until you submit it. */
+    function sendListing(asDraft) {
+        if (asDraft) {
+            if (!getSelectedCategory()) { showToast("Please select a listing category first."); return; }
+            const t = document.getElementById("plPostTitle");
+            if (!t.value.trim()) { showToast("Add a listing title to save a draft."); t.focus(); return; }
+        } else {
+            if (!form.reportValidity()) return;
 
-    function collectDraft() {
-        const data = {};
-
-        new FormData(form).forEach(function (value, key) {
-            if (value instanceof File) return;
-
-            if (Object.prototype.hasOwnProperty.call(data, key)) {
-                if (!Array.isArray(data[key])) {
-                    data[key] = [data[key]];
-                }
-
-                data[key].push(value);
-            } else {
-                data[key] = value;
-            }
-        });
-
-        return data;
-    }
-
-    function saveDraft() {
-        try {
-            const draft = collectDraft();
-
-            localStorage.setItem(
-                draftStorageKey,
-                JSON.stringify(draft)
-            );
-
-            showToast(
-                "Draft saved in this browser. Images are not saved in the draft."
-            );
-        } catch (error) {
-            showToast("Unable to save the draft in this browser.");
-        }
-    }
-
-    function restoreDraft() {
-        try {
-            const rawDraft = localStorage.getItem(draftStorageKey);
-            if (!rawDraft) return;
-
-            const draft = JSON.parse(rawDraft);
-
-            Object.entries(draft).forEach(function (entry) {
-                const name = entry[0];
-                const value = entry[1];
-
-                if (name === "category") {
-                    const categoryRadio = form.querySelector(
-                        'input[name="category"][value="' + value + '"]'
-                    );
-
-                    if (categoryRadio) categoryRadio.checked = true;
-                    return;
-                }
-
-                if (name === "price_type" || name === "visibility") {
-                    const radio = form.querySelector(
-                        'input[name="' + name + '"][value="' + value + '"]'
-                    );
-
-                    if (radio) radio.checked = true;
-                    return;
-                }
-
-                const fields = form.querySelectorAll(
-                    '[name="' + name.replace(/"/g, '\\"') + '"]'
-                );
-
-                fields.forEach(function (field) {
-                    if (field.type === "file") return;
-
-                    if (field.type === "checkbox") {
-                        const values = Array.isArray(value) ? value : [value];
-                        field.checked = values.includes(field.value);
-                    } else if (field.type === "radio") {
-                        field.checked = field.value === value;
-                    } else if (!Array.isArray(value)) {
-                        field.value = value;
-                    }
-                });
-            });
-
-            updateCategoryFields();
-
-            // Restore subcategory after its options have been rebuilt.
-            const subcategory = form.querySelector('[name="subcategory"]');
-            if (subcategory && draft.subcategory) {
-                subcategory.value = draft.subcategory;
+            if (!mainImageInput.files.length && !window.PM_EDIT_ID) {
+                showToast("Please select a main listing image.");
+                mainImageInput.focus();
+                return;
             }
 
-            updateCharacterCount(
-                shortDescription,
-                document.getElementById("plPostShortCount")
-            );
-
-            updateCharacterCount(
-                description,
-                document.getElementById("plPostDescriptionCount")
-            );
-        } catch (error) {
-            showToast("A saved draft could not be restored.");
-        }
-    }
-
-    draftButton.addEventListener("click", saveDraft);
-
-    /* Submission demo */
-    function submitListingDemo() {
-        if (!form.reportValidity()) {
-            return;
+            if (!getContactMethods().length) {
+                showToast("Please select at least one contact method.");
+                return;
+            }
         }
 
-        if (!mainImageInput.files.length && !window.PM_EDIT_ID) {
-            showToast("Please select a main listing image.");
-            mainImageInput.focus();
-            return;
-        }
-
-        const selectedMethods = getContactMethods();
-
-        if (!selectedMethods.length) {
-            showToast("Please select at least one contact method.");
-            return;
-        }
-
-        // Real submission: post-marketplace-listing.php saves it through the marketplace backend (same as the app)
         closeModal(previewModal);
         const fd = new FormData(form);
         fd.append("csrf", (window.PL_WEB || {}).csrf || "");
         if (window.PM_EDIT_ID) fd.append("edit_id", window.PM_EDIT_ID);
-        previewSubmitButton.disabled = true;
+        if (asDraft) fd.append("as_draft", "1");
+        [previewSubmitButton, draftButton, document.getElementById("plPostSubmit")].forEach(function (b) { if (b) b.disabled = true; });
         fetch(window.location.pathname + (window.PM_EDIT_ID ? "?edit=" + window.PM_EDIT_ID : ""), { method: "POST", body: fd, credentials: "same-origin" })
             .then(function (res) { return res.json(); })
             .then(function (r) {
                 if (!r.ok) { showToast(r.error || "Could not save the listing."); return; }
-                try { localStorage.removeItem("peoplelink-listing-draft"); } catch (e) {}
-                document.getElementById("plPostFeedbackTitle").textContent = window.PM_EDIT_ID ? "Listing Updated" : "Listing Submitted";
+                try { localStorage.removeItem("peoplelink_marketplace_listing_draft"); } catch (e) {}
+                document.getElementById("plPostFeedbackTitle").textContent = asDraft ? "Draft Saved" : (window.PM_EDIT_ID && window.PM_STATUS !== "draft" ? "Listing Updated" : "Listing Submitted");
                 document.getElementById("plPostFeedbackMessage").textContent = (r.message || "Saved.") +
                     (r.upload_error ? " Some photos were not uploaded: " + r.upload_error : "") +
-                    " You can follow its status in My Listings.";
+                    " You can follow it in My Listings.";
                 openModal(feedbackModal);
-                feedbackCloseButton.addEventListener("click", function () { window.location.href = "my-marketplace-listings.php"; }, { once: true });
+                feedbackCloseButton.addEventListener("click", function () { window.location.href = "my-marketplace-listings.php" + (asDraft ? "?status=draft" : ""); }, { once: true });
             })
             .catch(function () { showToast("Could not reach the server. Please try again."); })
-            .finally(function () { previewSubmitButton.disabled = false; });
+            .finally(function () {
+                [previewSubmitButton, draftButton, document.getElementById("plPostSubmit")].forEach(function (b) { if (b) b.disabled = false; });
+            });
     }
+
+    function submitListingDemo() { sendListing(false); }
+
+    if (draftButton) draftButton.addEventListener("click", function () { sendListing(true); });
 
     form.addEventListener("submit", function (event) {
         event.preventDefault();
@@ -2786,8 +2671,10 @@ document.addEventListener("DOMContentLoaded", function () {
         if (window.PM_EDIT_ID) { const h = document.querySelector(".pl-post-header h1, .pl-post-hero h1, main h1"); if (h) h.textContent = "Edit Listing"; }
     } else {
         updateCategoryFields();
-        restoreDraft();
     }
+    updateCharacterCount(shortDescription, document.getElementById("plPostShortCount"));
+    updateCharacterCount(description, document.getElementById("plPostDescriptionCount"));
+    if (window.PM_STATUS === "draft") { const s = document.getElementById("plPostSubmit"); if (s) s.innerHTML = '<i class="fas fa-paper-plane"></i> Submit for Approval'; }
 });
 
 
@@ -2839,6 +2726,8 @@ document.addEventListener("DOMContentLoaded", function () {
         draft: "Draft",
         sold: "Sold",
         closed: "Closed",
+        expired: "Expired",
+        suspended: "Suspended",
         rejected: "Rejected"
     };
 
@@ -2901,7 +2790,7 @@ document.addEventListener("DOMContentLoaded", function () {
         listings.forEach(function (listing) {
             const status = getStatus(listing);
 
-            if (status === "sold" || status === "closed") {
+            if (status === "sold" || status === "closed" || status === "expired") {
                 counts.closed++;
             } else if (Object.prototype.hasOwnProperty.call(counts, status)) {
                 counts[status]++;
@@ -2946,7 +2835,7 @@ document.addEventListener("DOMContentLoaded", function () {
 
         if (currentTab === "all") return true;
         if (currentTab === "closed") {
-            return status === "sold" || status === "closed";
+            return status === "sold" || status === "closed" || status === "expired";
         }
 
         return status === currentTab;
@@ -3294,6 +3183,8 @@ document.addEventListener("DOMContentLoaded", function () {
 
     updateCounts();
     applyFilters();
+    const plMmStart = new URLSearchParams(window.location.search).get("status");
+    if (plMmStart && tabs.some(function (t) { return t.dataset.status === plMmStart; })) setTab(plMmStart);
 });
 
 

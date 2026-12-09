@@ -2,6 +2,12 @@
 // Marketplace Home (live: newest approved listings for the viewer's community + global listings)
 require_once dirname(__DIR__) . '/_web.php';
 $mpLatest = array_map('web_mp_card', web_ent_list('mp_listing', ['sort' => 'recent'], 12)['items'] ?? []);
+// members: recently viewed + recommended (spec 5B section 9)
+$mpRecent = $mpRecommended = [];
+if ($webUser) {
+    $mpRecent = array_slice(array_map('web_mp_card', web_call('marketplace_recent', ['per' => 6])['items'] ?? []), 0, 6);
+    $mpRecommended = array_slice(array_map('web_mp_card', web_call('marketplace_recommended', ['per' => 6])['items'] ?? []), 0, 6);
+}
 include 'header.php'; ?>
 
  
@@ -311,6 +317,22 @@ include 'header.php'; ?>
         </div>
     </section>
 
+    <?php foreach (['Recently Viewed' => [$mpRecent, 'fa-clock-rotate-left'], 'Recommended for You' => [$mpRecommended, 'fa-wand-magic-sparkles']] as $__t => [$__list, $__ic]): if (!$__list) continue; ?>
+    <section class="pl-market-section pl-mh-strip">
+        <div class="pl-market-container">
+            <div class="pl-market-heading"><div><span class="pl-market-kicker"><i class="fa-solid <?= $__ic ?>"></i> FOR YOU</span><h2><?= h($__t) ?></h2></div></div>
+            <div class="pl-mh-strip-row">
+                <?php foreach ($__list as $m): ?>
+                <a class="pl-mh-mini" href="marketplace-listing-details.php?id=<?= (int)$m['id'] ?>">
+                    <img src="<?= h($m['image'] ?: 'images/no-photo.svg') ?>" alt="" loading="lazy">
+                    <span><small><?= h($m['category_text']) ?></small><strong><?= h($m['title']) ?></strong><b><?= h($m['price_text']) ?></b></span>
+                </a>
+                <?php endforeach; ?>
+            </div>
+        </div>
+    </section>
+    <?php endforeach; ?>
+
     <!-- Quick Access -->
     <section class="pl-market-section pl-market-quick-section">
         <div class="pl-market-container">
@@ -333,6 +355,12 @@ include 'header.php'; ?>
                 <a href="saved-listings.php" class="pl-market-quick-card">
                     <span class="pl-market-quick-icon pl-mk-red"><i class="fa-solid fa-heart"></i></span>
                     <span><strong>Saved Listings</strong><small>Return to your saved items</small></span>
+                    <i class="fa-solid fa-arrow-right"></i>
+                </a>
+
+                <a href="my-marketplace-enquiries.php" class="pl-market-quick-card">
+                    <span class="pl-market-quick-icon pl-mk-blue"><i class="fa-solid fa-paper-plane"></i></span>
+                    <span><strong>My Enquiries</strong><small>Track sellers' replies</small></span>
                     <i class="fa-solid fa-arrow-right"></i>
                 </a>
 

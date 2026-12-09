@@ -59,6 +59,9 @@ $GLOBALS['PL_ENTITIES'] = [
         'table' => 'mp_listings', 'module' => 'marketplace', 'label' => 'Listing', 'plural' => 'Listings', 'icon' => 'fa-store',
         'scope' => 'mixed', 'approval' => true, 'featured' => true, 'closable' => true, 'expires' => 'expires_at', 'expiry_setting' => 'listing_expiry_days',
         'cat' => 'marketplace', 'gallery' => 10, 'extras' => true, 'api' => 'marketplace', 'user_post' => true, 'save' => true, 'enquiry' => true, 'report' => true,
+        // spec 5B lifecycle (includes/marketplace.php): API names pending=pending_approval, approved=active
+        'statuses' => ['pending', 'approved', 'rejected', 'sold', 'closed', 'expired', 'suspended', 'draft'], 'reject_reason' => true,
+        'base_where' => 't.deleted_at IS NULL', 'reapprove_fields' => ['category_id', 'subcategory_id', 'title', 'price', 'description', 'location', 'city'],
         'title' => 'title', 'sub' => 'city', 'list' => ['category_id', 'price', 'listing_type', 'contact_name'],
         'search' => ['title', 'description', 'city', 'location', 'contact_name'],
         'fields' => [
@@ -69,7 +72,7 @@ $GLOBALS['PL_ENTITIES'] = [
             'listing_type' => ['Listing type', 'select', ['opts' => ['Sell', 'Rent', 'Lease', 'Service', 'Wanted'], 'filter' => 1]],
             'price' => ['Price (₹)', 'money', ['filter' => 1]],
             'price_negotiable' => ['Price negotiable', 'bool'],
-            'item_condition' => ['Condition', 'select', ['opts' => ['New', 'Like new', 'Used', 'Not applicable'], 'filter' => 1]],
+            'item_condition' => ['Condition', 'select', ['opts' => ['New', 'Like New', 'Good', 'Used', 'Refurbished', 'Not applicable'], 'filter' => 1]],
             'location' => ['Location / Area', 'text', ['filter' => 1]],
             'city' => ['City', 'text', ['filter' => 1]],
             'state' => ['State', 'text', ['filter' => 1]],
@@ -877,6 +880,9 @@ function pl_ent_list(array $E, int $cid, array $f, ?int $uid, int $page = 1, int
     if (isset($E['fields']['event_date'])) $sorts += ['date' => 't.event_date ASC', 'date_desc' => 't.event_date DESC'];
     if (isset($E['fields']['name'])) $sorts['name'] = 't.name ASC';
     $default = $E['ordered'] ? 't.sort_order ASC, t.id ASC' : (($E['featured'] ? 't.is_featured DESC, ' : '') . ($E['public_order'] ?? 't.id DESC'));
+    // most relevant: keyword found in the title first, then the usual order
+    $kw = trim((string)($f['q'] ?? $f['keyword'] ?? $f['search'] ?? ''));
+    $sorts['relevant'] = $kw !== '' ? "(t.{$E['title']} LIKE " . db()->quote('%' . $kw . '%') . ") DESC, $default" : $default;
     $order = $sorts[$f['sort'] ?? ''] ?? $default;
     $per = max(1, min(50, $per)); $page = max(1, $page);
     $total = scalar("SELECT COUNT(*) FROM {$E['table']} t WHERE $w", $a);
