@@ -264,11 +264,10 @@ pl_action('marketplace_report_seller', function ($x) {
     if ($sid === (int)$x['uid']) return ['error' => 'You cannot report yourself.', 'code' => 'VALIDATION_ERROR'];
     $reason = trim((string)($_POST['reason'] ?? ''));
     if (!in_array($reason, PL_MP_SELLER_REASONS, true)) return ['error' => 'Please choose a reason.', 'code' => 'VALIDATION_ERROR'];
-    if (scalar("SELECT COUNT(*) FROM content_reports WHERE entity='users' AND entity_id=? AND user_id=? AND status='open'", [$sid, $x['uid']])) return ['message' => 'You have already reported this seller. Our team is reviewing it.'];
-    db()->prepare("INSERT INTO content_reports (entity, entity_id, community_id, user_id, reason, details, action_type) VALUES ('users',?,?,?,?,?,'report')")
-        ->execute([$sid, $x['cid'] ?: null, $x['uid'], 'Marketplace seller: ' . $reason, mb_substr(trim((string)($_POST['details'] ?? '')), 0, 2000)]);
-    admin_notify('complaint', 'Complaint: marketplace seller reported', $x['user']['name'] . ' reported a marketplace seller: ' . $reason, 'admin/reports.php?tab=reported', $x['cid'] ?: null, 'content_reports', (int)db()->lastInsertId());
-    return ['message' => 'Report submitted. Our team will review it.'];
+    $res = pl_report_submit($x['user'], $x['cid'] ?: null, 'report', 'user', $sid, 'Marketplace seller: ' . $reason, (string)($_POST['details'] ?? ''));
+    if (!empty($res['already'])) $res['message'] = 'You have already reported this seller. Our team is reviewing it.';
+    unset($res['already']);
+    return $res;
 });
 pl_action('marketplace_block_seller', function ($x) {
     $sid = (int)($_POST['seller_id'] ?? 0);

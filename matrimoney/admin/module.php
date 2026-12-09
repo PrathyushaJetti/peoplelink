@@ -13,7 +13,7 @@ $DASH = [
         ['Closed Listings', 'mp_listing', "t.status='closed'", 'fa-box-archive'],
         ['Expired Listings', 'mp_listing', "(t.status='expired' OR (t.status='approved' AND t.expires_at<NOW()))", 'fa-calendar-xmark'],
         ['Total Enquiries', fn() => scalar("SELECT COUNT(*) FROM enquiries WHERE entity='mp_listings'"), null, 'fa-comments'],
-        ['Reported Listings', fn() => scalar("SELECT COUNT(DISTINCT entity_id) FROM content_reports WHERE entity='mp_listings' AND status='open'"), null, 'fa-flag'],
+        ['Reported Listings', fn() => scalar("SELECT COUNT(DISTINCT entity_id) FROM content_reports WHERE entity='mp_listings' AND status IN ('submitted','under_review')"), null, 'fa-flag'],
         ['New Listings Today', 'mp_listing', 't.created_at >= CURDATE()', 'fa-calendar-day'],
     ]],
     'members' => ['Members & Family Dashboard', 'member', [

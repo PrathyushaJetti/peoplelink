@@ -101,10 +101,9 @@ pl_action('report_profile', function ($x) {
     $p = rows('SELECT id, user_id FROM matrimony_profiles WHERE id=? AND community_id=?', [$pid, $x['cid']])[0] ?? null;
     if (!$p) return mat_err('Profile not found.', 'PROFILE_NOT_FOUND', 404);
     if ((int)$p['user_id'] === $x['uid']) return mat_err('You cannot report your own profile.', 'CANNOT_REPORT_OWN_CONTENT');
-    if (scalar("SELECT COUNT(*) FROM matrimony_reports WHERE reported_profile_id=? AND reporter_user_id=? AND status='open'", [$pid, $x['uid']])) return mat_err('You have already reported this profile. Our team is reviewing it.', 'ALREADY_REPORTED', 409);
-    $text = mb_substr($reason . ($details !== '' ? ' — ' . $details : ''), 0, 255);
-    db()->prepare('INSERT INTO matrimony_reports (community_id, reported_profile_id, reporter_name, reporter_user_id, reason) VALUES (?,?,?,?,?)')->execute([$x['cid'], $pid, $x['user']['name'], $x['uid'], $text]);
-    admin_notify('complaint', 'Matrimony profile reported', $x['user']['name'] . ' reported profile #' . $pid . '.', 'matrimony/reports-profiles.php', (int)$x['cid'], 'matrimony_reports', (int)db()->lastInsertId());
+    $res = pl_report_submit($x['user'], (int)$x['cid'], 'report', 'matrimony', $pid, $reason, $details, $_FILES['attachment'] ?? null);
+    if (!empty($res['already'])) return mat_err($res['message'], 'ALREADY_REPORTED', 409);
+    if (!empty($res['error'])) return $res;
     if (!empty($_POST['also_block'])) pl_block_profile($x['uid'], $x['cid'], $pid, true);
     return ['message' => 'Report submitted. Our team will review it.' . (!empty($_POST['also_block']) ? ' The profile is also blocked.' : '')];
 });

@@ -3,7 +3,7 @@
    (pl_ensure_schema runs again whenever PL_MIGRATIONS_VERSION changes). Every step is safe to run twice. */
 if (realpath($_SERVER['SCRIPT_FILENAME'] ?? '') === __FILE__) { http_response_code(404); exit; }
 
-const PL_MIGRATIONS_VERSION = 5;
+const PL_MIGRATIONS_VERSION = 6;
 // community icons: the icon the admin picked and an optional uploaded icon image; empty = the default icon
 pl_need_column('communities', 'icon', 'VARCHAR(40) NULL');
 pl_need_column('communities', 'icon_image', 'VARCHAR(500) NULL');
@@ -20,7 +20,7 @@ const PL_COMMUNITY_ALIASES = ['rajaka' => 'chakali'];
 function pl_run_migrations(): void {
     $done = (string)(rows("SELECT v FROM settings WHERE k='migrations_done'")[0]['v'] ?? '');
     $done = $done === '' ? [] : explode(',', $done);
-    foreach (['2026_11_communities' => 'pl_migrate_2026_11_communities', '2026_12_job_codes' => 'pl_migrate_2026_12_job_codes', '2026_12_master_prefill' => 'pl_migrate_2026_12_master_prefill', '2026_12_filter_lists' => 'pl_migrate_2026_12_filter_lists'] as $key => $fn) {
+    foreach (['2026_11_communities' => 'pl_migrate_2026_11_communities', '2026_12_job_codes' => 'pl_migrate_2026_12_job_codes', '2026_12_master_prefill' => 'pl_migrate_2026_12_master_prefill', '2026_12_filter_lists' => 'pl_migrate_2026_12_filter_lists', '2026_12_reports' => 'pl_migrate_2026_12_reports'] as $key => $fn) {
         if (in_array($key, $done, true)) continue;
         try { $fn(); $done[] = $key; }
         catch (Throwable $e) { error_log('PL migration ' . $key . ': ' . $e->getMessage()); continue; }
@@ -69,4 +69,20 @@ function pl_migrate_2026_12_master_prefill(): void {
 /* The new filter lists (Country, Industry) start with common values */
 function pl_migrate_2026_12_filter_lists(): void {
     if (function_exists('pl_master_start_values')) pl_master_start_values();
+}
+
+/* Reports: one queue for every module with the new statuses; matrimony reports move into it */
+function pl_migrate_2026_12_reports(): void {
+    db()->exec("UPDATE content_reports SET status='submitted' WHERE status='open'");
+    db()->exec("UPDATE content_reports SET status='resolved', resolved_at=COALESCE(resolved_at, created_at) WHERE status='reviewed'");
+    foreach (rows('SELECT DISTINCT entity FROM content_reports WHERE module IS NULL') as $e)
+        db()->prepare('UPDATE content_reports SET module=? WHERE entity=? AND module IS NULL')->execute([pl_report_module_of((string)$e['entity']), $e['entity']]);
+    db()->exec("UPDATE content_reports SET reported_user_id=entity_id WHERE entity='users' AND reported_user_id IS NULL");
+    db()->exec("INSERT INTO content_reports (kind, module, entity, entity_id, reported_user_id, community_id, user_id, reason, action_type, status, action_taken, created_at, updated_at, resolved_at)
+        SELECT 'report', 'matrimony', 'matrimony_profiles', r.reported_profile_id, p.user_id, r.community_id, r.reporter_user_id, r.reason, 'report',
+            CASE r.status WHEN 'open' THEN 'submitted' WHEN 'closed' THEN 'closed' ELSE 'action_taken' END,
+            CASE r.status WHEN 'warned' THEN 'warn_user' WHEN 'deactivated' THEN 'suspend_content' ELSE NULL END,
+            r.created_at, r.created_at, IF(r.status='open', NULL, r.created_at)
+        FROM matrimony_reports r LEFT JOIN matrimony_profiles p ON p.id=r.reported_profile_id
+        WHERE NOT EXISTS (SELECT 1 FROM content_reports c WHERE c.entity='matrimony_profiles' AND c.entity_id=r.reported_profile_id AND c.created_at=r.created_at)");
 }

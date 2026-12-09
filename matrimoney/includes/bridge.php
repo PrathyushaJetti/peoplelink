@@ -489,9 +489,7 @@ function pl_report(array $user, int $cid, int $profileId, string $reason): array
     $reason = mb_substr(trim($reason), 0, 255);
     if ($reason === '') return ['error' => 'Please enter a reason.'];
     if (!scalar('SELECT COUNT(*) FROM matrimony_profiles WHERE id=? AND community_id=?', [$profileId, $cid])) return ['error' => 'Profile not found.'];
-    db()->prepare('INSERT INTO matrimony_reports (community_id,reported_profile_id,reporter_name,reason) VALUES (?,?,?,?)')->execute([$cid, $profileId, $user['name'], $reason]);
-    admin_notify('complaint', 'Matrimony profile reported', $user['name'] . ' reported profile #' . $profileId . ': ' . mb_substr($reason, 0, 200), 'matrimony/reports-profiles.php', $cid, 'matrimony_reports', (int)db()->lastInsertId());
-    return ['message' => 'Report submitted. Our team will review it.'];
+    return pl_report_submit($user, $cid, 'report', 'matrimony', $profileId, $reason);
 }
 
 function pl_packages(int $cid): array {
@@ -660,6 +658,7 @@ require_once __DIR__ . '/master_data.php';
 require_once __DIR__ . '/filters.php'; // Advanced filters shared by every search
 require_once __DIR__ . '/mat_email.php'; // Automatic matrimony emails + delivery log
 require_once __DIR__ . '/integrations.php';
+require_once __DIR__ . '/reports.php';
 require_once __DIR__ . '/admin_notify.php'; // Admin notification bell; Razorpay / SMS (Airtel DLT) credentials, SMS log, mobile OTP
 require_once __DIR__ . '/migrations.php';
 require_once __DIR__ . '/community_icons.php';

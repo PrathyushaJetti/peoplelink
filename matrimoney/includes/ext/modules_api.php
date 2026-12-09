@@ -212,13 +212,10 @@ function pl_api_register(string $key): void {
     if ($E['report']) pl_action("{$p}_report", function ($x) use ($E) {
         $r = pl_api_visible($E, (int)($_POST['id'] ?? 0), $x['cid'], $x['uid']);
         if (!$r) return ['error' => $E['label'] . ' not found.', 'code' => 'NOT_FOUND', '_code' => 404];
-        $reason = mb_substr(trim((string)($_POST['reason'] ?? '')), 0, 255);
-        if ($reason === '') return ['error' => 'Please choose a reason.', 'code' => 'VALIDATION_ERROR'];
-        if (scalar("SELECT COUNT(*) FROM content_reports WHERE entity=? AND entity_id=? AND user_id=? AND status='open'", [$E['table'], $r['id'], $x['uid']])) return ['message' => 'You have already reported this. Our team is reviewing it.'];
-        db()->prepare('INSERT INTO content_reports (entity, entity_id, community_id, user_id, reason, details, action_type) VALUES (?,?,?,?,?,?,?)')
-            ->execute([$E['table'], $r['id'], $r['community_id'], $x['uid'], $reason, mb_substr(trim((string)($_POST['details'] ?? '')), 0, 2000), ($_POST['type'] ?? '') === 'block' ? 'block' : 'report']);
-        admin_notify('complaint', 'Complaint: ' . $E['label'] . ' reported', $x['user']['name'] . ' reported “' . pl_entity_title($E, $r) . '”: ' . $reason, 'admin/reports.php?tab=reported', $r['community_id'] ? (int)$r['community_id'] : null, 'content_reports', (int)db()->lastInsertId());
-        return ['message' => 'Report submitted. Our team will review it.'];
+        $res = pl_report_submit($x['user'], $x['cid'], 'report', pl_report_module_of($E['table']), (int)$r['id'], (string)($_POST['reason'] ?? ''), (string)($_POST['details'] ?? ''),
+            $_FILES['attachment'] ?? null, (string)($_POST['type'] ?? ''));
+        unset($res['already']);
+        return $res;
     });
 }
 

@@ -26,7 +26,7 @@ function menu_items(array $community = []): array {
             ['Interests', 'matrimony/interests.php', 'fa-envelope-open-text'],
             ['Packages', 'matrimony/packages.php', 'fa-gift'],
             ['Payments', 'matrimony/payments.php', 'fa-credit-card'],
-            ['Reported Profiles', 'matrimony/reports-profiles.php', 'fa-flag'],
+            ['Reported Profiles', 'admin/abuse-reports.php?module=matrimony', 'fa-flag'],
             ['Notifications', 'matrimony/notifications.php', 'fa-bell'],
             ['Email Logs', 'matrimony/email-logs.php', 'fa-envelope-circle-check'],
             ['Support Requests', 'matrimony/support.php', 'fa-headset'],
@@ -54,7 +54,7 @@ function menu_items(array $community = []): array {
             ['Categories', 'admin/categories.php?m=marketplace', 'fa-tags'],
             ['Category Fields', 'admin/marketplace-fields.php', 'fa-sliders'],
             ['Buyer Enquiries', 'admin/enquiries.php?e=mp_listing', 'fa-comments'],
-            ['Reported Listings', 'admin/reports.php?tab=reported&e=mp_listing', 'fa-flag'],
+            ['Reported Listings', 'admin/abuse-reports.php?module=marketplace', 'fa-flag'],
         ]],
         'Members & Family' => ['fa-id-card', [
             ['Members Dashboard', 'admin/module.php?m=members', 'fa-chart-pie'],
@@ -81,7 +81,7 @@ function menu_items(array $community = []): array {
             ['Pending Approval', $m('directory', ['status' => 'pending']), 'fa-hourglass-half', ['directory', "status='pending'"]],
             ['Categories', 'admin/categories.php?m=directory', 'fa-tags'],
             ['Enquiries', 'admin/enquiries.php?e=directory', 'fa-comments'],
-            ['Reported Profiles', 'admin/reports.php?tab=reported&e=directory', 'fa-flag'],
+            ['Reported Profiles', 'admin/abuse-reports.php?module=directory', 'fa-flag'],
         ]],
         'Near Me' => ['fa-location-crosshairs', [
             ['Near Me Configuration', 'admin/near-me.php', 'fa-sliders'],
@@ -128,7 +128,7 @@ function menu_items(array $community = []): array {
         ]],
         'Reports' => ['fa-chart-line', [
             ['Module Reports', 'admin/reports.php', 'fa-chart-line'],
-            ['Reported Content', 'admin/reports.php?tab=reported', 'fa-flag', ['_reports', '']],
+            ['Reports & Complaints', 'admin/abuse-reports.php', 'fa-flag', ['_reports', '']],
             ['OTP & SMS Delivery', 'admin/sms-logs.php', 'fa-comment-sms'],
             ['Audit Log', 'admin/audit-log.php', 'fa-clock-rotate-left'],
         ]],
@@ -162,12 +162,12 @@ function render_header(string $title, string $active, array $user, array $commun
     $badges = [];
     try {
         $badges['Profiles'] = scalar("SELECT COUNT(*) FROM matrimony_profiles WHERE community_id=? AND status='pending'", [$cid]);
-        $badges['Reported Profiles'] = scalar("SELECT COUNT(*) FROM matrimony_reports WHERE community_id=? AND status='open'", [$cid]);
+        $badges['Reported Profiles'] = scalar("SELECT COUNT(*) FROM content_reports WHERE module='matrimony' AND community_id=? AND status IN ('submitted','under_review')", [$cid]);
         $badges['Support Requests'] = scalar("SELECT COUNT(*) FROM matrimony_support WHERE status='open' AND (community_id=? OR community_id IS NULL)", [$cid]);
         foreach ($menu as [, $children]) foreach ($children as $it) {
             if (empty($it[3])) continue;
             [$ek, $sql] = $it[3];
-            if ($ek === '_reports') { $badges[$it[0]] = scalar("SELECT COUNT(*) FROM content_reports WHERE status='open' AND (community_id=? OR community_id IS NULL)", [$cid]); continue; }
+            if ($ek === '_reports') { $badges[$it[0]] = scalar("SELECT COUNT(*) FROM content_reports WHERE status IN ('submitted','under_review') AND (community_id=? OR community_id IS NULL)", [$cid]); continue; }
             $E = pl_entity($ek); $a = [];
             $w = $E['scope'] === 'global' ? '1=1' : 'community_id=?'; if ($E['scope'] !== 'global') $a[] = $cid;
             foreach ($E['fixed'] as $k => $v) { $w .= " AND $k=?"; $a[] = $v; }

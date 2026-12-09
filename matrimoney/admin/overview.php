@@ -11,7 +11,7 @@ foreach (['member' => 'members', 'family_member' => 'family members', 'family_tr
     $E = pl_entity($k);
     $queue[] = [ucfirst($l), pl_count($k, $cid, "t.{$E['status_col']}='pending'"), "manage.php?e=$k&status=pending", $E['icon']];
 }
-$queue[] = ['Reported content', scalar("SELECT COUNT(*) FROM content_reports WHERE status='open' AND (community_id=? OR community_id IS NULL)", [$cid]), 'reports.php?tab=reported', 'fa-flag'];
+$queue[] = ['Reported content', scalar("SELECT COUNT(*) FROM content_reports WHERE status IN ('submitted','under_review') AND (community_id=? OR community_id IS NULL)", [$cid]), 'abuse-reports.php', 'fa-flag'];
 $queue[] = ['Account delete requests', scalar("SELECT COUNT(*) FROM users WHERE delete_requested_at IS NOT NULL AND status<>'deleted' AND community_id=?", [$cid]), 'users.php?status=delete_requests', 'fa-user-xmark'];
 $waiting = array_sum(array_column($queue, 1));
 $log = rows('SELECT a.*, u.name uname FROM audit_log a LEFT JOIN users u ON u.id=a.user_id WHERE a.community_id=? OR a.community_id IS NULL ORDER BY a.id DESC LIMIT 8', [$cid]);
