@@ -129,6 +129,18 @@ function web_dir_card(array $d): array {
     ]);
 }
 
+/* Icon for a directory category: the admin's Font Awesome icon, or one picked from the name. */
+function web_dir_cat_icon(array $c): string {
+    if (!empty($c['icon']) && preg_match('/^fa-[a-z0-9-]+$/', $c['icon'])) return 'fa-solid ' . $c['icon'];
+    $n = strtolower($c['name']);
+    foreach (['health|doctor|medic|clinic' => 'bi bi-heart-pulse', 'legal|law' => 'bi bi-bank', 'financ|\bca\b|account|tax' => 'bi bi-calculator', 'it |tech|software|digital' => 'bi bi-laptop',
+        'educat|teach|school|tutor' => 'bi bi-mortarboard', 'interior|design' => 'bi bi-palette', 'real estate|property' => 'bi bi-house-door', 'manufactur|factory' => 'bi bi-gear',
+        'consult' => 'bi bi-briefcase', 'market' => 'bi bi-megaphone', 'construct|engineer|architect' => 'bi bi-building', 'beauty|wellness|salon' => 'bi bi-flower1',
+        'event|wedding' => 'bi bi-calendar-event', 'home|repair|plumb|electric' => 'bi bi-tools', 'retail|shop|store' => 'bi bi-shop', 'food|restaurant|hotel|catering' => 'bi bi-cup-hot',
+        'travel|tour' => 'bi bi-airplane'] as $re => $ic) if (preg_match('/' . $re . '/', $n . ' ')) return $ic;
+    return 'bi bi-grid';
+}
+
 /* Up-to-N latest listings of a registry module visible to the viewer (marketplace, directory, events ...). */
 function web_ent_list(string $key, array $filters = [], int $per = 12, int $page = 1): array {
     global $webCid, $webUid;

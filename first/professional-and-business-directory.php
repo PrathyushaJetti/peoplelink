@@ -14,16 +14,7 @@ $dhLoc = []; foreach (['state', 'city', 'area'] as $col) $dhLoc[$col] = array_co
 $dhCats = array_values(array_filter(pl_categories('directory'), fn($c) => !$c['parent_id']));
 $dhProCats = array_values(array_filter($dhCats, fn($c) => ($c['for_type'] ?? '') !== 'business'));
 $dhBizCats = array_values(array_filter($dhCats, fn($c) => ($c['for_type'] ?? '') !== 'professional'));
-$dhIcon = function (array $c): string { // admin icon (Font Awesome) or one picked from the name
-    if (!empty($c['icon']) && preg_match('/^fa-[a-z0-9-]+$/', $c['icon'])) return 'fa-solid ' . $c['icon'];
-    $n = strtolower($c['name']);
-    foreach (['health|doctor|medic|clinic' => 'bi bi-heart-pulse', 'legal|law' => 'bi bi-bank', 'financ|ca|account|tax' => 'bi bi-calculator', 'it |tech|software|digital' => 'bi bi-laptop',
-        'educat|teach|school|tutor' => 'bi bi-mortarboard', 'interior|design' => 'bi bi-palette', 'real estate|property' => 'bi bi-house-door', 'manufactur|factory' => 'bi bi-gear',
-        'consult' => 'bi bi-briefcase', 'market' => 'bi bi-megaphone', 'construct|engineer|architect' => 'bi bi-building', 'beauty|wellness|salon' => 'bi bi-flower1',
-        'event|wedding' => 'bi bi-calendar-event', 'home|repair|plumb|electric' => 'bi bi-tools', 'retail|shop|store' => 'bi bi-shop', 'food|restaurant|hotel|catering' => 'bi bi-cup-hot',
-        'travel|tour' => 'bi bi-airplane'] as $re => $ic) if (preg_match('/' . $re . '/', $n . ' ')) return $ic;
-    return 'bi bi-grid';
-};
+$dhIcon = 'web_dir_cat_icon';
 $dhUrl = fn(array $q) => 'bussiness/professional-and-business-directory-search-results.php?' . http_build_query($q);
 include 'header.php'; ?>
 

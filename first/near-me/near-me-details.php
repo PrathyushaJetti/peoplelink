@@ -11,6 +11,8 @@ if (!empty($ndRes['error'])) {
 }
 $nd = web_dir_card($ndRes['item']);
 $ndX = is_array($nd['details'] ?? null) ? $nd['details'] : [];
+// Working hours lines "Monday: 09:00 - 18:00" shown as "Monday: 9:00 AM – 6:00 PM"
+$ndHours = implode("\n", array_map(fn($l) => preg_replace_callback('/(\d{2}:\d{2}) - (\d{2}:\d{2})/', fn($m) => date('g:i A', strtotime($m[1])) . ' – ' . date('g:i A', strtotime($m[2])), $l), array_filter(preg_split('/\R/', (string)($nd['working_hours'] ?? $ndX['working_hours'] ?? '')))));
 $listing = [
     'id' => (int)$nd['id'], 'name' => $nd['title'], 'logo' => $nd['image'] ?: 'assets/images/default-business.png',
     'category' => $nd['category_name'], 'service' => $nd['subcategory_name'] ?? ($nd['services_list'][0] ?? ''),
@@ -18,10 +20,10 @@ $listing = [
     'area' => $nd['area'] ?? '', 'city' => $nd['city'] ?? '', 'state' => $nd['state'] ?? '',
     'description' => $nd['description'] ?? '', 'services' => $nd['services_list'],
     'experience' => !empty($nd['experience_years']) ? (int)$nd['experience_years'] . ' years' : '',
-    'working_hours' => $ndX['working_hours'] ?? '', 'service_area' => $ndX['service_areas'] ?? (!empty($nd['service_radius_km']) ? 'Within ' . (int)$nd['service_radius_km'] . ' km' : ''),
+    'working_hours' => $ndHours, 'service_area' => trim(implode(' · ', array_filter([!empty($nd['service_radius_km']) ? 'Travels up to ' . (int)$nd['service_radius_km'] . ' km' : '', $ndX['service_areas'] ?? '']))),
     'mobile' => $nd['phone'] ?? '', 'whatsapp' => $nd['whatsapp'] ?? '', 'email' => $nd['email'] ?? '', 'website' => $nd['website'] ?? '',
     'address' => trim(implode(', ', array_filter([$nd['address'] ?? '', $nd['location_text']])), ', '),
-    'latitude' => $nd['latitude'] ?? null, 'longitude' => $nd['longitude'] ?? null, 'is_verified' => true,
+    'latitude' => $nd['latitude'] ?? null, 'longitude' => $nd['longitude'] ?? null, 'is_verified' => !empty($nd['is_verified']),
 ];
 // similar: nearby profiles in the same category (closest first when the visitor's location is known)
 $_REQUEST['per'] = 4; $_REQUEST['page'] = 1;
@@ -135,6 +137,7 @@ include 'header.php';
                 <?php if (hasValue($listing['whatsapp'])): ?>
                     <?php
                     $whatsappNumber = preg_replace('/\D/', '', $listing['whatsapp']);
+                    if (strlen($whatsappNumber) === 10) $whatsappNumber = '91' . $whatsappNumber; // WhatsApp needs the country code
                     ?>
                     <a class="detail-action-btn detail-whatsapp"
                        href="https://wa.me/<?= e($whatsappNumber) ?>"
@@ -209,7 +212,7 @@ include 'header.php';
                                 </span>
                                 <div>
                                     <span>Working Hours</span>
-                                    <strong><?= e($listing['working_hours']) ?></strong>
+                                    <strong><?= nl2br(e($listing['working_hours'])) ?></strong>
                                 </div>
                             </div>
                         <?php endif; ?>
@@ -296,7 +299,7 @@ include 'header.php';
                                 </span>
                                 <div>
                                     <span>WhatsApp Number</span>
-                                    <a href="https://wa.me/<?= e(preg_replace('/\D/', '', $listing['whatsapp'])) ?>"
+                                    <a href="https://wa.me/<?= e($whatsappNumber ?? preg_replace('/\D/', '', $listing['whatsapp'])) ?>"
                                        target="_blank"
                                        rel="noopener noreferrer">
                                         <?= e($listing['whatsapp']) ?>

@@ -230,33 +230,73 @@ pl_action('directory_set_active', function ($x) {
 
 /* ---------- Near Me: location layer over the Directory ---------- */
 
+/* A typed place (city / area / PIN code) -> coordinates, cached so each place is looked up only once */
+pl_need_table('geo_cache', "CREATE TABLE IF NOT EXISTS geo_cache (q VARCHAR(190) PRIMARY KEY, latitude DECIMAL(10,7) NULL, longitude DECIMAL(10,7) NULL,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+function pl_geocode_place(array $parts): ?array {
+    $parts = array_values(array_filter(array_map(fn($v) => trim((string)$v), $parts), 'strlen'));
+    if (!$parts) return null;
+    $key = mb_substr(mb_strtolower(implode(', ', $parts)), 0, 190);
+    $c = rows('SELECT latitude, longitude, created_at FROM geo_cache WHERE q=?', [$key])[0] ?? null;
+    if ($c && ($c['latitude'] !== null || strtotime($c['created_at']) > time() - 86400)) return $c['latitude'] === null ? null : [(float)$c['latitude'], (float)$c['longitude']];
+    // first: a directory profile in that place that already has coordinates (no outside call)
+    $ll = null;
+    if (count($parts) === 1) {
+        $r = rows("SELECT AVG(latitude) la, AVG(longitude) lo FROM directory_profiles WHERE latitude IS NOT NULL AND (pincode=? OR LOWER(city)=LOWER(?) OR LOWER(area)=LOWER(?))", [$parts[0], $parts[0], $parts[0]])[0] ?? null;
+        if ($r && $r['la'] !== null) $ll = [round((float)$r['la'], 7), round((float)$r['lo'], 7)];
+    }
+    $ll = $ll ?? pl_geocode(count($parts) === 1 ? [$parts[0], $parts[0]] : $parts);
+    db()->prepare('REPLACE INTO geo_cache (q, latitude, longitude) VALUES (?,?,?)')->execute([$key, $ll[0] ?? null, $ll[1] ?? null]);
+    return $ll;
+}
+
 function pl_near_me(array $x, array $f): array {
     if (!pl_setting('near_me_enabled')) return ['error' => 'Near Me is not available right now.', 'code' => 'DISABLED', '_code' => 403];
     $E = pl_entity('directory');
     $lat = is_numeric($f['lat'] ?? $f['latitude'] ?? null) ? (float)($f['lat'] ?? $f['latitude']) : null;
     $lng = is_numeric($f['lng'] ?? $f['longitude'] ?? null) ? (float)($f['lng'] ?? $f['longitude']) : null;
     $radius = min(max(1, (float)($f['radius'] ?? $f['distance'] ?? pl_setting('near_me_default_radius'))), max(1, pl_setting('near_me_max_radius')));
-    if ($lat === null && trim((string)($f['city'] ?? '')) === '' && trim((string)($f['area'] ?? '')) === '') return ['error' => 'Send your location (lat, lng) or a city / area.', 'code' => 'VALIDATION_ERROR'];
-    $extra = 't.near_me_visible=1'; $ea = [];
+    $place = trim((string)($f['place'] ?? $f['location'] ?? ''));
+    $pin = preg_match('/^\d{6}$/', trim((string)($f['pincode'] ?? ''))) ? trim((string)$f['pincode']) : (preg_match('/^\d{6}$/', $place) ? $place : '');
+    $city = trim((string)($f['city'] ?? '')); $area = trim((string)($f['area'] ?? ''));
+    if ($lat === null && $place === '' && $pin === '' && $city === '' && $area === '') return ['error' => 'Send your location (lat, lng), or a city, area or PIN code.', 'code' => 'VALIDATION_ERROR'];
+    // manual location: look up its coordinates so results are still sorted by distance; otherwise match the text
+    $center = null; $textWhere = ''; $ta = [];
+    if ($lat === null) {
+        $ll = pl_geocode_place($pin !== '' ? [$pin] : ($place !== '' ? [$place] : [$area, $city]));
+        if ($ll) { [$lat, $lng] = $ll; $center = ['lat' => $lat, 'lng' => $lng, 'label' => $pin ?: ($place ?: trim("$area, $city", ', ')), 'source' => 'place']; unset($f['city'], $f['area']); }
+        else {
+            foreach (array_filter([$pin, $place]) as $v) { $textWhere .= ' AND (t.pincode=? OR t.city LIKE ? OR t.area LIKE ? OR t.state LIKE ?)'; array_push($ta, $v, "%$v%", "%$v%", "%$v%"); }
+        }
+    } else $center = ['lat' => $lat, 'lng' => $lng, 'label' => 'Your location', 'source' => 'gps'];
+    $extra = 't.near_me_visible=1' . $textWhere; $ea = $ta;
     $cats = array_filter(array_map('intval', explode(',', (string)pl_setting('near_me_categories'))));
     if ($cats) $extra .= ' AND t.category_id IN (' . implode(',', $cats) . ')';
     $dist = null;
     if ($lat !== null && $lng !== null) {
+        // inside the search radius, or the provider says they travel this far (service radius)
         $dist = '(6371 * ACOS(LEAST(1, COS(RADIANS(?)) * COS(RADIANS(t.latitude)) * COS(RADIANS(t.longitude) - RADIANS(?)) + SIN(RADIANS(?)) * SIN(RADIANS(t.latitude)))))';
-        $extra .= " AND t.latitude IS NOT NULL AND t.longitude IS NOT NULL AND $dist <= ?"; array_push($ea, $lat, $lng, $lat, $radius);
+        $extra .= " AND t.latitude IS NOT NULL AND t.longitude IS NOT NULL AND ($dist <= ? OR $dist <= COALESCE(t.service_radius_km, 0))";
+        array_push($ea, $lat, $lng, $lat, $radius, $lat, $lng, $lat);
     }
     [$page, $per] = pl_api_page();
     $a = []; $w = pl_ent_where($E, $x['cid'], $a) . pl_ent_filters($E, $f, $a) . " AND $extra"; $a = array_merge($a, $ea);
     $total = scalar("SELECT COUNT(*) FROM directory_profiles t WHERE $w", $a);
     $sel = $dist ? ", $dist distance_km" : ', NULL distance_km';
     $sa = $dist ? array_merge([$lat, $lng, $lat], $a) : $a;
-    $list = rows("SELECT t.* $sel FROM directory_profiles t WHERE $w ORDER BY " . ($dist ? 'distance_km ASC' : 't.is_featured DESC, t.id DESC') . " LIMIT $per OFFSET " . (($page - 1) * $per), $sa);
+    $order = $dist ? 'distance_km ASC' : 't.is_featured DESC, t.id DESC';
+    if (($f['sort'] ?? '') === 'name') $order = 'COALESCE(NULLIF(t.business_name,\'\'), t.name) ASC';
+    elseif (($f['sort'] ?? '') === 'recent') $order = 't.id DESC';
+    elseif (($f['sort'] ?? '') === 'verified') $order = 't.is_verified DESC, ' . $order;
+    $list = rows("SELECT t.* $sel FROM directory_profiles t WHERE $w ORDER BY $order LIMIT $per OFFSET " . (($page - 1) * $per), $sa);
     $cov = pl_ent_covers($E, array_column($list, 'id'));
     $saved = $x['uid'] ? array_column(rows('SELECT entity_id FROM favourites WHERE user_id=? AND entity=?', [$x['uid'], 'directory_profiles']), 'entity_id') : [];
-    return ['total' => $total, 'page' => $page, 'per' => $per, 'total_pages' => (int)ceil($total / $per), 'radius_km' => $radius,
+    return ['total' => $total, 'page' => $page, 'per' => $per, 'total_pages' => (int)ceil($total / $per), 'radius_km' => $radius, 'center' => $center,
         'items' => array_map(function ($r) use ($E, $x, $cov, $saved) {
             $r['_cover'] = $cov[$r['id']] ?? null; $o = pl_ent_out($E, $r, $x['uid']);
-            $o['distance_km'] = $r['distance_km'] === null ? null : round((float)$r['distance_km'], 2); $o['saved'] = in_array($r['id'], $saved); return $o;
+            $o['distance_km'] = $r['distance_km'] === null ? null : round((float)$r['distance_km'], 2); $o['saved'] = in_array($r['id'], $saved);
+            $o['serves_your_area'] = $o['distance_km'] !== null && !empty($r['service_radius_km']) && $o['distance_km'] <= (float)$r['service_radius_km'];
+            return $o;
         }, $list)];
 }
 foreach (['nearme_list', 'nearme_search', 'nearme_filter'] as $__a) pl_action($__a, fn($x) => pl_near_me($x, $_GET + $_POST), true, false);

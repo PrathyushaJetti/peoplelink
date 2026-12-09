@@ -14456,3 +14456,16 @@ body {
         transition-duration: .01ms !important;
     }
 }
+
+/* ---- Near Me map, save, verified, service-radius badges ---- */
+.nm-map { height: 460px; border-radius: 16px; overflow: hidden; border: 1px solid #dfe8f1; background: #eef3f8; }
+.nm-map-note { margin: 8px 2px 0; color: #637a90; font-size: 12px; }
+.nm-save { margin-left: auto; width: 34px; height: 34px; border: 1px solid #dfe8f1; border-radius: 50%; background: #fff; color: #1261a8; cursor: pointer; display: grid; place-items: center; }
+.nm-save.is-saved { background: #1261a8; color: #fff; border-color: #1261a8; }
+.listing-card-top { display: flex; align-items: center; gap: 10px; }
+.nm-verified { display: inline-flex; align-items: center; gap: 3px; padding: 2px 8px; border-radius: 999px; background: #e7f6ee; color: #12804a; font-size: 11px; font-weight: 800; vertical-align: middle; }
+.nm-dist { color: #1261a8; font-weight: 700; }
+.nm-serves { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 999px; background: #fff3e2; color: #a85a00; font-size: 12px; font-weight: 700; }
+.nm-off { padding: 12px 16px; border-radius: 12px; background: #fff7e8; border: 1px solid #f6d79c; color: #7a4a00; }
+@media (max-width: 640px) { .nm-map { height: 340px; } }
+.near-listing-grid[hidden], .near-map-panel[hidden] { display: none !important; }

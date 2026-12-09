@@ -40,6 +40,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $hours = [];
     foreach (preg_split('/\R/', (string)($in['working_hours'] ?? '')) as $ln) if (preg_match('/^(Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday): (Closed|Open 24 hours|\d{2}:\d{2} - \d{2}:\d{2})$/', trim($ln))) $hours[] = trim($ln);
     if (isset($in['working_hours'])) $map['working_hours'] = implode("\n", $hours); // not sent = keep the saved hours
+    // Exact map pin (from "Use my current location" or a Google Maps link) and how far the provider travels
+    $la = $in['latitude'] ?? ''; $lo = $in['longitude'] ?? '';
+    if ((!is_numeric($la) || !is_numeric($lo)) && preg_match('/(?:@|[?&](?:q|query|destination|ll)=)(-?\d{1,2}\.\d+),\s*(-?\d{1,3}\.\d+)/', $t('map_link'), $mm)) { $la = $mm[1]; $lo = $mm[2]; }
+    if (is_numeric($la) && is_numeric($lo) && abs((float)$la) <= 90 && abs((float)$lo) <= 180 && ((float)$la != 0 || (float)$lo != 0)) { $map['latitude'] = round((float)$la, 7); $map['longitude'] = round((float)$lo, 7); }
+    elseif ($dsEdit && array_key_exists('latitude', $in) && $in['latitude'] === '' && $t('map_link') === '') { $map['latitude'] = ''; $map['longitude'] = ''; } // pin removed: placed again from the address
+    if (isset($in['service_radius_km'])) $map['service_radius_km'] = $t('service_radius_km') === '' ? '' : max(0, min(500, (int)$t('service_radius_km')));
     // photo / logo -> the profile's main image; banner -> wide header image; service images -> gallery
     $logo = $_FILES['business_logo'] ?? null; if (!$logo || ($logo['error'] ?? 4) === UPLOAD_ERR_NO_FILE) $logo = $_FILES['profile_photo'] ?? null;
     $files = [];
@@ -70,6 +76,7 @@ if ($dsEdit) {
         'locality' => $dsEdit['area'], 'city' => $dsEdit['city'], 'state' => $dsEdit['state'], 'pincode' => $dsEdit['pincode'],
         'service_mode' => array_map('strtolower', array_map('trim', explode(',', (string)($x['service_mode'] ?? '')))),
         'show_contact' => !empty($dsEdit['show_contact']) ? '1' : '', 'working_hours' => (string)($dsEdit['working_hours'] ?? ''),
+        'latitude' => (string)($dsEdit['latitude'] ?? ''), 'longitude' => (string)($dsEdit['longitude'] ?? ''), 'service_radius_km' => (string)($dsEdit['service_radius_km'] ?? ''),
     ];
     $dsImgs = ['logo' => $dsEdit['logo'] ?? null, 'banner' => $dsEdit['banner'] ?? null, 'gallery' => count(pl_media($E, (int)$dsEdit['id'], 'image'))];
 } else {
@@ -201,6 +208,10 @@ include 'header.php'; ?>
                             <div class="pl-form-field"><label for="plVillage">Village</label><input id="plVillage" name="village" type="text" placeholder="Select or type village"></div>
                             <div class="pl-form-field"><label for="plPincode">Pincode</label><input id="plPincode" name="pincode" type="text" inputmode="numeric" autocomplete="postal-code" maxlength="6" placeholder="6-digit pincode"></div>
                             <div class="pl-form-field pl-field-full"><label for="plMapLink">Map Pin / Google Maps Link</label><input id="plMapLink" name="map_link" type="url" placeholder="Paste a Google Maps link (optional)"></div>
+                            <div class="pl-form-field pl-field-full"><label>Exact location for Near Me</label>
+                                <div class="pl-pin-row"><button type="button" class="pl-button pl-button-outline" id="plPinGps"><i class="bi bi-crosshair" aria-hidden="true"></i> Use my current location</button><span id="plPinStatus">Not pinned. We will place you on the map from your address.</span><button type="button" class="pl-pin-clear" id="plPinClear" hidden>Remove pin</button></div>
+                                <input type="hidden" name="latitude" id="plLat"><input type="hidden" name="longitude" id="plLng">
+                                <small>Use this when you are at your clinic, shop or office. People nearby then see the right distance.</small></div>
                         </div>
                     </section>
 
@@ -226,6 +237,7 @@ include 'header.php'; ?>
                         <div class="pl-form-section-heading"><span class="pl-form-section-icon"><i class="bi bi-pin-map" aria-hidden="true"></i></span><div><h3>7. Service Areas</h3><p>Select where you are available to serve customers.</p></div></div>
                         <div class="pl-form-grid">
                             <div class="pl-form-field pl-field-full"><label for="plServiceAreas">Local Areas / Cities</label><input id="plServiceAreas" name="service_areas" type="text" placeholder="e.g. Rishikesh, Dehradun, Haridwar"></div>
+                            <div class="pl-form-field"><label for="plServiceRadius">Service Radius (km)</label><input id="plServiceRadius" name="service_radius_km" type="number" min="0" max="500" placeholder="e.g. 15"><small>How far you travel to customers. Near Me also shows you to people within this distance.</small></div>
                             <div class="pl-form-field pl-field-full"><label for="plServiceMode">Service Mode</label><div class="pl-service-mode-options"><label><input type="checkbox" name="service_mode[]" value="local" checked> Local / In-person</label><label><input type="checkbox" name="service_mode[]" value="remote"> Remote / Online</label><label><input type="checkbox" name="service_mode[]" value="nationwide"> Across India</label></div></div>
                         </div>
                     </section>
@@ -342,6 +354,18 @@ window.DS_SUBS=<?= json_encode(array_combine(array_column($dsCats, 'name'), arra
     sync();
   });
   delete fill.working_hours; sync();
+
+  // Map pin from the device's GPS
+  var lat = document.getElementById('plLat'), lng = document.getElementById('plLng'), pst = document.getElementById('plPinStatus'), pclr = document.getElementById('plPinClear');
+  function showPin() { var on = lat.value !== '' && lng.value !== ''; pst.textContent = on ? 'Pinned at ' + (+lat.value).toFixed(5) + ', ' + (+lng.value).toFixed(5) : 'Not pinned. We will place you on the map from your address.'; pclr.hidden = !on; }
+  lat.value = fill.latitude || ''; lng.value = fill.longitude || ''; delete fill.latitude; delete fill.longitude; showPin();
+  document.getElementById('plPinGps').addEventListener('click', function () {
+    if (!navigator.geolocation) { pst.textContent = 'This browser cannot share your location.'; return; }
+    pst.textContent = 'Finding your location…';
+    navigator.geolocation.getCurrentPosition(function (p) { lat.value = p.coords.latitude.toFixed(7); lng.value = p.coords.longitude.toFixed(7); showPin(); },
+      function () { pst.textContent = 'Location permission was not given. Your address will be used instead.'; }, { enableHighAccuracy: true, timeout: 12000 });
+  });
+  pclr.addEventListener('click', function () { lat.value = lng.value = ''; showPin(); });
 })();
 </script>
 <?php include 'footer.php'; ?>

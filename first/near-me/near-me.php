@@ -1,9 +1,16 @@
 <?php
 // Near Me (live: results from nearme_list = the Professional & Business Directory, by GPS distance or city / area)
 require_once dirname(__DIR__) . '/_web.php';
+// Categories, radius choices and on/off come from Admin > Near Me
+$nmOn = (bool)pl_setting('near_me_enabled');
+$nmDef = max(1, (int)pl_setting('near_me_default_radius')); $nmMax = max($nmDef, (int)pl_setting('near_me_max_radius'));
+$nmPick = array_filter(explode(',', (string)pl_setting('near_me_categories')));
+$nmCats = array_values(array_filter(pl_categories('directory'), fn($c) => !$c['parent_id'] && (!$nmPick || in_array((string)$c['id'], $nmPick, true))));
+$nmRadii = array_values(array_unique(array_filter(array_merge([1, 2, 5, 10, 25, 50, 100], [$nmDef, $nmMax]), fn($k) => $k <= $nmMax))); sort($nmRadii);
 include 'header.php';
 ?>
 <?php $plFreeWhat = 'Near Me'; include dirname(__DIR__) . '/_free_note.php'; ?>
+<?php if (!$nmOn): ?><div class="container" style="margin-top:16px"><div class="nm-off"><i class="bi bi-info-circle"></i> Near Me is switched off by the admin right now. You can still browse the <a href="../bussiness/professional-and-business-directory-search-results.php">directory</a>.</div></div><?php endif; ?>
 
 <main class="near-page">
     <div class="container">
@@ -89,31 +96,16 @@ include 'header.php';
 
                 <div class="near-search-field">
                     <i class="bi bi-grid"></i>
-                    <select id="searchCategory" aria-label="Select category">
-                        <option value="">All Categories</option>
-                        <option>Doctors</option>
-                        <option>Hospitals</option>
-                        <option>Pharmacies</option>
-                        <option>Lawyers</option>
-                        <option>Chartered Accountants</option>
-                        <option>Restaurants</option>
-                        <option>Shops</option>
-                        <option>Home Services</option>
-                        <option>Real Estate</option>
-                        <option>Education</option>
-                        <option>Travel</option>
-                        <option>Event Services</option>
-                        <option>Professional Services</option>
-                        <option>Other Businesses</option>
-                    </select>
+                    <select id="searchCategory" aria-label="Select category"><option value="">All Categories</option><?php foreach ($nmCats as $c): ?><option value="<?= (int)$c['id'] ?>"><?= h($c['name']) ?></option><?php endforeach; ?></select>
                 </div>
 
                 <div class="near-search-field">
                     <i class="bi bi-pin-map"></i>
-                    <input type="text" id="areaSearch" placeholder="Area or locality" aria-label="Search by area or locality">
+                    <input type="text" id="areaSearch" placeholder="City, area or PIN code" aria-label="Search by city, area or PIN code">
                 </div>
 
-                <div class="near-search-field"><i class="bi bi-bullseye"></i><select id="nmRadius" aria-label="Distance"><?php foreach ([2, 5, 10, 25, 50] as $km): ?><option value="<?= $km ?>"<?= $km === 10 ? ' selected' : '' ?>>Within <?= $km ?> km</option><?php endforeach; ?></select></div>
+                <div class="near-search-field"><i class="bi bi-people"></i><select id="nmType" aria-label="Who"><option value="">Professionals &amp; businesses</option><option value="Professional">Professionals</option><option value="Business">Businesses &amp; service providers</option></select></div>
+                <div class="near-search-field"><i class="bi bi-bullseye"></i><select id="nmRadius" aria-label="Distance"><?php foreach ($nmRadii as $km): ?><option value="<?= $km ?>"<?= $km === $nmDef ? ' selected' : '' ?>>Within <?= $km ?> km</option><?php endforeach; ?></select></div>
 <button type="submit" class="near-btn near-btn-primary near-search-submit">
                     <i class="bi bi-search"></i> Search
                 </button>
@@ -129,82 +121,9 @@ include 'header.php';
             </div>
 
             <div class="near-category-grid" id="categoryGrid">
-
-                <button class="near-category active" data-category="">
-                    <span class="category-icon cat-blue"><i class="bi bi-grid"></i></span>
-                    <span>All Listings</span>
-                </button>
-
-                <button class="near-category" data-category="Doctors">
-                    <span class="category-icon cat-red"><i class="bi bi-heart-pulse"></i></span>
-                    <span>Doctors</span>
-                </button>
-
-                <button class="near-category" data-category="Hospitals">
-                    <span class="category-icon cat-pink"><i class="bi bi-hospital"></i></span>
-                    <span>Hospitals</span>
-                </button>
-
-                <button class="near-category" data-category="Pharmacies">
-                    <span class="category-icon cat-green"><i class="bi bi-capsule"></i></span>
-                    <span>Pharmacies</span>
-                </button>
-
-                <button class="near-category" data-category="Lawyers">
-                    <span class="category-icon cat-purple"><i class="bi bi-briefcase"></i></span>
-                    <span>Lawyers</span>
-                </button>
-
-                <button class="near-category" data-category="Chartered Accountants">
-                    <span class="category-icon cat-orange"><i class="bi bi-calculator"></i></span>
-                    <span>Chartered Accountants</span>
-                </button>
-
-                <button class="near-category" data-category="Restaurants">
-                    <span class="category-icon cat-yellow"><i class="bi bi-cup-hot"></i></span>
-                    <span>Restaurants</span>
-                </button>
-
-                <button class="near-category" data-category="Shops">
-                    <span class="category-icon cat-teal"><i class="bi bi-bag"></i></span>
-                    <span>Shops</span>
-                </button>
-
-                <button class="near-category" data-category="Home Services">
-                    <span class="category-icon cat-blue"><i class="bi bi-tools"></i></span>
-                    <span>Home Services</span>
-                </button>
-
-                <button class="near-category" data-category="Real Estate">
-                    <span class="category-icon cat-purple"><i class="bi bi-buildings"></i></span>
-                    <span>Real Estate</span>
-                </button>
-
-                <button class="near-category" data-category="Education">
-                    <span class="category-icon cat-green"><i class="bi bi-mortarboard"></i></span>
-                    <span>Education</span>
-                </button>
-
-                <button class="near-category" data-category="Travel">
-                    <span class="category-icon cat-orange"><i class="bi bi-airplane"></i></span>
-                    <span>Travel</span>
-                </button>
-
-                <button class="near-category" data-category="Event Services">
-                    <span class="category-icon cat-pink"><i class="bi bi-calendar-event"></i></span>
-                    <span>Event Services</span>
-                </button>
-
-                <button class="near-category" data-category="Professional Services">
-                    <span class="category-icon cat-teal"><i class="bi bi-person-workspace"></i></span>
-                    <span>Professional Services</span>
-                </button>
-
-                <button class="near-category" data-category="Other Businesses">
-                    <span class="category-icon cat-blue"><i class="bi bi-shop"></i></span>
-                    <span>Other Businesses</span>
-                </button>
-
+                <button class="near-category active" data-category=""><span class="category-icon cat-blue"><i class="bi bi-grid"></i></span><span>All Listings</span></button>
+                <?php foreach ($nmCats as $i => $c): ?><button class="near-category" data-category="<?= (int)$c['id'] ?>"><span class="category-icon <?= ['cat-red', 'cat-purple', 'cat-green', 'cat-orange', 'cat-teal', 'cat-pink', 'cat-blue', 'cat-yellow'][$i % 8] ?>"><i class="<?= h(web_dir_cat_icon($c)) ?>"></i></span><span><?= h($c['name']) ?></span></button>
+                <?php endforeach; ?>
             </div>
         </section>
 
@@ -222,7 +141,7 @@ include 'header.php';
                     <label class="near-sort">
                         <span>Sort by</span>
                         <select id="sortListings">
-                            <option value="relevant">Most Relevant</option>
+                            <option value="verified">Verified first</option>
                             <option value="nearest">Nearest</option>
                             <option value="recent">Recently Added</option>
                             <option value="name">Name A–Z</option>
@@ -248,12 +167,9 @@ include 'header.php';
 
             <!-- Map view -->
             <div class="near-map-panel" id="mapPanel" hidden>
-                <div class="near-map-placeholder">
-                    <i class="bi bi-map"></i>
-                    <h3>Nearby Locations</h3>
-                    <p>Choose a listing to open its location in your map application.</p>
-                    <div id="mapListingLinks" class="map-listing-links"></div>
-                </div>
+                <div id="nmMap" class="nm-map" role="region" aria-label="Map of nearby listings"></div>
+                <p class="nm-map-note">Tap a pin to see the listing. Map data © OpenStreetMap contributors.</p>
+                <div id="mapListingLinks" class="map-listing-links"></div>
             </div>
 
             <!-- No Results -->
@@ -295,7 +211,7 @@ include 'header.php';
 
                 <div class="near-modal-icon"><i class="bi bi-geo-alt"></i></div>
                 <h2 id="locationModalTitle">Choose Your Location</h2>
-                <p>Enter a city, area, locality or PIN code.</p>
+                <p>Enter a city, area, locality or 6-digit PIN code.</p>
 
                 <form id="locationForm">
                     <label for="manualLocation">Your preferred location</label>
@@ -310,8 +226,10 @@ include 'header.php';
     </div>
 </main>
 
-<script>window.NM=<?= json_encode(['categories' => array_values(array_map(fn($c) => $c['name'], array_filter(pl_categories('directory'), fn($c) => !$c['parent_id']))), 'city' => (string)($webUser['city'] ?? ''), 'radius' => 10], JSON_HEX_TAG | JSON_HEX_AMP) ?>;</script>
-<script src="near-me-live.js?v=2"></script>
+<script>window.NM=<?= json_encode(['enabled' => $nmOn, 'city' => (string)($webUser['city'] ?? ''), 'radius' => $nmDef, 'max' => $nmMax], JSON_HEX_TAG | JSON_HEX_AMP) ?>;</script>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin="" defer></script>
+<script src="near-me-live.js?v=5"></script>
 <?php
  include 'footer.php';
 ?>
