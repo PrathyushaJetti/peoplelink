@@ -10,6 +10,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         db()->prepare('UPDATE communities SET is_active = 1 - is_active WHERE id=?')->execute([$id]);
         flash('Community status changed'); back();
     }
+    if ($act === 'order' && $id) {
+        db()->prepare('UPDATE communities SET sort_order=? WHERE id=?')->execute([(int)($_POST['sort_order'] ?? 0), $id]);
+        flash('Display order saved'); back($_POST['qs'] ?? '');
+    }
     if ($act === 'seed') {
         $r = pl_seed_communities();
         flash($r['added'] . ' added, ' . $r['filled'] . ' content fields filled (of ' . $r['total'] . ' communities in file)'); back();
@@ -136,8 +140,10 @@ if ($editId !== null && ($ed || $editId === 0)): $ed = $ed ?: ['id' => 0, 'name'
     <a class="btn btn-line" href="?edit=0"><?= icon('fa-plus') ?> New community</a><button type="button" class="btn btn-line" data-open="bulkDlg"><?= icon('fa-list') ?> Add many</button></form>
   <form class="inline" method="post" data-confirm="Import the 43 communities and their About / Introduction / History text? Existing text you already entered is not overwritten."><input type="hidden" name="csrf" value="<?= csrf_token() ?>"><input type="hidden" name="action" value="seed"><button class="btn btn-primary btn-sm mt"><?= icon('fa-file-import') ?> Import 43 communities</button></form>
   <?php if (!$list): ?><div class="empty"><?= icon('fa-people-group', 'big') ?>No communities found.</div><?php else: ?>
-  <div class="tw"><table class="rt"><thead><tr><th>Community</th><th>Page address</th><th>Matrimony profiles</th><th>Content</th><th>Status</th><th>Actions</th></tr></thead><tbody>
+  <div class="tw"><table class="rt"><thead><tr><th>Order</th><th>Community</th><th>Page address</th><th>Matrimony profiles</th><th>Content</th><th>Status</th><th>Actions</th></tr></thead><tbody>
   <?php foreach ($list as $r): $has = trim((string)$r['intro']) !== ''; ?><tr>
+    <td data-label="Order"><form class="inline" method="post"><input type="hidden" name="csrf" value="<?= csrf_token() ?>"><input type="hidden" name="action" value="order"><input type="hidden" name="id" value="<?= (int)$r['id'] ?>"><input type="hidden" name="qs" value="<?= e($q !== '' ? 'q=' . urlencode($q) : '') ?>">
+      <input type="number" name="sort_order" value="<?= (int)$r['sort_order'] ?>" style="width:64px" onchange="this.form.submit()" aria-label="Display order"></form></td>
     <td data-label="Community"><div class="person"><?= pl_comm_icon_css() ?><?= pl_comm_icon($r, 'badge', 'sm') ?><div><b><?= e($r['name']) ?></b></div></div></td>
     <td data-label="Page address"><small><?= USE_SUBDOMAINS ? e($r['slug'] . '.' . BASE_DOMAIN) : 'community-page.php?c=' . e($r['slug']) ?></small></td>
     <td data-label="Profiles"><?= (int)$r['profiles'] ?></td>

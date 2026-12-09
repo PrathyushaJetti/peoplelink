@@ -458,6 +458,18 @@ pl_action('community_select', function ($x) {
     return ['message' => 'Community selected.', 'community' => pl_comm_out($c)];
 }, true, true);
 pl_action_nocomm('community_select');
+// active communities in display order, with search
+pl_action('communities_list', function ($x) {
+    $q = trim((string)($_GET['q'] ?? ''));
+    $list = rows('SELECT id, name, slug, is_active, sort_order FROM communities WHERE is_active=1' . ($q !== '' ? ' AND name LIKE ?' : '') . ' ORDER BY sort_order, name', $q !== '' ? ['%' . $q . '%'] : []);
+    $mine = $x['user']['community_id'] ?? null;
+    return ['communities' => array_map(fn($c) => ['id' => (int)$c['id'], 'name' => $c['name'], 'slug' => $c['slug'], 'display_order' => (int)$c['sort_order'],
+        'status' => $c['is_active'] ? 'active' : 'inactive', 'selected' => $x['cid'] === (int)$c['id']], $list),
+        'selected_id' => $x['cid'] ?: null, 'can_change' => !$x['user'] || $x['user']['role'] === 'admin' || empty($mine)];
+}, true, false);
+pl_action_nocomm('communities_list');
+foreach (['select_community' => 'community_select', 'change_community' => 'community_select', 'selected_community' => 'community_selected'] as $__new => $__old)
+    $GLOBALS['PL_ACTIONS'][$__new] = $GLOBALS['PL_ACTIONS'][$__old];
 
 pl_action('community_home', function ($x) {
     $c = $x['comm']; $cid = $x['cid']; $uid = $x['uid'];
