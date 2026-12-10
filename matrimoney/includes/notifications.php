@@ -94,6 +94,7 @@ function pl_notif_link(array $n): ?string {
     if ($ent === 'user_packages' || in_array($type, ['package_expiry', 'job_package'], true)) return $base . 'job/global-job-packages.php';
     if ($ent === 'support_requests' || $type === 'support') return $base . 'community/my-support-requests.php';
     if ($type === 'event') return $base . 'events-ads.php';
+    if ($ent === 'content_reports' || $type === 'report') return $base . 'profile/my-complaints.php' . (!empty($n['entity_id']) ? '?view=' . (int)$n['entity_id'] : '');
     return null;
 }
 
@@ -102,7 +103,7 @@ function pl_notif_icon(array $n): string {
     if ($n['user_id'] === null) return 'bi-megaphone-fill';
     return ['matrimony' => 'bi-heart-fill', 'family_tree' => 'bi-diagram-3-fill', 'approval' => 'bi-patch-check-fill', 'payment' => 'bi-credit-card-fill',
         'account' => 'bi-person-fill-gear', 'support' => 'bi-life-preserver', 'event' => 'bi-calendar-event-fill', 'job_closing' => 'bi-briefcase-fill',
-        'job_application' => 'bi-briefcase-fill', 'package_expiry' => 'bi-box-seam-fill', 'job_package' => 'bi-box-seam-fill', 'enquiry' => 'bi-chat-dots-fill'][$t] ?? 'bi-bell-fill';
+        'job_application' => 'bi-briefcase-fill', 'package_expiry' => 'bi-box-seam-fill', 'job_package' => 'bi-box-seam-fill', 'enquiry' => 'bi-chat-dots-fill', 'report' => 'bi-shield-fill-check'][$t] ?? 'bi-bell-fill';
 }
 
 /* "5 min ago", "Yesterday", "21 Nov 2026" */

@@ -1049,7 +1049,7 @@ function pl_notify_user(?int $uid, ?int $cid, string $title, string $msg, string
     try {
         require_once __DIR__ . '/notifications.php';
         $module = pl_notif_module($type, $entity);
-        $route = pl_notif_link(['type' => $type, 'entity' => $entity, 'title' => $title, 'user_id' => $uid]);
+        $route = pl_notif_link(['type' => $type, 'entity' => $entity, 'entity_id' => $entityId, 'title' => $title, 'user_id' => $uid]);
         db()->prepare("INSERT INTO user_notifications (user_id, community_id, title, message, type, module, entity, entity_id, route, delivery_status, created_by) VALUES (?,?,?,?,?,?,?,?,?,'queued',?)")
             ->execute([$uid, $cid, mb_substr($title, 0, 160), $msg, $type, $module, $entity, $entityId, $route, $_SESSION['uid'] ?? null]);
         $nid = (int)db()->lastInsertId();

@@ -84,6 +84,13 @@ $linkedSections = [
         'icon' => 'headset',
         'url' => '../community/my-support-requests.php',
         'class' => 'support'
+    ],
+    [
+        'title' => 'My Complaints & Reports',
+        'description' => 'Send a complaint and track its status',
+        'icon' => 'shield-alert',
+        'url' => 'my-complaints.php',
+        'class' => 'support'
     ]
 ];
 
