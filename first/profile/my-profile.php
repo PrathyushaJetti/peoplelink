@@ -412,7 +412,8 @@ $communityFields = [
                                 'building-2' => '⌂',
                                 'store' => '▤',
                                 'calendar-days' => '▦',
-                                'headset' => '?'
+                                'headset' => '?',
+                                'shield-alert' => '⚑'
                             ];
                             ?>
                             <?= profileEscape($icons[$section['icon']] ?? '•') ?>
