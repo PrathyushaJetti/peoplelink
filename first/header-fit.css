@@ -78,3 +78,34 @@
     .pl-navbar:has(.pl-login-user) .pl-header-actions .pl-login-out .pl-login-text { display: none !important; }
     .pl-navbar:has(.pl-login-user) .pl-header-actions .pl-login-out { padding-left: 10px !important; padding-right: 10px !important; }
 }
+
+/* Some pages cap the header width (Events: 1360px), so size the menu by the header row itself, not the screen.
+   Without this the menu ran under Login, or under the bell when logged in. */
+@media (min-width: 951px) { .pl-navbar > .pl-container { container: plnav / inline-size; } }
+@media (min-width: 951px) {
+    @container plnav (max-width: 1400px) {
+        html body .pl-navbar:has(.pl-header-actions) .pl-header-actions .pl-download-button { display: none !important; }
+    }
+    @container plnav (min-width: 1401px) and (max-width: 1600px) {
+        html body .pl-navbar:has(.pl-header-actions) .pl-main-nav .pl-nav-link, html body .pl-navbar:has(.pl-header-actions) .pl-main-nav .pl-nav-dropdown-btn { padding-left: 10px !important; padding-right: 10px !important; }
+        html body .pl-navbar:has(.pl-header-actions) .pl-header-actions { gap: 10px !important; }
+    }
+    @container plnav (min-width: 1101px) and (max-width: 1400px) {
+        html body .pl-navbar:has(.pl-login-user) .pl-main-nav .pl-nav-link, html body .pl-navbar:has(.pl-login-user) .pl-main-nav .pl-nav-dropdown-btn { padding-left: 6px !important; padding-right: 6px !important; font-size: 14px !important; }
+        html body .pl-navbar:has(.pl-login-user) .pl-header-actions .pl-login-user .pl-login-text { max-width: 80px; }
+    }
+    @container plnav (max-width: 1100px) {
+        html body .pl-navbar:has(.pl-header-actions) .pl-logo { margin-right: 2px !important; }
+        html body .pl-navbar:has(.pl-header-actions) .pl-logo .pl-brand-mark { height: 34px; }
+        html body .pl-navbar:has(.pl-header-actions) .pl-brand-name { font-size: 13px; }
+        html body .pl-navbar:has(.pl-header-actions) .pl-brand-ltd, html body .pl-navbar:has(.pl-header-actions) .pl-brand-domain { font-size: 8px; letter-spacing: .05em; }
+        html body .pl-navbar:has(.pl-header-actions) .pl-main-nav { gap: 0 !important; }
+        html body .pl-navbar:has(.pl-header-actions) .pl-main-nav .pl-nav-link, html body .pl-navbar:has(.pl-header-actions) .pl-main-nav .pl-nav-dropdown-btn { padding-left: 5px !important; padding-right: 5px !important; font-size: 13px !important; gap: 3px; }
+        html body .pl-navbar:has(.pl-header-actions) .pl-header-actions { gap: 2px !important; }
+        html body .pl-navbar:has(.pl-header-actions) .pl-header-actions .pl-login { padding-left: 7px !important; padding-right: 7px !important; }
+        html body .pl-navbar:has(.pl-header-actions) .pl-header-actions .pl-bell { min-width: 30px; }
+        html body .pl-navbar:has(.pl-header-actions) .pl-header-actions .pl-community-button { padding: 8px 9px !important; font-size: 12px !important; white-space: nowrap; }
+    }
+}
+@media (min-width: 951px) and (max-width: 1100px) { html body .pl-navbar > .pl-container { gap: 8px !important; } }
+@media (min-width: 1401px) and (max-width: 1600px) { html body .pl-navbar > .pl-container { gap: 20px !important; } }
