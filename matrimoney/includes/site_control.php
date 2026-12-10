@@ -4,6 +4,7 @@
 pl_need_column('communities', 'modules_disabled', 'TEXT NULL');
 $GLOBALS['PL_SETTINGS'] += [
     'app_name' => ['App / platform name', 'PeopleLink', 'text'],
+    'app_logo' => ['Logo (login pages, admin, receipts, emails and the app)', '', 'image'],
     'support_email' => ['Support email shown to members', '', 'text'],
     'support_mobile' => ['Support mobile number shown to members', '', 'text'],
     'default_per_page' => ['Default items per page in lists (app)', 20, 'int'],
@@ -12,6 +13,12 @@ $GLOBALS['PL_SETTINGS'] += [
 ];
 
 const PL_SITE_MODULES = PL_HOME_MODULES;
+
+function pl_logo_url(): string {
+    $u = trim((string)pl_setting('app_logo'));
+    return $u !== '' ? $u : LOGO_URL . '?v=plc1';
+}
+
 const PL_MATRIMONY_ACTIONS = ['send_interest', 'respond_interest', 'withdraw_interest', 'contact_request', 'contact_respond', 'contact_cancel', 'contact_requests', 'package_details',
     'order_package', 'create_profile', 'update_profile', 'profile', 'search', 'saved', 'interests', 'save_preferences', 'upload_photos', 'delete_photo', 'set_primary_photo',
     'blocked_profiles', 'block_profile', 'profile_set_active', 'toggle_save', 'report_profile', 'packages', 'my_packages'];

@@ -178,7 +178,7 @@ function pl_mat_email_html(array $m, int $profileId = 0, string $event = ''): st
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;background:#ffffff;border-radius:14px;overflow:hidden;box-shadow:0 4px 18px rgba(7,59,112,.08)">
 <tr><td style="background:#073b70;background:linear-gradient(135deg,#073b70,#1261a8);padding:22px 28px">
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
-    <td style="vertical-align:middle"><img src="' . $h(LOGO_URL) . '?v=plc1" alt="PeopleLink Communities" height="46" style="display:block;height:46px;border-radius:8px;background:#ffffff;padding:3px"></td>
+    <td style="vertical-align:middle"><img src="' . $h(function_exists('pl_logo_url') ? pl_logo_url() : LOGO_URL) . '" alt="PeopleLink Communities" height="46" style="display:block;height:46px;border-radius:8px;background:#ffffff;padding:3px"></td>
     <td align="right" style="vertical-align:middle;color:#cfe3f7;font-size:12px;letter-spacing:.06em;text-transform:uppercase">Matrimony' . ($comm !== '' ? '<br><b style="color:#ffffff;font-size:13px;letter-spacing:0;text-transform:none">' . $h($comm) . '</b>' : '') . '</td>
   </tr></table></td></tr>
 <tr><td style="padding:28px 28px 8px">

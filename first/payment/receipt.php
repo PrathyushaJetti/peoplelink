@@ -16,7 +16,7 @@ include __DIR__ . '/header.php';
   </div>
   <article class="rc-card" aria-label="Payment receipt">
     <header class="rc-head">
-      <img src="<?= $x(LOGO_URL) ?>" alt="PeopleLink" class="rc-logo">
+      <img src="<?= $x((function_exists('pl_logo_url') ? pl_logo_url() : LOGO_URL)) ?>" alt="PeopleLink" class="rc-logo">
       <div class="rc-title"><h1>Payment Receipt</h1><span>Receipt no. <strong><?= $x($row['id']) ?></strong></span></div>
     </header>
     <div class="rc-status <?= $row['status'] === 'Refunded' ? 'refunded' : '' ?>"><?= $row['status'] === 'Refunded' ? 'Refunded' : 'Paid' ?></div>

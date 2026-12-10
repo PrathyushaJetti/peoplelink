@@ -12,7 +12,7 @@ if ($__only = pl_admin_communities(current_user())) $communities = array_values(
 <title>Select Community | PeopleLink</title><link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css"><link rel="stylesheet" href="assets/style.css"></head><body>
 <div class="pick">
-  <div class="brand"><img class="logo" src="<?= LOGO_URL ?>" alt="PeopleLink"></div>
+  <div class="brand"><img class="logo" src="<?= e(pl_logo_url()) ?>" alt="PeopleLink"></div>
   <h1>Choose your community</h1><div class="sub">You will be taken to your community's own space with Matrimony, Jobs, Ads and more.</div>
   <div class="grid-c">
     <?php foreach ($communities as $c): ?>

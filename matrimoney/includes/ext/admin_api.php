@@ -1,7 +1,7 @@
 <?php
 // App API: platform config for the app, and read-only admin endpoints (each checks the admin's role).
 
-pl_action('app_config', fn($x) => ['app_name' => pl_setting('app_name') ?: 'PeopleLink', 'support_email' => pl_setting('support_email') ?: null, 'support_mobile' => pl_setting('support_mobile') ?: null,
+pl_action('app_config', fn($x) => ['app_name' => pl_setting('app_name') ?: 'PeopleLink', 'logo' => pl_logo_url(), 'support_email' => pl_setting('support_email') ?: null, 'support_mobile' => pl_setting('support_mobile') ?: null,
     'maintenance' => (bool)pl_setting('maintenance_mode'), 'maintenance_message' => pl_setting('maintenance_mode') ? pl_setting('maintenance_message') : null,
     'device_limit' => pl_device_limit(), 'max_upload_mb' => pl_setting('max_upload_mb'), 'per_page' => pl_setting('default_per_page') ?: 20,
     'modules' => array_map(fn($k, $l) => ['module' => $k, 'label' => $l, 'enabled' => pl_module_enabled($k, $x['cid'] ?: null)], array_keys(PL_SITE_MODULES), PL_SITE_MODULES)], true, false);

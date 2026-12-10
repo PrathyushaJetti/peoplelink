@@ -28,7 +28,7 @@ body{margin:0;background:#eef3f8;font-family:Segoe UI,Roboto,Helvetica,Arial,san
 .in{padding:24px}h1{font-size:20px;margin:0 0 10px;color:#073b70}p{line-height:1.6;color:#3a4d61;margin:0 0 14px}
 button{border:0;border-radius:8px;padding:11px 20px;font-weight:700;font-size:15px;cursor:pointer;background:#e8572a;color:#fff;margin:0 8px 8px 0}
 button.ghost{background:#eef3f8;color:#073b70}a{color:#1261a8}
-</style></head><body><div class="box"><div class="top"><img src="<?= $h(LOGO_URL) ?>?v=plc1" alt="PeopleLink Communities"></div><div class="in">
+</style></head><body><div class="box"><div class="top"><img src="<?= $h(pl_logo_url()) ?>" alt="PeopleLink Communities"></div><div class="in">
 <?php if (!$row): ?>
   <h1>Link not valid</h1><p>This link is not valid or has expired. You can change your email settings after logging in.</p><p><a href="<?= $settings ?>">Open email settings</a></p>
 <?php elseif ($done): ?>

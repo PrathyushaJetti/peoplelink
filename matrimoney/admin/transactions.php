@@ -12,7 +12,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 if (isset($_GET['receipt']) && ($t = pl_txn((int)$_GET['receipt']))):
     $u = rows('SELECT name, email, phone FROM users WHERE id=?', [$t['user_id']])[0] ?? []; ?>
 <!doctype html><html lang="en"><head><meta charset="utf-8"><title>Receipt <?= e($t['txn_code']) ?></title><link rel="stylesheet" href="../assets/style.css"></head>
-<body class="receipt"><div class="rc"><img class="logo" src="<?= LOGO_URL ?>" alt="PeopleLink" style="height:48px"><h2>Payment receipt</h2>
+<body class="receipt"><div class="rc"><img class="logo" src="<?= e(pl_logo_url()) ?>" alt="PeopleLink" style="height:48px"><h2>Payment receipt</h2>
 <div class="kv one">
   <?php foreach (['Receipt no.' => $t['txn_code'], 'Date' => date('d M Y, H:i', strtotime($t['paid_at'] ?: $t['created_at'])), 'Paid by' => ($u['name'] ?? '') . ' · ' . ($u['email'] ?? ''),
       'Community' => pl_community_names()[$t['community_id']] ?? '—', 'Module' => PL_PACKAGE_MODULES[$t['module_key']] ?? $t['module_key'], 'Package' => $t['package_name'],

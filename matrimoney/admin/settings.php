@@ -5,7 +5,16 @@ $S = $GLOBALS['PL_SETTINGS'];
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_check();
+    $err = null;
     foreach ($S as $k => [$l, $def, $type]) {
+        if ($type === 'image') {
+            if (!empty($_POST[$k . '_remove'])) pl_setting_set($k, '');
+            elseif (($_FILES[$k]['error'] ?? 4) !== UPLOAD_ERR_NO_FILE) {
+                $up = pl_store_upload($_FILES[$k], 'branding');
+                if (!empty($up['error'])) $err = $l . ': ' . $up['error']; else pl_setting_set($k, $up['url']);
+            }
+            continue;
+        }
         if ($type === 'bool') $v = empty($_POST[$k]) ? 0 : 1;
         elseif ($type === 'int') $v = max(0, (int)($_POST[$k] ?? $def));
         elseif (str_starts_with($type, 'cats:')) $v = implode(',', array_map('intval', (array)($_POST[$k] ?? [])));
@@ -13,13 +22,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         pl_setting_set($k, $v);
     }
     pl_audit('settings', null, null, 'Settings updated');
-    flash('Settings saved');
+    $err ? flash($err, 'error') : flash('Settings saved');
     header('Location: ' . pl_ret('settings.php')); exit;
 }
 
 function pl_setting_control(string $k, array $def): string {
     [$l, $d, $type] = $def; $v = pl_setting($k);
     if ($type === 'bool') return '<label class="chk"><input type="checkbox" name="' . e($k) . '" value="1"' . ($v ? ' checked' : '') . '> ' . e($l) . '</label>';
+    if ($type === 'image') return '<label>' . e($l) . '</label><div class="logo-set">' . ($v ? '<img src="' . e($v) . '" alt="">' : '<small>Using the default PeopleLink logo.</small>')
+        . '<input type="file" name="' . e($k) . '" accept="image/png,image/jpeg,image/webp">'
+        . ($v ? '<label class="chk"><input type="checkbox" name="' . e($k) . '_remove" value="1"> Go back to the default logo</label>' : '') . '</div>';
     if (str_starts_with($type, 'cats:')) {
         $on = array_filter(explode(',', (string)$v));
         $h = '<label>' . e($l) . '</label><div class="chips">';
@@ -32,7 +44,7 @@ function pl_setting_control(string $k, array $def): string {
 render_header('Settings', 'auto', $user, $comm); ?>
 <div class="grid2 anim">
   <div class="card"><div class="card-h"><h3>General settings</h3></div>
-    <form method="post"><?= pl_csrf_field() ?><input type="hidden" name="ret" value="settings.php">
+    <form method="post" enctype="multipart/form-data"><?= pl_csrf_field() ?><input type="hidden" name="ret" value="settings.php">
       <?php foreach ($S as $k => $def): ?><div class="mt"><?= pl_setting_control($k, $def) ?></div><?php endforeach; ?>
       <button class="btn btn-primary mt"><?= icon('fa-floppy-disk') ?> Save settings</button></form></div>
   <div class="card"><div class="card-h"><h3>Connections</h3><a class="btn btn-sm btn-line" href="integrations.php"><?= icon('fa-plug') ?> Payments &amp; SMS Setup</a></div><div class="kv one">
@@ -43,4 +55,5 @@ render_header('Settings', 'auto', $user, $comm); ?>
     <div><span>Upload folder</span><b><?= is_writable(dirname(PL_FILES_DIR)) ? badge('approved', 'writable') : badge('rejected', 'not writable') ?></b></div>
   </div></div>
 </div>
+<style>.logo-set{display:grid;gap:8px;justify-items:start}.logo-set img{max-height:64px;max-width:220px;border:1px solid #e4e8ee;border-radius:8px;padding:6px;background:#fff}</style>
 <?php render_footer();

@@ -22,7 +22,7 @@
 </style></head><body>
 <div class="auth">
   <div class="auth-art">
-    <div class="brand"><a href="<?= e(FRONTEND_URL) ?>index.php" aria-label="PeopleLink home"><img class="logo" src="<?= LOGO_URL ?>?v=plc1" alt="PeopleLink"></a></div>
+    <div class="brand"><a href="<?= e(FRONTEND_URL) ?>index.php" aria-label="PeopleLink home"><img class="logo" src="<?= e((function_exists('pl_logo_url') ? pl_logo_url() : LOGO_URL)) ?>" alt="PeopleLink"></a></div>
     <div><h1>Your community.<br>Your connections.</h1><p>Matrimony, family, jobs, marketplace and more — all for your community, in one place.</p>
       <ul class="auth-points"><li><i class="fa-solid fa-shield-halved"></i> Your details stay private until you choose to share</li><li><i class="fa-solid fa-users"></i> Connect only within your own community</li><li><i class="fa-solid fa-circle-check"></i> Every profile is checked by our team</li></ul></div>
     <small class="tag">Connect • Discover • Belong</small>
@@ -30,4 +30,4 @@
   <div class="auth-form">
   <a class="auth-back" href="<?= e(FRONTEND_URL) ?>index.php"><i class="fa-solid fa-arrow-left"></i> Back to website</a>
   <div class="auth-card">
-  <div class="auth-mobile-logo"><a href="<?= e(FRONTEND_URL) ?>index.php"><img src="<?= LOGO_URL ?>?v=plc1" alt="PeopleLink"></a></div>
+  <div class="auth-mobile-logo"><a href="<?= e(FRONTEND_URL) ?>index.php"><img src="<?= e((function_exists('pl_logo_url') ? pl_logo_url() : LOGO_URL)) ?>" alt="PeopleLink"></a></div>
