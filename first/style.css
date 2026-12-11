@@ -58310,3 +58310,44 @@ body {
 .plft-family-orbit .person-four{left:4px;top:50%;transform:translateY(-50%)}
 .plft-family-visual .floating-bottom{bottom:120px}
 @media (max-width:600px){.plft-family-visual{min-height:0;flex-wrap:wrap;gap:12px;justify-content:center}.plft-family-visual .plft-visual-card{width:100%;max-width:360px;flex:0 0 100%}.plft-family-visual .plft-floating-card{position:static;transform:none}}
+
+/* Home hero: balanced layout. Desktop fits one screen (3-line heading, less empty space);
+   up to 1100px it stacks into one centred column so the text, feature cards and circle never squash. */
+@media (min-width: 1101px) {
+    #peoplelinkHero.pl-community-hero { padding: 44px 32px 70px !important; }
+    #peoplelinkHero .pl-scroll-indicator { bottom: 22px !important; }
+    #peoplelinkHero .pl-hero-container { max-width: 1240px !important; gap: 48px !important; grid-template-columns: minmax(0, 1.05fr) minmax(0, .95fr) !important; }
+    #peoplelinkHero .pl-hero-eyebrow { margin-bottom: 16px !important; }
+    #peoplelinkHero .pl-hero-content h1 { font-size: clamp(34px, 3.15vw, 50px) !important; letter-spacing: -1.4px !important; margin-bottom: 18px !important; }
+    #peoplelinkHero .pl-hero-content h1 span { white-space: nowrap; }
+    #peoplelinkHero .pl-hero-intro { font-size: 17px !important; margin-bottom: 10px !important; }
+    #peoplelinkHero .pl-hero-description { font-size: 14.5px !important; line-height: 1.7 !important; margin-bottom: 20px !important; }
+    #peoplelinkHero .pl-hero-buttons { margin-bottom: 22px !important; }
+    #peoplelinkHero .pl-feature-item { padding: 12px 11px !important; }
+    #peoplelinkHero .pl-hero-visual { min-height: 460px !important; padding: 10px 0 !important; }
+}
+@media (min-width: 601px) and (max-width: 1100px) {
+    #peoplelinkHero.pl-community-hero { padding: 44px 24px !important; }
+    #peoplelinkHero .pl-hero-container { grid-template-columns: minmax(0, 1fr) !important; gap: 28px !important; max-width: 760px !important; }
+    #peoplelinkHero .pl-hero-content { text-align: center !important; }
+    #peoplelinkHero .pl-hero-eyebrow, #peoplelinkHero .pl-hero-buttons { justify-content: center !important; }
+    #peoplelinkHero .pl-hero-intro, #peoplelinkHero .pl-hero-description { margin-left: auto !important; margin-right: auto !important; max-width: 640px !important; }
+    #peoplelinkHero .pl-hero-content h1 { font-size: clamp(38px, 5.6vw, 56px) !important; }
+    #peoplelinkHero .pl-hero-features { max-width: 100% !important; text-align: left; }
+    #peoplelinkHero .pl-hero-visual { width: 100% !important; max-width: 600px !important; min-height: 440px !important; margin: 0 auto !important; }
+    #peoplelinkHero .pl-community-center { width: clamp(190px, 28vw, 240px) !important; }
+}
+/* Short laptop screens (e.g. 1920x1080 at 125% scaling = about 1536x620): keep the whole hero in view */
+@media (min-width: 1101px) and (max-height: 820px) {
+    #peoplelinkHero.pl-community-hero { padding: 28px 32px 56px !important; }
+    #peoplelinkHero .pl-hero-eyebrow { margin-bottom: 10px !important; }
+    #peoplelinkHero .pl-hero-content h1 { font-size: clamp(32px, 2.8vw, 44px) !important; margin-bottom: 12px !important; }
+    #peoplelinkHero .pl-hero-intro { font-size: 16px !important; line-height: 1.6 !important; }
+    #peoplelinkHero .pl-hero-description { margin-bottom: 16px !important; line-height: 1.6 !important; }
+    #peoplelinkHero .pl-hero-buttons { margin-bottom: 16px !important; }
+    #peoplelinkHero .pl-hero-buttons .pl-btn { min-height: 44px !important; padding: 10px 16px !important; }
+    #peoplelinkHero .pl-hero-features { display: none !important; }
+    #peoplelinkHero .pl-hero-visual { min-height: 400px !important; }
+    #peoplelinkHero .pl-community-center { width: clamp(170px, 15vw, 210px) !important; }
+    #peoplelinkHero .pl-scroll-indicator { bottom: 14px !important; }
+}
