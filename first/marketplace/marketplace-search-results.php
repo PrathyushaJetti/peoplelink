@@ -83,7 +83,7 @@ include 'header.php'; ?>
                 <div>
                     <span class="pl-mr-eyebrow">PEOPLELINK MARKETPLACE</span>
                     <h1>Marketplace Listings</h1>
-                    <p>Discover products, services and great finds from your community.</p>
+                    <p>Discover property, vehicles, products, services and great finds on PeopleLink.</p>
                 </div>
 
                 <a href="#plfPanel" data-plf-open="plfPanel" class="pl-mr-edit-btn">
@@ -155,7 +155,7 @@ include 'header.php'; ?>
             <div class="pl-mr-toolbar">
                 <div class="pl-mr-results-label">
                     <h2>Available Listings</h2>
-                    <p>Browse items shared by community members.</p>
+                    <p>Browse items shared by sellers across PeopleLink.</p>
                 </div>
 
                 <div class="pl-mr-toolbar-actions">
@@ -202,7 +202,7 @@ include 'header.php'; ?>
                         <div class="pl-mr-price"><?= h($m['price_text']) ?></div>
                         <div class="pl-mr-location"><i class="fas fa-map-marker-alt"></i> <?= h($m['location_text']) ?></div>
                         <div class="pl-mr-card-footer">
-                            <div class="pl-mr-seller"><span class="pl-mr-avatar"><?= h($ini($seller)) ?></span><div><strong><?= h($seller) ?></strong><span><?= ($m['visibility_type'] ?? '') === 'global' ? 'PeopleLink Member' : h(($m['community_name'] ?? 'Community') . ' Member') ?></span></div></div>
+                            <div class="pl-mr-seller"><span class="pl-mr-avatar"><?= h($ini($seller)) ?></span><div><strong><?= h($seller) ?></strong><span>PeopleLink Member</span></div></div>
                             <span class="pl-mr-date"><?= h(date('d M Y', strtotime($m['created_at']))) ?></span>
                         </div>
                         <div class="pl-mr-card-actions">

@@ -15,23 +15,22 @@ include 'header.php'; ?>
 <main class="pl-marketplace-page">
 
     <!-- Hero -->
-    <section class="pl-market-hero">
+    <section class="pl-market-hero pl-mg-hero">
         <div class="pl-market-container pl-market-hero-grid">
 
             <div class="pl-market-hero-copy">
                 <span class="pl-market-eyebrow">
                     <i class="fa-solid fa-store"></i>
-                    PEOPLELINK COMMUNITY MARKETPLACE
+                    PEOPLELINK MARKETPLACE
                 </span>
 
                 <h1>Buy, Sell &amp; Discover
-                    <span>Within Your Community</span>
+                    <span>Anything, Anywhere</span>
                 </h1>
 
                 <p>
-                    Explore property, vehicles, electronics, furniture,
-                    products and services from people and businesses
-                    in your community.
+                    Property, vehicles, electronics, furniture, products and services
+                    from trusted sellers and businesses, all on one open marketplace.
                 </p>
 
                 <div class="pl-market-hero-actions">
@@ -45,44 +44,48 @@ include 'header.php'; ?>
                 </div>
 
                 <div class="pl-market-trust">
-                    <span><i class="fa-solid fa-users"></i> Community Connections</span>
+                    <span><i class="fa-solid fa-user-check"></i> Registered Sellers</span>
                     <span><i class="fa-solid fa-table-cells-large"></i> Multiple Categories</span>
-                    <span><i class="fa-solid fa-location-dot"></i> Local Discoveries</span>
+                    <span><i class="fa-solid fa-earth-asia"></i> Open to Everyone</span>
                 </div>
             </div>
 
-            <div class="pl-market-hero-art">
-                <div class="pl-market-art-circle pl-market-art-circle-one"></div>
-                <div class="pl-market-art-circle pl-market-art-circle-two"></div>
-
-                <div class="pl-market-art-main">
-                    <i class="fa-solid fa-store"></i>
-                    <strong>Your Community.</strong>
-                    <strong>Your Marketplace.</strong>
-                    <span>Discover something valuable.</span>
-                </div>
-
-                <span class="pl-market-floating pl-market-floating-one">
-                    <span class="pl-mk-chip pl-mk-blue"><i class="fa-solid fa-house"></i></span> Property
-                </span>
-
-                <span class="pl-market-floating pl-market-floating-two">
-                    <span class="pl-mk-chip pl-mk-red"><i class="fa-solid fa-car"></i></span> Vehicles
-                </span>
-
-                <span class="pl-market-floating pl-market-floating-three">
-                    <span class="pl-mk-chip pl-mk-orange"><i class="fa-solid fa-bag-shopping"></i></span> Products
-                </span>
+            <div class="pl-mg-mosaic">
+                <a class="pl-mg-tile pl-mg-prop" href="marketplace-search-results.php?category=Property"><img src="images/marketplace/property-1.jpg" alt=""><span><i class="fa-solid fa-house"></i> Property</span></a>
+                <a class="pl-mg-tile pl-mg-veh" href="marketplace-search-results.php?category=Cars"><img src="images/marketplace/car-1.jpg" alt=""><span><i class="fa-solid fa-car"></i> Vehicles</span></a>
+                <a class="pl-mg-tile pl-mg-elec" href="marketplace-search-results.php?category=Electronics"><img src="images/marketplace/sample-1.jpg" alt=""><span><i class="fa-solid fa-mobile-screen"></i> Electronics</span></a>
+                <a class="pl-mg-tile pl-mg-furn" href="marketplace-search-results.php?category=Furniture"><img src="images/marketplace/sample-4.jpg" alt=""><span><i class="fa-solid fa-couch"></i> Furniture</span></a>
+                <a class="pl-mg-tile pl-mg-prod" href="marketplace-search-results.php"><img src="images/marketplace/sample-3.jpg" alt=""><span><i class="fa-solid fa-bag-shopping"></i> Products &amp; Services</span></a>
             </div>
 
         </div>
     </section>
+    <style>
+    .pl-mg-hero { background: radial-gradient(900px 420px at 85% 10%, rgba(56,189,248,.25), transparent 60%), linear-gradient(120deg, #0b1733 0%, #13348f 60%, #1d4fa8 100%); }
+    .pl-mg-mosaic { display: grid; grid-template-columns: 1.15fr 1fr; grid-template-rows: 150px 150px 150px; grid-template-areas: "prop veh" "prop elec" "furn prod"; gap: 12px; }
+    .pl-mg-tile { position: relative; display: block; overflow: hidden; border-radius: 18px; box-shadow: 0 18px 40px rgba(3,10,30,.35); text-decoration: none; }
+    .pl-mg-tile img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform .5s ease; }
+    .pl-mg-tile:hover img { transform: scale(1.06); }
+    .pl-mg-tile::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, transparent 45%, rgba(4,12,32,.75)); }
+    .pl-mg-tile span { position: absolute; left: 12px; bottom: 11px; z-index: 1; display: inline-flex; align-items: center; gap: 7px; padding: 6px 12px; border-radius: 999px;
+        background: rgba(255,255,255,.95); color: #0d2f7a; font: 800 13px/1 "Inter", sans-serif; white-space: nowrap; max-width: calc(100% - 20px); }
+    .pl-mg-tile span i { color: #1261a8; }
+    .pl-mg-prop { grid-area: prop; } .pl-mg-veh { grid-area: veh; } .pl-mg-elec { grid-area: elec; } .pl-mg-furn { grid-area: furn; } .pl-mg-prod { grid-area: prod; }
+    @media (max-width: 1100px) { .pl-mg-tile span { font-size: 12px; padding: 6px 10px; } }
+    @media (max-width: 991px) {
+        .pl-mg-mosaic { grid-template-rows: 140px 140px 140px; }
+    }
+    @media (max-width: 560px) {
+        .pl-mg-mosaic { grid-template-rows: 115px 115px 115px; gap: 9px; }
+        .pl-mg-tile span { font-size: 11.5px; padding: 5px 9px; left: 8px; bottom: 8px; }
+    }
+    </style>
 
     <!-- Marketplace Search -->
     <section class="pl-market-search-section">
         <div class="pl-market-container">
 
-            <form class="pl-market-search" id="plMarketplaceSearch">
+            <form class="pl-market-search" id="plMarketplaceSearch" autocomplete="off">
 
                 <label class="pl-market-search-field">
                     <i class="fa-solid fa-magnifying-glass"></i>
@@ -94,7 +97,7 @@ include 'header.php'; ?>
                 <label class="pl-market-search-field">
                     <i class="fa-solid fa-table-cells-large"></i>
                     <span class="visually-hidden">Category</span>
-                    <select id="plMarketCategory">
+                    <select id="plMarketCategory" autocomplete="off">
                         <option value="">All Categories</option>
                         <option value="Property">Property</option>
                         <option value="Cars">Cars</option>
@@ -215,7 +218,7 @@ include 'header.php'; ?>
 
                 <label class="pl-market-sort">
                     Sort:
-                    <select id="plMarketSort">
+                    <select id="plMarketSort" autocomplete="off">
                         <option value="recent">Recently Added</option>
                         <option value="price-low">Price: Low to High</option>
                         <option value="price-high">Price: High to Low</option>
@@ -243,7 +246,7 @@ include 'header.php'; ?>
                             <span><i class="bi bi-calendar3"></i> <?= h(date('d M Y', strtotime($m['created_at']))) ?></span>
                         </div>
                         <p class="pl-market-listing-description"><?= h(mb_strimwidth((string)$m['description'], 0, 120, '…')) ?></p>
-                        <div class="pl-market-community-label"><i class="bi <?= ($m['visibility_type'] ?? '') === 'global' ? 'bi-globe2' : 'bi-people-fill' ?>"></i> <?= ($m['visibility_type'] ?? '') === 'global' ? 'Global Listing' : 'Community Listing' ?></div>
+                        <div class="pl-market-community-label"><i class="bi <?= ($m['visibility_type'] ?? '') === 'global' ? 'bi-globe2' : 'bi-people-fill' ?>"></i> <?= ($m['visibility_type'] ?? '') === 'global' ? 'Open to all' : 'Members only' ?></div>
                         <a href="marketplace-listing-details.php?id=<?= (int)$m['id'] ?>" class="pl-market-view-listing">View Details <i class="bi bi-arrow-up-right"></i></a>
                     </div>
                 </article>
@@ -305,8 +308,8 @@ include 'header.php'; ?>
                     <span class="pl-market-kicker"><i class="fa-solid fa-bullhorn"></i> YOUR LISTING STARTS HERE</span>
                     <h2>Have Something to <span>Sell or Share?</span></h2>
                     <p>
-                        Post a property, vehicle, product or service and help
-                        people in your community discover what you offer.
+                        Post a property, vehicle, product or service and reach
+                        buyers across PeopleLink.
                     </p>
                 </div>
 
@@ -374,14 +377,14 @@ include 'header.php'; ?>
         </div>
     </section>
 
-    <!-- Community Visibility -->
+    <!-- Safety -->
     <section class="pl-market-community-notice">
         <div class="pl-market-container">
             <i class="fa-solid fa-shield-halved"></i>
             <p>
-                <strong>Community visibility matters.</strong>
-                Listings may be displayed according to the selected community
-                and the visibility rules configured for your account.
+                <strong>Buy and sell safely.</strong>
+                Meet in public places, check items before you pay, and never send money in advance.
+                Report any listing that looks suspicious.
             </p>
         </div>
     </section>

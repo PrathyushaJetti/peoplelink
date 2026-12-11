@@ -16,7 +16,7 @@
 
                 <p>
                     Find products, property, vehicles and services from
-                    your community. Use filters to discover relevant listings.
+                    sellers across PeopleLink. Use filters to discover relevant listings.
                 </p>
 
                 <div class="pl-ms-breadcrumb">
