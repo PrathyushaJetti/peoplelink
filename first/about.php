@@ -13,7 +13,6 @@ try {
     $abCount = count($abComms);
 } catch (Throwable $e) { $abComms = []; }
 $abShow = $abOwn ? [$abOwn] : array_slice($abComms, 0, 12);
-$abFounderImg = is_file(__DIR__ . '/images/Srinivas-fonder.jpeg') ? 'images/Srinivas-fonder.jpeg' : 'images/peoplelink-logo.png?v=plc1';
 $abSignup = '/peoplelink/matrimoney/signup.php';
 $abServices = [
     ['Matrimony', 'fa-heart', '#E51E4D', 'Verified profiles and trusted matches within your own community.', '/peoplelink/module-4/Frontend/pages/index.php'],
@@ -192,17 +191,18 @@ $abServices = [
 
 <!-- ================= 6. FOUNDER ================= -->
 <section class="ab-sec ab-founder" id="ab-founder">
-    <div class="ab-wrap ab-founder-grid">
-        <div class="ab-founder-photo">
-            <div class="ab-founder-frame"><img src="<?= $abFounderImg ?>" alt="Srinivas, Founder of PeopleLink Technologies" loading="lazy"></div>
-            <div class="ab-founder-name"><strong>Srinivas</strong><span>Founder, PeopleLink Technologies</span></div>
-        </div>
-        <div class="ab-founder-text">
+    <div class="ab-wrap">
+        <div class="ab-founder-head">
             <span class="ab-eyebrow light"><i class="fa-solid fa-user-tie"></i> Founder Profile</span>
             <h2>Meet Our <em>Founder</em></h2>
-            <h3 class="ab-founder-sub">Professional Background</h3>
-            <p>Srinivas is the founder of PeopleLink Technologies. He leads the company’s product vision, technology direction and community partnerships, bringing together a deep understanding of how communities work with a strong belief in the power of technology to make everyday life easier for families.</p>
-            <p>Under his leadership, PeopleLink has grown from a single idea into a multi-community platform that brings matrimony, family records, jobs, business networking and community support onto one trusted system.</p>
+            <div class="ab-founder-name"><i class="fa-solid fa-user-tie"></i><div><strong>Srinivas</strong><span>Founder, PeopleLink Technologies</span></div></div>
+        </div>
+        <div class="ab-founder-grid">
+            <div class="ab-founder-text">
+                <h3 class="ab-founder-sub">Professional Background</h3>
+                <p>Srinivas is the founder of PeopleLink Technologies. He leads the company’s product vision, technology direction and community partnerships, bringing together a deep understanding of how communities work with a strong belief in the power of technology to make everyday life easier for families.</p>
+                <p>Under his leadership, PeopleLink has grown from a single idea into a multi-community platform that brings matrimony, family records, jobs, business networking and community support onto one trusted system.</p>
+            </div>
             <blockquote class="ab-quote">
                 <i class="fa-solid fa-quote-left"></i>
                 <p>“Every community has its own culture, values and strength. I started PeopleLink so that no family feels alone and no opportunity is missed, with one platform where communities can preserve their identity, support their people and grow together with confidence.”</p>
@@ -368,17 +368,17 @@ $abServices = [
 
 /* founder */
 .ab-founder{background:radial-gradient(circle at 10% 90%,rgba(66,184,42,.2),transparent 40%),linear-gradient(135deg,#062F57,#07579D);color:#fff}
-.ab-founder-grid{display:grid;grid-template-columns:.8fr 1.2fr;gap:60px;align-items:center}
-.ab-founder-frame{background:#fff;border-radius:28px;overflow:hidden;box-shadow:0 30px 60px rgba(0,0,0,.3);border:6px solid rgba(255,255,255,.2)}
-.ab-founder-frame img{width:100%;aspect-ratio:1/1.08;object-fit:cover;object-position:top;display:block}
-.ab-founder-name{margin:-34px auto 0;position:relative;width:86%;background:#fff;border-radius:16px;padding:14px;text-align:center;box-shadow:0 14px 30px rgba(0,0,0,.2)}
+.ab-founder-head{text-align:center;margin-bottom:44px}
+.ab-founder-grid{display:grid;grid-template-columns:1.1fr .9fr;gap:56px;align-items:center}
+.ab-founder-name{display:inline-flex;align-items:center;gap:16px;background:#fff;border-radius:18px;padding:14px 28px 14px 14px;text-align:left;box-shadow:0 20px 40px rgba(0,0,0,.25)}
+.ab-founder-name i{display:inline-flex;align-items:center;justify-content:center;flex:0 0 54px;height:54px;border-radius:50%;background:#EAF6E6;color:#2f9a1c;font-size:22px}
 .ab-founder-name strong{display:block;font:800 22px Manrope,sans-serif;color:var(--dk)}
 .ab-founder-name span{font-size:14px;color:var(--b);font-weight:600}
 .ab-founder h2{color:#fff;font-size:clamp(28px,3.4vw,40px);margin-bottom:18px}
 .ab-founder h2 em{color:#9BE68A}
 .ab-founder-sub{color:#fff!important;font-size:18px;margin-bottom:10px!important}
 .ab-founder p{color:rgba(255,255,255,.85)}
-.ab-quote{margin:24px 0 0;background:rgba(255,255,255,.08);border-left:4px solid var(--g);border-radius:0 18px 18px 0;padding:24px 26px}
+.ab-quote{margin:0;background:rgba(255,255,255,.08);border-left:4px solid var(--g);border-radius:0 18px 18px 0;padding:24px 26px}
 .ab-quote>i{color:#9BE68A;font-size:24px;margin-bottom:8px;display:block}
 .ab-quote p{color:#fff;font-size:17px;font-style:italic;margin-bottom:10px}
 .ab-quote cite{font-style:normal;font-weight:700;color:#9BE68A}
@@ -409,7 +409,7 @@ $abServices = [
   .ab-sec{padding:64px 0}
   .ab-hero-grid,.ab-split,.ab-founder-grid{grid-template-columns:1fr;gap:40px}
   .ab-hero-art{max-width:560px;margin:0 auto;width:100%}
-  .ab-founder-photo{max-width:380px;margin:0 auto;width:100%}
+  .ab-founder-head{margin-bottom:32px}
   .ab-goals{grid-template-columns:1fr 1fr}
   .ab-steps{grid-template-columns:1fr 1fr;row-gap:30px}.ab-steps:before{display:none}
   .ab-journey:before{left:24px}
