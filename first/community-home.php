@@ -32,17 +32,97 @@ foreach (array_slice($chJobs, 0, 3) as $j)
     $chUpdates[] = ['tag' => 'NEW JOB', 'date' => null, 'title' => $j['job_title'] . ' at ' . $j['company_name'], 'text' => 'A new job was shared in the ' . $chName . ' community.', 'url' => 'job/job-details.php?id=' . (int)$j['id'], 'img' => null];
 $chUpdates = array_slice($chUpdates, 0, 3);
 $chMembers = (int)($chSafe("SELECT COUNT(*) n FROM users WHERE community_id=?", [$chCid])[0]['n'] ?? 0);
-// This community's own pictures and colour (Admin -> Communities); member initials instead of stock faces
+// This community's own pictures and colour (Admin -> Communities)
 $chGal = pl_comm_gallery($chComm);
 $chColor = pl_comm_icon_data($chComm)[1];
-$chIni = array_map(fn($r) => mb_strtoupper(mb_substr(trim((string)$r['name']), 0, 1)), $chSafe("SELECT name FROM users WHERE community_id=? AND TRIM(COALESCE(name,''))<>'' ORDER BY id DESC LIMIT 5", [$chCid]));
-$chIni = array_values(array_filter($chIni)); if (!$chIni) $chIni = [mb_strtoupper(mb_substr($chName, 0, 1))];
-$chIniAt = fn(int $i) => '<span class="ch-ini" style="--cc:' . $chColor . '">' . htmlspecialchars($chIni[$i % count($chIni)], ENT_QUOTES, 'UTF-8') . '</span>';
 $chPic = fn(?string $img, string $label, string $cls = '') => pl_comm_visual($chComm, $img, $label, $cls);
+// Hero: the community's own photo with its services around it.
+// A service switched off for this community (Admin -> Module Access) is left out; admins still see all of them.
+$chAdmin = ($chUser['role'] ?? '') === 'admin';
+$chHub = array_values(array_filter([
+    ['matrimony', 'Matrimony', 'bi-heart-fill', 'red', $U['matrimony']],
+    [null, 'Family Tree', 'bi-diagram-3-fill', 'green', $U['family']],
+    ['jobs', 'Jobs', 'bi-briefcase-fill', 'blue', $U['jobs']],
+    ['directory', 'Professionals', 'bi-person-badge-fill', 'purple', $U['directory']],
+    ['marketplace', 'Marketplace', 'bi-shop-window', 'orange', $U['marketplace']],
+    ['events', 'Events', 'bi-calendar-heart-fill', 'pink', $U['events']],
+    ['support', 'Support', 'bi-life-preserver', 'teal', $U['support']],
+    ['leadership', 'Leaders', 'bi-award-fill', 'gold', $U['leaders']],
+], fn($s) => $chAdmin || $s[0] === null || pl_module_enabled($s[0], $chCid)));
+// hero photo (banner, else about, else history), and a different one for the "Festivals & Celebrations" card further down
+$chCols = ['banner' => 'banner', 'about' => 'about_banner', 'history' => 'history_image'];
+$chHubKey = null;
+foreach (['banner', 'about', 'history'] as $k) if (!empty($chComm[$chCols[$k]])) { $chHubKey = $k; break; }
+$chHubImg = $chHubKey ? $chComm[$chCols[$chHubKey]] : ($chGal[0] ?? null);
+$chCelebKey = null;
+foreach (['about', 'history'] as $k) if ($k !== $chHubKey && !empty($chComm[$chCols[$k]])) { $chCelebKey = $k; break; }
+$chCelebImg = $chCelebKey ? $chComm[$chCols[$chCelebKey]] : ($chGal[2] ?? null);
+$chCredits = [];
+if ($chHubKey) $chCredits[$chHubKey] = 'Top photo';
+if ($chCelebKey) $chCredits[$chCelebKey] = 'Festivals & Celebrations photo';
+// name on the hero photo: may wrap after a slash ("Chakali/Rajaka"), never just before one ("Nai Brahmin / Mangali")
+$chHubName = preg_replace('~/(?=\S)~', '/<wbr>', str_replace(' / ', '&nbsp;/ ', $chE($chName)));
 $pageTitle = $chName . ' Community Home | PeopleLink';
 include('header.php');
-echo '<style>/* Member initials and the community\'s own pictures */.ch-ini{display:inline-grid;place-items:center;border-radius:50%;background:linear-gradient(140deg,color-mix(in srgb,var(--cc) 80%,#fff),var(--cc));color:#fff;font:800 15px Manrope,Inter,sans-serif}.pl-avatar-group .ch-ini{width:35px;height:35px;border:3px solid #fff;margin-left:-8px}.pl-avatar-group .ch-ini:first-child{margin-left:0}.pl-person .ch-ini{width:100%;height:100%;font-size:30px}.leader-image{position:relative}.service-image .pl-cv,.pl-event-big .pl-cv,.leader-image .pl-cv,.news-image .pl-cv{position:absolute;inset:0;height:100%;min-height:0;border-radius:0}/* Professionals card: the icons sit in a row under the text (they covered the heading when the card is narrow) */.service-professionals{display:flex;flex-direction:column-reverse;justify-content:flex-end}.service-professionals .professional-visual{position:static;width:auto;height:auto;opacity:1;display:flex;flex-wrap:wrap;gap:12px;padding:0 35px 32px}.service-professionals .professional-circle{position:static;width:54px;height:54px;font-size:19px}.service-professionals .professional-content{padding-bottom:20px}</style>';
+echo '<style>/* the community\'s own pictures */.leader-image{position:relative}.service-image .pl-cv,.pl-event-big .pl-cv,.leader-image .pl-cv,.news-image .pl-cv{position:absolute;inset:0;height:100%;min-height:0;border-radius:0}/* Professionals card: the icons sit in a row under the text (they covered the heading when the card is narrow) */.service-professionals{display:flex;flex-direction:column-reverse;justify-content:flex-end}.service-professionals .professional-visual{position:static;width:auto;height:auto;opacity:1;display:flex;flex-wrap:wrap;gap:12px;padding:0 35px 32px}.service-professionals .professional-circle{position:static;width:54px;height:54px;font-size:19px}.service-professionals .professional-content{padding-bottom:20px}/* Marketplace card: full width, so the last row has no empty half */.pl-service-grid>.service-marketplace:last-child{grid-column:1/-1}</style>';
 ?>
+<style>
+/* Hero: the community's own photo with its services around it.
+   Every size is a share of the box, and the box never gets wider than its column,
+   so the ring and its labels always fit the space they have. */
+.ch-hub-wrap { display: flex; justify-content: center; width: 100%; min-width: 0; container-type: inline-size; }
+.ch-hub { --max: 540px; --rr: .381; --pr: .459; --br: .107; --lr: .0241;
+    --box: min(var(--max), 100cqi); --r: calc(var(--box) * var(--rr)); --photo: calc(var(--box) * var(--pr));
+    --btn: calc(var(--box) * var(--br)); --lab: calc(var(--box) * var(--lr));
+    position: relative; flex: none; width: var(--box); aspect-ratio: 1; }
+.ch-hub::before { content: ""; position: absolute; left: 50%; top: 50%; width: calc(var(--r) * 2 + var(--btn) * 1.6); aspect-ratio: 1; transform: translate(-50%, -50%); border-radius: 50%;
+    background: radial-gradient(circle, color-mix(in srgb, var(--cc) 16%, #fff) 0 38%, color-mix(in srgb, var(--cc) 7%, transparent) 62%, transparent 71%); }
+.ch-hub-ring { position: absolute; left: 50%; top: 50%; width: calc(var(--r) * 2); aspect-ratio: 1; transform: translate(-50%, -50%); border-radius: 50%;
+    border: 3px dotted color-mix(in srgb, var(--cc) 55%, #fff); }
+.ch-hub-photo { position: absolute; left: 50%; top: 50%; width: var(--photo); aspect-ratio: 1; transform: translate(-50%, -50%); border-radius: 50%; overflow: hidden;
+    background: #fff; border: 6px solid #fff; box-shadow: 0 0 0 3px var(--cc), 0 26px 50px rgba(16, 35, 63, .22); }
+.ch-hub-photo > img, .ch-hub-photo > .pl-cv { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; border-radius: 0; }
+/* no photo yet: the community's icon panel, scaled to the circle (its own name is replaced by .ch-hub-name) */
+.ch-hub .ch-hub-photo .pl-cv.sm { min-height: 0; justify-content: flex-start; padding-top: 17%; }
+.ch-hub .ch-hub-photo .pl-cv.sm .pl-cv-mark { width: 30%; height: auto; aspect-ratio: 1; border-radius: 28%; font-size: calc(var(--photo) * .12); }
+.ch-hub .ch-hub-photo .pl-cv-name { display: none; }
+.ch-hub-name { position: absolute; left: 0; right: 0; bottom: 0; padding: 26% 11% 20%; text-align: center; color: #fff;
+    background: linear-gradient(to bottom, transparent, rgba(8, 24, 46, .85)); font: 800 calc(var(--lab) + 4px)/1.2 Manrope, Inter, sans-serif; text-shadow: 0 1px 3px rgba(0, 0, 0, .45); }
+.ch-hub-item { --sc: #1261a8; position: absolute; left: 50%; top: 50%; width: var(--btn); height: var(--btn); margin: calc(var(--btn) / -2) 0 0 calc(var(--btn) / -2);
+    transform: rotate(var(--a)) translate(var(--r)) rotate(calc(-1 * var(--a)));
+    display: grid; place-items: center; border-radius: 50%; background: #fff; color: var(--sc); font-size: calc(var(--btn) * .4); text-decoration: none;
+    box-shadow: 0 10px 24px rgba(16, 35, 63, .14), inset 0 0 0 2px color-mix(in srgb, var(--sc) 25%, #fff); transition: background .2s, color .2s, box-shadow .2s; }
+.ch-hub-item i { line-height: 1; }
+.ch-hub-item span { position: absolute; top: calc(100% + 7px); left: 50%; transform: translateX(-50%); white-space: nowrap; padding: 3px 10px; border-radius: 999px;
+    background: rgba(255, 255, 255, .94); color: #10233f; font: 600 var(--lab)/1.25 Inter, sans-serif; box-shadow: 0 4px 12px rgba(16, 35, 63, .08); }
+.ch-hub-item.up span { top: auto; bottom: calc(100% + 7px); }
+.ch-hub-item:hover, .ch-hub-item:focus-visible { background: var(--sc); color: #fff; box-shadow: 0 14px 28px color-mix(in srgb, var(--sc) 40%, transparent); }
+.ch-hub-item:focus-visible { outline: 3px solid #10233f; outline-offset: 3px; }
+.ch-hub-item.red { --sc: var(--pl-red, #e72d55); }
+.ch-hub-item.green { --sc: var(--pl-green, #42b72a); }
+.ch-hub-item.blue { --sc: var(--pl-blue, #1261a8); }
+.ch-hub-item.purple { --sc: var(--pl-purple, #7434c4); }
+.ch-hub-item.orange { --sc: var(--pl-orange, #f7941d); }
+.ch-hub-item.pink { --sc: var(--pl-pink, #ed4775); }
+.ch-hub-item.teal { --sc: var(--pl-teal, #10a8a1); }
+.ch-hub-item.gold { --sc: #b7791f; }
+@media (prefers-reduced-motion: no-preference) {
+    .ch-hub-item { animation: ch-hub-in .5s cubic-bezier(.2, .8, .3, 1.15) both; animation-delay: calc(var(--i) * 60ms + 120ms); }
+    @keyframes ch-hub-in { from { opacity: 0; scale: .5; } }
+}
+.pl-hero-trust .ch-trust-icon.pl-ci { width: 46px; height: 46px; border-radius: 14px; font-size: 20px; }
+@media (max-width: 1100px) { .ch-hub { --max: 450px; --rr: .378; --pr: .453; --br: .116; --lr: .0278; } }
+@media (max-width: 900px) { .ch-hub { --max: 500px; --rr: .384; --pr: .464; --br: .112; --lr: .026; } }
+@media (max-width: 650px) {
+    /* on phones the ring may use a little of the side margin, so buttons and labels stay large enough to tap and read */
+    .ch-hub { --max: 360px; --rr: .378; --pr: .456; --br: .133; --lr: .0333; --box: min(var(--max), 100cqi + 28px); }
+}
+@media (max-width: 400px) {
+    .ch-hub { --max: 320px; --rr: .375; --pr: .45; --br: .1375; --lr: .0344; }
+    .ch-hub-name { font-size: calc(var(--lab) + 2px); }
+}
+@media (max-width: 340px) { .ch-hub { --max: 290px; --rr: .372; --pr: .441; --br: .138; --lr: .0362; } }
+</style>
 
  <!-- ==========================================================
      PEOPLELINK COMMUNITY HOME
@@ -100,20 +180,11 @@ echo '<style>/* Member initials and the community\'s own pictures */.ch-ini{disp
 
                     <div class="pl-hero-trust">
 
-                        <div class="pl-avatar-group">
-
-                            <?= $chIniAt(0) ?>
-                            <?= $chIniAt(1) ?>
-                            <?= $chIniAt(2) ?>
-                            <?= $chIniAt(3) ?>
-
-                            <span>+</span>
-
-                        </div>
+                        <?= pl_comm_icon_css() ?><?= pl_comm_icon($chComm, 'badge', 'ch-trust-icon') ?>
 
                         <div>
 
-                            <strong><?= $chMembers ? number_format($chMembers) . ' Members' : 'Community Connections' ?></strong>
+                            <strong><?= $chMembers ? number_format($chMembers) . ($chMembers === 1 ? ' Member' : ' Members') : 'Community Connections' ?></strong>
 
                             <small>
                                 People bringing people together
@@ -126,107 +197,31 @@ echo '<style>/* Member initials and the community\'s own pictures */.ch-ini{disp
                 </div>
 
 
-                <!-- HERO VISUAL -->
+                <!-- HERO VISUAL: the community's photo with its services around it -->
 
-                <div class="pl-hero-visual">
+                <div class="ch-hub-wrap">
 
-                    <div class="pl-orbit orbit-one"></div>
-                    <div class="pl-orbit orbit-two"></div>
+                    <div class="ch-hub" style="--cc: <?= $chE($chColor) ?>">
 
-                    <div class="pl-hero-main-card">
+                        <div class="ch-hub-ring" aria-hidden="true"></div>
 
-                        <div class="pl-hero-card-top">
-
-                            <div>
-
-                                <span>YOUR COMMUNITY</span>
-
-                                <h3>Connected Together</h3>
-
-                            </div>
-
-                            <div class="pl-online-dot"></div>
-
+                        <div class="ch-hub-photo">
+                            <?php if ($chHubImg): ?>
+                            <img src="<?= $chE($chHubImg) ?>" alt="<?= $chE($chName) ?> community" fetchpriority="high">
+                            <?php else: ?>
+                            <?= pl_comm_visual($chComm, null, '', 'sm') ?>
+                            <?php endif; ?>
+                            <span class="ch-hub-name"><?= $chHubName ?></span>
                         </div>
 
-
-                        <div class="pl-people-visual">
-
-                            <div class="pl-person person-one">
-                                <?= $chIniAt(4) ?>
-                            </div>
-
-                            <div class="pl-person person-two">
-                                <?= $chIniAt(5) ?>
-                            </div>
-
-                            <div class="pl-person person-three">
-                                <?= $chIniAt(6) ?>
-                            </div>
-
-                            <div class="pl-person person-four">
-                                <?= $chIniAt(7) ?>
-                            </div>
-
-                            <div class="pl-person person-five">
-                                <?= $chIniAt(8) ?>
-                            </div>
-
-                        </div>
-
-
-                        <div class="pl-connect-line">
-
-                            <span></span>
-                            <span></span>
-                            <span></span>
-
-                        </div>
-
-
-                        <div class="pl-community-stat">
-
-                            <div>
-
-                                <strong>Connect</strong>
-
-                                <small>
-                                    Discover your community
-                                </small>
-
-                            </div>
-
-                            <i class="bi bi-arrow-right"></i>
-
-                        </div>
-
-                    </div>
-
-
-                    <div class="pl-floating-card floating-one">
-
-                        <div class="floating-icon green">
-                            <i class="bi bi-briefcase-fill"></i>
-                        </div>
-
-                        <div>
-                            <strong>Jobs</strong>
-                            <small>New opportunities</small>
-                        </div>
-
-                    </div>
-
-
-                    <div class="pl-floating-card floating-two">
-
-                        <div class="floating-icon orange">
-                            <i class="bi bi-calendar-event-fill"></i>
-                        </div>
-
-                        <div>
-                            <strong>Events</strong>
-                            <small>Coming soon</small>
-                        </div>
+                        <nav class="ch-hub-services" aria-label="<?= $chE($chName) ?> community services">
+                            <?php foreach ($chHub as $i => $s): $a = -90 + 360 / count($chHub) * $i; ?>
+                            <a class="ch-hub-item <?= $s[3] ?><?= sin(deg2rad($a)) < -0.3 ? ' up' : '' ?>" href="<?= $chE($s[4]) ?>" style="--a: <?= round($a, 2) ?>deg; --i: <?= $i ?>">
+                                <i class="bi <?= $s[2] ?>" aria-hidden="true"></i>
+                                <span><?= $chE($s[1]) ?></span>
+                            </a>
+                            <?php endforeach; ?>
+                        </nav>
 
                     </div>
 
@@ -895,7 +890,7 @@ echo '<style>/* Member initials and the community\'s own pictures */.ch-ini{disp
 
                 <div class="pl-event-big">
 
-                    <?= $chPic($chComm['banner'] ?: ($chGal[2] ?? null), 'Celebrations') ?>
+                    <?= $chPic($chCelebImg, 'Celebrations') ?>
 
                     <div class="pl-event-overlay"></div>
 
@@ -1108,6 +1103,9 @@ echo '<style>/* Member initials and the community\'s own pictures */.ch-ini{disp
     </section>
 
 
+    <!-- photo credits for the pictures on this page -->
+    <?= $chCredits ? pl_comm_photo_credits_html($chComm, array_keys($chCredits), $chCredits) : '' ?>
+
     <!-- ======================================================
          FINAL CTA
     ======================================================= -->
@@ -1177,5 +1175,4 @@ document.querySelectorAll(".pl-service-card").forEach(function (card) {
     card.addEventListener("click", function (e) { if (e.target.closest("a, button, input, select, textarea")) return; window.location.href = link.href; });
 });
 </script>
-<?= pl_comm_photo_credits_html($chComm, ['banner'], false) ?>
 <?php include('footer.php'); ?>

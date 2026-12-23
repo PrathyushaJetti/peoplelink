@@ -102,17 +102,19 @@ function pl_comm_photo_credits(array $c, array $only = []): array {
     return $out;
 }
 
-/* the credit line under a page: photographer (links to the photo's page) and licence (links to the licence) */
-function pl_comm_photo_credits_html(array $c, array $only = [], bool $labels = true): string {
+/* the credit line under a page: photographer (links to the photo's page) and licence (links to the licence);
+   $labels: true = "Top photo" etc., false = no labels, or the page's own label for each photo, e.g. ['banner' => 'Top photo'] */
+function pl_comm_photo_credits_html(array $c, array $only = [], $labels = true): string {
     $list = pl_comm_photo_credits($c, $only);
     if (!$list) return '';
     $h = fn($v) => htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8');
-    $a = ' target="_blank" rel="noopener" style="color:#6b7a8c"';
+    $a = ' target="_blank" rel="noopener" style="color:#475569"';
     $parts = [];
     foreach ($list as $p) {
+        $label = is_array($labels) ? ($labels[$p['photo']] ?? $p['label']) : ($labels ? $p['label'] : '');
         $lic = $p['license_url'] !== '' ? '<a href="' . $h($p['license_url']) . '"' . $a . '>' . $h($p['license']) . '</a>' : $h($p['license']);
-        $parts[] = ($labels ? $h($p['label']) . ': ' : '') . '<a href="' . $h($p['source']) . '"' . $a . '>' . $h($p['author']) . '</a>, ' . $lic;
+        $parts[] = ($label !== '' ? $h($label) . ': ' : '') . '<a href="' . $h($p['source']) . '"' . $a . '>' . $h($p['author']) . '</a>, ' . $lic;
     }
-    return '<div style="max-width:1240px;margin:0 auto;padding:14px 20px 0;font:12px/1.6 Inter,Arial,sans-serif;color:#8a97a8">'
+    return '<div style="max-width:1240px;margin:0 auto;padding:14px 20px 18px;font:12px/1.6 Inter,Arial,sans-serif;color:#64748b">'
         . (count($list) > 1 ? 'Photos' : 'Photo') . ' from Wikimedia Commons, resized for this page. ' . implode(' · ', $parts) . '</div>';
 }
