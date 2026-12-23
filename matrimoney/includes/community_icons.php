@@ -85,3 +85,34 @@ function pl_comm_visual_css(): string {
         . '.pl-cv-label{position:relative;font:700 11px Inter,sans-serif;letter-spacing:.16em;text-transform:uppercase;opacity:.85}'
         . '.pl-cv.sm .pl-cv-mark{width:58px;height:58px;font-size:26px;border-radius:18px}.pl-cv.sm .pl-cv-name{font-size:17px}.pl-cv.sm{min-height:140px}</style>';
 }
+
+/* credits for the free-licence community photos (communities-content.json) that the page is still showing;
+   $only limits it to some photos, e.g. ['banner'] */
+function pl_comm_photo_credits(array $c, array $only = []): array {
+    static $all = null;
+    $all ??= json_decode((string)@file_get_contents(__DIR__ . '/communities-content.json'), true) ?: [];
+    $where = ['banner' => ['banner', 'Top photo'], 'about' => ['about_banner', 'About photo'], 'history' => ['history_image', 'History photo'], 'culture' => ['culture_image', 'Culture photo']];
+    $out = [];
+    foreach ($all[$c['slug'] ?? '']['photos'] ?? [] as $k => $p) {
+        [$col, $label] = $where[$k] ?? ['', ''];
+        if ($col === '' || empty($p['file']) || ($only && !in_array($k, $only, true))) continue;
+        if (($c[$col] ?? '') === '/peoplelink/first/images/communities/' . $p['file'])
+            $out[] = ['photo' => $k, 'label' => $label, 'author' => $p['author'] ?: 'Unknown', 'license' => $p['license'], 'license_url' => $p['license_url'] ?? '', 'source' => $p['source']];
+    }
+    return $out;
+}
+
+/* the credit line under a page: photographer (links to the photo's page) and licence (links to the licence) */
+function pl_comm_photo_credits_html(array $c, array $only = [], bool $labels = true): string {
+    $list = pl_comm_photo_credits($c, $only);
+    if (!$list) return '';
+    $h = fn($v) => htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8');
+    $a = ' target="_blank" rel="noopener" style="color:#6b7a8c"';
+    $parts = [];
+    foreach ($list as $p) {
+        $lic = $p['license_url'] !== '' ? '<a href="' . $h($p['license_url']) . '"' . $a . '>' . $h($p['license']) . '</a>' : $h($p['license']);
+        $parts[] = ($labels ? $h($p['label']) . ': ' : '') . '<a href="' . $h($p['source']) . '"' . $a . '>' . $h($p['author']) . '</a>, ' . $lic;
+    }
+    return '<div style="max-width:1240px;margin:0 auto;padding:14px 20px 0;font:12px/1.6 Inter,Arial,sans-serif;color:#8a97a8">'
+        . (count($list) > 1 ? 'Photos' : 'Photo') . ' from Wikimedia Commons, resized for this page. ' . implode(' · ', $parts) . '</div>';
+}

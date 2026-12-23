@@ -1177,4 +1177,5 @@ document.querySelectorAll(".pl-service-card").forEach(function (card) {
     card.addEventListener("click", function (e) { if (e.target.closest("a, button, input, select, textarea")) return; window.location.href = link.href; });
 });
 </script>
+<?= pl_comm_photo_credits_html($chComm, ['banner'], false) ?>
 <?php include('footer.php'); ?>

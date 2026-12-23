@@ -586,6 +586,7 @@ $cmStats = [
     </section>
     <?php endif; ?>
 
+    <?= pl_comm_photo_credits_html($cm) ?>
     <?php include('community-services.php'); ?>
 
 </div>

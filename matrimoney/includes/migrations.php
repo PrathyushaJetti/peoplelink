@@ -3,7 +3,7 @@
    (pl_ensure_schema runs again whenever PL_MIGRATIONS_VERSION changes). Every step is safe to run twice. */
 if (realpath($_SERVER['SCRIPT_FILENAME'] ?? '') === __FILE__) { http_response_code(404); exit; }
 
-const PL_MIGRATIONS_VERSION = 7;
+const PL_MIGRATIONS_VERSION = 8;
 // community icons: the icon the admin picked and an optional uploaded icon image; empty = the default icon
 pl_need_column('communities', 'icon', 'VARCHAR(40) NULL');
 pl_need_column('communities', 'icon_image', 'VARCHAR(500) NULL');
@@ -20,7 +20,7 @@ const PL_COMMUNITY_ALIASES = ['rajaka' => 'chakali'];
 function pl_run_migrations(): void {
     $done = (string)(rows("SELECT v FROM settings WHERE k='migrations_done'")[0]['v'] ?? '');
     $done = $done === '' ? [] : explode(',', $done);
-    foreach (['2026_11_communities' => 'pl_migrate_2026_11_communities', '2026_12_job_codes' => 'pl_migrate_2026_12_job_codes', '2026_12_master_prefill' => 'pl_migrate_2026_12_master_prefill', '2026_12_filter_lists' => 'pl_migrate_2026_12_filter_lists', '2026_12_reports' => 'pl_migrate_2026_12_reports', '2026_12_report_reasons' => 'pl_master_start_values'] as $key => $fn) {
+    foreach (['2026_11_communities' => 'pl_migrate_2026_11_communities', '2026_12_job_codes' => 'pl_migrate_2026_12_job_codes', '2026_12_master_prefill' => 'pl_migrate_2026_12_master_prefill', '2026_12_filter_lists' => 'pl_migrate_2026_12_filter_lists', '2026_12_reports' => 'pl_migrate_2026_12_reports', '2026_12_report_reasons' => 'pl_master_start_values', '2026_12_community_content' => 'pl_migrate_2026_12_community_content'] as $key => $fn) {
         if (in_array($key, $done, true)) continue;
         try { $fn(); $done[] = $key; }
         catch (Throwable $e) { error_log('PL migration ' . $key . ': ' . $e->getMessage()); continue; }
@@ -85,4 +85,32 @@ function pl_migrate_2026_12_reports(): void {
             r.created_at, r.created_at, IF(r.status='open', NULL, r.created_at)
         FROM matrimony_reports r LEFT JOIN matrimony_profiles p ON p.id=r.reported_profile_id
         WHERE NOT EXISTS (SELECT 1 FROM content_reports c WHERE c.entity='matrimony_profiles' AND c.entity_id=r.reported_profile_id AND c.created_at=r.created_at)");
+}
+
+/* Each community's own About, Introduction, History and Values text and photos (communities-content.json).
+   Only fills what is still empty or still the first short text, so anything an admin wrote stays -
+   except communities marked "replace" (Banjara: its text had been pasted in with chat leftovers). */
+function pl_migrate_2026_12_community_content(): void {
+    $content = json_decode((string)@file_get_contents(__DIR__ . '/communities-content.json'), true) ?: [];
+    $old = [];
+    foreach (json_decode((string)@file_get_contents(__DIR__ . '/communities-seed.json'), true) ?: [] as $it)
+        foreach (['about', 'intro', 'history'] as $f) if (!empty($it[$f])) $old[trim($it[$f])] = true;
+    $fields = ['about' => 'about', 'intro' => 'intro', 'history' => 'history', 'values' => 'values_text'];
+    $photos = ['banner' => 'banner', 'about' => 'about_banner', 'history' => 'history_image', 'culture' => 'culture_image'];
+    foreach ($content as $slug => $c) {
+        $row = rows('SELECT * FROM communities WHERE slug=? LIMIT 1', [$slug])[0] ?? null;
+        if (!$row) continue;
+        $force = !empty($c['replace']);
+        if ($force && trim((string)($row['culture'] ?? '')) !== '') // markdown headings (### ...) showed as plain text
+            db()->prepare('UPDATE communities SET culture=? WHERE id=?')->execute([preg_replace('/^[ \t]*#{1,6}[ \t]*/m', '', $row['culture']), $row['id']]);
+        foreach ($fields as $k => $col) {
+            $now = trim((string)($row[$col] ?? ''));
+            if (!empty($c[$k]) && ($force || $now === '' || isset($old[$now])))
+                db()->prepare("UPDATE communities SET $col=? WHERE id=?")->execute([$c[$k], $row['id']]);
+        }
+        foreach ($photos as $k => $col) {
+            if (!empty($c['photos'][$k]['file']) && ($force || trim((string)($row[$col] ?? '')) === ''))
+                db()->prepare("UPDATE communities SET $col=? WHERE id=?")->execute(['/peoplelink/first/images/communities/' . $c['photos'][$k]['file'], $row['id']]);
+        }
+    }
 }

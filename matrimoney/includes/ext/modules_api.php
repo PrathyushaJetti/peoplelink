@@ -438,7 +438,7 @@ function pl_comm_out(array $c): array {
 pl_action('community_details', function ($x) {
     $v = $_GET['id'] ?? $_GET['slug'] ?? null;
     $c = $v !== null ? (rows('SELECT * FROM communities WHERE is_active=1 AND (id=? OR slug=?)', [(int)$v, (string)$v])[0] ?? null) : $x['comm'];
-    return $c ? ['community' => pl_comm_out($c) + ['welcome_text' => $c['welcome_text'] ?? null]] : ['error' => 'Community not found.', 'code' => 'NOT_FOUND', '_code' => 404];
+    return $c ? ['community' => pl_comm_out($c) + ['welcome_text' => $c['welcome_text'] ?? null, 'photo_credits' => pl_comm_photo_credits($c, ['banner'])]] : ['error' => 'Community not found.', 'code' => 'NOT_FOUND', '_code' => 404];
 }, true, false);
 pl_action_nocomm('community_details');
 pl_action('community_selected', fn($x) => ['community' => $x['comm'] ? pl_comm_out($x['comm']) : null, 'can_change' => !$x['user'] || $x['user']['role'] === 'admin' || empty($x['user']['community_id'])], true, false);
@@ -522,7 +522,7 @@ pl_action('community_updates', function ($x) {
 
 $__about = function ($x, array $keys) {
     $c = $x['comm']; $on = (int)($c['about_active'] ?? 1) === 1;
-    return ['community' => pl_comm_out($c) + ['about_banner' => $c['about_banner'] ?? null, 'content_active' => $on]]
+    return ['community' => pl_comm_out($c) + ['about_banner' => $c['about_banner'] ?? null, 'content_active' => $on, 'photo_credits' => pl_comm_photo_credits($c, ['banner', 'about'])]]
         + array_intersect_key(['about' => $on ? pl_paras($c['about'] ?? '') : [], 'introduction' => $on ? pl_paras($c['intro'] ?? '') : [], 'history' => $on ? pl_paras($c['history'] ?? '') : []], array_flip($keys));
 };
 pl_action('community_about', fn($x) => $__about($x, ['about', 'introduction', 'history']), true, false);
