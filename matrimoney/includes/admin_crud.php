@@ -149,8 +149,10 @@ function pl_admin_set_status(array $E, array $row, string $new, array $admin): ?
     if ($new === 'approved' && !empty($E['expiry_setting']) && $E['expires'] && empty($row[$E['expires']])) $set[$E['expires']] = date('Y-m-d H:i:s', strtotime('+' . max(1, pl_setting($E['expiry_setting'])) . ' days'));
     if (in_array($new, ['closed', 'resolved'], true)) $set['closed_at'] = date('Y-m-d H:i:s');
     // rejection reason (jobs): saved on the row and sent to the poster; cleared when approved again
-    $reason = !empty($E['reject_reason']) && $new === 'rejected' ? mb_substr(trim((string)($_POST['reason'] ?? '')), 0, 500) : '';
-    if (!empty($E['reject_reason'])) $set['rejection_reason'] = $new === 'rejected' ? ($reason !== '' ? $reason : null) : ($new === 'approved' ? null : ($row['rejection_reason'] ?? null));
+    // rejected / more information needed (support): the admin's note is saved and sent with the update
+    $noted = in_array($new, ['rejected', 'more_info'], true);
+    $reason = !empty($E['reject_reason']) && $noted ? mb_substr(trim((string)($_POST['reason'] ?? '')), 0, 500) : '';
+    if (!empty($E['reject_reason'])) $set['rejection_reason'] = $noted ? ($reason !== '' ? $reason : null) : ($new === 'approved' ? null : ($row['rejection_reason'] ?? null));
     if ($E['key'] === 'tree_relation' && $new === 'approved') db()->prepare("UPDATE families SET tree_status='approved' WHERE id=? AND tree_status IN ('none','pending')")->execute([(int)$row['family_id']]);
     // approving a family registration also approves what was submitted with it: its pending members and the head's member profile
     if ($E['key'] === 'family' && $new === 'approved') {
@@ -160,14 +162,16 @@ function pl_admin_set_status(array $E, array $row, string $new, array $admin): ?
     pl_entity_update($E, (int)$row['id'], $set);
     pl_audit('status:' . $new, $E['key'], (int)$row['id'], pl_entity_title($E, $row), $row['community_id'] ? (int)$row['community_id'] : null, (string)($row[$E['status_col']] ?? ''), $new);
     if ($E['key'] === 'job_application') { if ($new !== $row['status']) pl_job_app_status_changed($row, $new, false); return null; }
+    if ($E['key'] === 'support' && $new === 'approved') pl_emg_broadcast(pl_entity_row($E, (int)$row['id']) ?? $row); // whole community, once
     $owner = (int)($row['user_id'] ?? 0);
     if ($owner && $new !== ($row[$E['status_col']] ?? '')) {
         $t = pl_entity_title($E, $row);
         $msg = ['approved' => "Your {$E['label']} \"$t\" has been approved.", 'rejected' => "Your {$E['label']} \"$t\" was not approved." . ($reason !== '' ? " Reason: $reason." : '') . ' Please review and resubmit.',
             'suspended' => "Your {$E['label']} \"$t\" has been suspended by the admin and is hidden for now.",
+            'more_info' => "The admin needs more information about your request \"$t\"." . ($reason !== '' ? " $reason" : '') . ' Please update your request.',
             'in_progress' => "Your request \"$t\" is now being processed.", 'resolved' => "Your request \"$t\" has been resolved.", 'closed' => "Your {$E['label']} \"$t\" has been closed."][$new]
             ?? "Your {$E['label']} \"$t\" status is now " . pl_status_label($new) . '.';
-        pl_notify_user($owner, $row['community_id'] ? (int)$row['community_id'] : null, $E['label'] . ' ' . pl_status_label($new), $msg, 'approval', $E['table'], (int)$row['id']);
+        pl_notify_user($owner, $row['community_id'] ? (int)$row['community_id'] : null, $new === 'more_info' ? 'More information needed' : $E['label'] . ' ' . pl_status_label($new), $msg, 'approval', $E['table'], (int)$row['id']);
         if ($E['key'] === 'support') pl_sms($row['phone'] ?? rows('SELECT phone FROM users WHERE id=?', [$owner])[0]['phone'] ?? null, 'PeopleLink: ' . $msg);
     }
     return null;
@@ -349,10 +353,21 @@ function pl_admin_row_actions(array $E, array $r, bool $compact = true): string 
     $h = '<div class="actions' . ($compact ? ' compact' : '') . '">';
     if ($compact) $h .= $tip('<a class="btn btn-sm btn-line" href="' . e(pl_url(['e' => $k, 'view' => $id])) . '">' . icon('fa-eye') . ' View</a>', 'View');
     if (array_slice($E['statuses'], 0, 3) === ['pending', 'approved', 'rejected']) {
-        if ($st !== 'approved' && $st !== 'closed' && $st !== 'draft') $h .= $tip(pl_btn($k, $id, 'approve', $lb('fa-check', $st === 'suspended' ? 'Reactivate' : 'Approve'), 'btn-blue'), $st === 'suspended' ? 'Reactivate' : 'Approve');
-        if ($st !== 'rejected' && $st !== 'closed' && $st !== 'draft') $h .= $tip(!empty($E['reject_reason'])
+        $done = in_array($st, ['closed', 'draft', 'in_progress', 'resolved'], true); // support requests being handled: progress dropdown below
+        if ($st !== 'approved' && !$done) $h .= $tip(pl_btn($k, $id, 'approve', $lb('fa-check', $st === 'suspended' ? 'Reactivate' : 'Approve'), 'btn-blue'), $st === 'suspended' ? 'Reactivate' : 'Approve');
+        if ($st !== 'rejected' && !$done) $h .= $tip(!empty($E['reject_reason'])
             ? str_replace('<form class="inline"', '<form class="inline" onsubmit="var r=prompt(&#39;Reason for rejection (it is sent to the poster):&#39;);if(r===null)return false;this.reason.value=r;"', pl_btn($k, $id, 'reject', $lb('fa-xmark', 'Reject'), 'btn-red', '', ['reason' => '']))
             : pl_btn($k, $id, 'reject', $lb('fa-xmark', 'Reject'), 'btn-red', 'Reject this ' . strtolower($E['label']) . '?'), 'Reject');
+        // support: ask the requester for more information (the note is sent to them)
+        if (in_array('more_info', $E['statuses'], true) && in_array($st, ['pending', 'approved'], true))
+            $h .= $tip(str_replace('<form class="inline"', '<form class="inline" onsubmit="var r=prompt(&#39;What information do you need from the requester? It is sent to them.&#39;);if(r===null||!r.trim())return false;this.reason.value=r;"',
+                pl_btn($k, $id, 'status', $lb('fa-circle-question', 'Request info'), 'btn-orange', '', ['value' => 'more_info', 'reason' => ''])), 'Request more information');
+        if (!$compact && in_array('in_progress', $E['statuses'], true) && in_array($st, ['approved', 'in_progress', 'resolved'], true)) {
+            $h .= '<form class="inline" method="post" action="manage.php">' . pl_csrf_field() . '<input type="hidden" name="ent" value="' . e($k) . '"><input type="hidden" name="id" value="' . $id . '">'
+                . '<input type="hidden" name="action" value="status"><input type="hidden" name="ret" value="' . e(pl_here()) . '"><select name="value" class="sel-sm" aria-label="Progress" onchange="this.form.submit()">';
+            foreach (['approved', 'in_progress', 'resolved', 'closed'] as $s) $h .= '<option value="' . e($s) . '"' . ($s === $st ? ' selected' : '') . '>' . e(pl_status_label($s)) . '</option>';
+            $h .= '</select></form>';
+        }
         if (in_array('suspended', $E['statuses'], true) && $st === 'approved' && !$compact) $h .= pl_btn($k, $id, 'status', icon('fa-ban') . ' Suspend', 'btn-orange', 'Suspend this ' . strtolower($E['label']) . '? It will be hidden until reactivated.', ['value' => 'suspended']);
         if ($E['closable'] && $st === 'approved' && !$compact) $h .= pl_btn($k, $id, 'close', 'Close', 'btn-line', 'Close this listing?');
     } elseif ($E['statuses']) {

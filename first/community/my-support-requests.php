@@ -9,7 +9,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['request_id'])) {
     flash($r['error'] ?? $r['message'] ?? 'Closed.', empty($r['error']) ? 'success' : 'error');
     header('Location: my-support-requests.php'); exit;
 }
-$msLabels = ['pending' => 'Pending Approval', 'approved' => 'Active', 'in_progress' => 'Support Received', 'resolved' => 'Completed', 'rejected' => 'Rejected', 'closed' => 'Closed'];
+$msLabels = ['pending' => 'Pending Approval', 'approved' => 'Active', 'in_progress' => 'Support Received', 'resolved' => 'Completed', 'rejected' => 'Rejected', 'more_info' => 'More Info Needed', 'closed' => 'Closed'];
 $requests = [];
 foreach (web_call('support_my', ['per' => 50])['items'] ?? [] as $r) {
     $raw = pl_entity_row(pl_entity('support'), (int)$r['id']);
@@ -17,7 +17,8 @@ foreach (web_call('support_my', ['per' => 50])['items'] ?? [] as $r) {
         'date' => date('d M Y', strtotime($r['created_at'])), 'urgency' => $r['urgency'] ?: 'Medium', 'status' => $msLabels[$raw['status']] ?? ucfirst($raw['status']),
         'offers' => (int)scalar("SELECT COUNT(*) FROM support_offers WHERE request_id=? AND status<>'closed'", [$r['id']]),
         'responses' => (int)scalar("SELECT COUNT(*) FROM support_offers WHERE request_id=? AND status='connected'", [$r['id']]),
-        'updated' => date('d M Y', strtotime($r['updated_at'])), 'reason' => (string)($raw['admin_notes'] ?? ''), 'code' => $r['request_code']];
+        'updated' => date('d M Y', strtotime($r['updated_at'])), 'reason' => (string)(($raw['rejection_reason'] ?? '') ?: ($raw['admin_notes'] ?? '')), 'code' => $r['request_code'],
+        'editable' => pl_emg_is($raw) && in_array($raw['status'], ['pending', 'more_info'], true)];
 }
 $msOffers = web_call('support_my_offers')['offers'] ?? [];
 $tabs = [
@@ -33,7 +34,7 @@ foreach ($requests as $request) {
     if ($request['status'] === 'Active' ||
         $request['status'] === 'Support Received') {
         $tabs['Active']++;
-    } elseif ($request['status'] === 'Pending Approval') {
+    } elseif ($request['status'] === 'Pending Approval' || $request['status'] === 'More Info Needed') {
         $tabs['Pending Approval']++;
     } elseif ($request['status'] === 'Completed') {
         $tabs['Completed']++;
@@ -230,7 +231,7 @@ include 'header.php'; ?>
 
                         $statusClass = match ($status) {
                             'Active' => 'active',
-                            'Pending Approval' => 'pending',
+                            'Pending Approval', 'More Info Needed' => 'pending',
                             'Support Received' => 'received',
                             'Completed' => 'completed',
                             'Closed' => 'closed',
@@ -241,7 +242,7 @@ include 'header.php'; ?>
 
                         $tabGroup = match ($status) {
                             'Active', 'Support Received' => 'Active',
-                            'Pending Approval' => 'Pending Approval',
+                            'Pending Approval', 'More Info Needed' => 'Pending Approval',
                             'Completed' => 'Completed',
                             'Closed', 'Rejected' => 'Closed',
                             'Draft' => 'Drafts',
@@ -333,6 +334,16 @@ include 'header.php'; ?>
                             </div>
                         </div>
 
+                        <?php if ($status === 'More Info Needed'): ?>
+                            <div class="ms-rejection-notice">
+                                <i class="fa-solid fa-circle-question"></i>
+                                <div>
+                                    <strong>The admin needs more information</strong>
+                                    <p><?php echo htmlspecialchars($request['reason'] ?: 'Please check your details and add any missing documents.'); ?></p>
+                                </div>
+                            </div>
+                        <?php endif; ?>
+
                         <?php if ($status === 'Rejected'): ?>
                             <div class="ms-rejection-notice">
                                 <i class="fa-solid fa-circle-exclamation"></i>
@@ -350,6 +361,10 @@ include 'header.php'; ?>
                                 <i class="fa-regular fa-eye"></i>
                                 View Details
                             </a>
+
+                            <?php if (!empty($request['editable'])): ?>
+                                <a href="emergency-help.php?edit=<?php echo (int) $request['id']; ?>" class="ms-action-btn ms-action-view"><i class="fa-solid fa-pen"></i> Update request</a>
+                            <?php endif; ?>
 
                             <?php if ($status === 'Rejected'): ?>
                                 <a href="request-support.php" class="ms-btn ms-btn-outline ms-btn-sm"><i class="fa-solid fa-plus"></i> New request</a>

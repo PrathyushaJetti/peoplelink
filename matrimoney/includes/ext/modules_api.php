@@ -37,6 +37,7 @@ function pl_api_details(array $E, array $r, ?int $uid): array {
 function pl_api_create(array $E, array $x): array {
     [$cols, $err] = pl_entity_input($E, $_POST, $_FILES, false, null, true);
     if ($err) return ['error' => $err, 'code' => 'VALIDATION_ERROR'];
+    if ($E['key'] === 'support' && pl_emg_is($cols) && ($err = pl_emg_check(pl_emg_clean($cols), count(pl_files_list(pl_api_files($E)))))) return ['error' => $err, 'code' => 'VALIDATION_ERROR'];
     $meta = ['community_id' => $E['scope'] === 'global' ? null : $x['cid'], 'user_id' => $x['uid'], 'created_by' => $x['uid'],
         'visibility_type' => $E['scope'] === 'mixed' && ($_POST['visibility_type'] ?? '') === 'global' ? 'global' : ($E['scope'] === 'global' ? 'global' : 'community'), $E['active_col'] => 1];
     if ($E['statuses']) $meta[$E['status_col']] = $E['statuses'][0];
@@ -48,6 +49,7 @@ function pl_api_create(array $E, array $x): array {
     pl_geo_fill($E, $id);
     pl_audit('app_create', $E['key'], $id, pl_entity_title($E, $cols), $x['cid'] ?: null);
     $row = pl_entity_row($E, $id);
+    if ($E['key'] === 'support') pl_notify_user($x['uid'], $x['cid'] ?: null, 'Request received', 'Your request "' . $row['title'] . '" (' . $row['request_code'] . ') was received. The admin will check it and you will be told once it is reviewed.', 'support', 'support_requests', $id);
     return ['message' => $E['label'] . ($E['statuses'] ? ' submitted for approval.' : ' saved.'), 'id' => $id, 'item' => pl_ent_out($E, $row, $x['uid'], true)] + ($warn ? ['upload_error' => $warn] : []);
 }
 
@@ -56,8 +58,9 @@ function pl_api_update(array $E, array $x, ?array $r): array {
     if ($E['closable'] && $r[$E['status_col']] === 'closed') return ['error' => 'This ' . strtolower($E['label']) . ' is closed.', 'code' => 'VALIDATION_ERROR'];
     [$cols, $err] = pl_entity_input($E, $_POST, $_FILES, false, $r, false);
     if ($err) return ['error' => $err, 'code' => 'VALIDATION_ERROR'];
+    if ($E['key'] === 'support' && pl_emg_is($cols + $r) && ($err = pl_emg_check(pl_emg_clean($cols + $r), count(pl_media($E, (int)$r['id'])) + count(pl_files_list(pl_api_files($E)))))) return ['error' => $err, 'code' => 'VALIDATION_ERROR'];
     if ($E['scope'] === 'mixed' && in_array($_POST['visibility_type'] ?? '', ['community', 'global'], true)) $cols['visibility_type'] = $_POST['visibility_type'];
-    $re = $E['statuses'] && in_array($r[$E['status_col']], ['approved', 'rejected'], true) && in_array('pending', $E['statuses'], true);
+    $re = $E['statuses'] && in_array($r[$E['status_col']], ['approved', 'rejected', 'more_info'], true) && in_array('pending', $E['statuses'], true);
     // modules with 'reapprove_fields': an approved item goes back to review only when one of those fields really changed
     if ($re && !empty($E['reapprove_fields']) && $r[$E['status_col']] === 'approved') {
         $re = false;

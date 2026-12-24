@@ -329,7 +329,7 @@ $GLOBALS['PL_ENTITIES'] = [
     ],
     'support' => [
         'table' => 'support_requests', 'module' => 'support', 'label' => 'Support Request', 'plural' => 'Support Requests', 'icon' => 'fa-hand-holding-heart',
-        'scope' => 'community', 'statuses' => ['pending', 'approved', 'in_progress', 'resolved', 'rejected', 'closed'], 'public_statuses' => ['approved', 'in_progress'],
+        'scope' => 'community', 'statuses' => ['pending', 'approved', 'rejected', 'more_info', 'in_progress', 'resolved', 'closed'], 'public_statuses' => ['approved', 'in_progress'], 'reject_reason' => true,
         'cat' => 'support', 'files' => 5, 'code' => ['request_code', 'PL-SUP-'], 'api' => 'support', 'user_post' => true, 'contact_rule' => ['contact_visibility', 'public'], 'extras' => true,
         'title' => 'title', 'sub' => 'request_code', 'list' => ['category_id', 'urgency', 'required_by', 'contact_name'],
         'search' => ['title', 'description', 'request_code', 'contact_name', 'city'], 'children' => [['support_offer', 'request_id']],
@@ -352,6 +352,12 @@ $GLOBALS['PL_ENTITIES'] = [
             'location' => ['Location', 'text'],
             'contact_visibility' => ['Who can see contact details', 'select', ['opts' => ['admin' => 'Admin only (admin connects helpers)', 'public' => 'Community members'], 'default' => 'admin']],
             'assigned_to' => ['Assigned to', 'text', ['admin' => 1]],
+            // Emergency Help (includes/emergency.php): bank / UPI details are seen only by the requester and the admin
+            'beneficiary_name' => ['Beneficiary name', 'text'],
+            'bank_holder' => ['Bank account holder name', 'text', ['secret' => 1]],
+            'bank_account' => ['Bank account number', 'text', ['secret' => 1]],
+            'bank_ifsc' => ['IFSC code', 'text', ['secret' => 1]],
+            'upi_id' => ['UPI ID (PhonePe / Google Pay)', 'text', ['secret' => 1]],
         ],
     ],
     'support_offer' => [
@@ -489,7 +495,7 @@ function pl_entity_keys(?string $module = null): array {
     return array_values(array_filter(array_keys($GLOBALS['PL_ENTITIES']), fn($k) => $module === null || $GLOBALS['PL_ENTITIES'][$k]['module'] === $module));
 }
 
-function pl_status_label(string $s): string { return ucwords(str_replace('_', ' ', $s)); }
+function pl_status_label(string $s): string { return ['more_info' => 'More Info Needed'][$s] ?? ucwords(str_replace('_', ' ', $s)); }
 
 function pl_opts(array $f): array {
     $o = $f['opts'] ?? [];
@@ -930,6 +936,7 @@ function pl_ent_out(array $E, array $r, ?int $viewer, bool $full = false, bool $
             case 'image': $o[$col . '_thumbnail'] = pl_thumb($v); break;
         }
         if (!empty($f['private']) && !$showContact) $v = null;
+        if (!empty($f['secret']) && !$own && !$admin) $v = null; // requester and admin only
         $o[$col] = $v;
     }
     if (!$showContact) $o['contact_hidden'] = true;

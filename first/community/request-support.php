@@ -3,6 +3,8 @@
 require_once dirname(__DIR__) . '/_web.php';
 web_require_login();
 web_require_community();
+// Emergency Help has its own short form (bank details and documents are required there)
+if (($_GET['type'] ?? '') === PL_EMG_SLUG) { header('Location: emergency-help.php'); exit; }
 $rsCats = pl_categories('support');
 // ?type=<slug> (from the Support home cards) pre-selects the type
 if (!empty($_GET['type'])) foreach ($rsCats as $c) if ($c['slug'] === $_GET['type']) $rsPre = $c['name'];
@@ -10,6 +12,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!hash_equals((string)($_SESSION['csrf'] ?? ''), (string)($_POST['csrf'] ?? ''))) { flash('Your session expired. Please try again.', 'error'); header('Location: request-support.php'); exit; }
     $in = $_POST;
     [$catName, $subName] = array_pad(explode(' / ', (string)($in['support_type'] ?? ''), 2), 2, '');
+    if (pl_slugify($catName) === PL_EMG_SLUG) { flash('Please use the Emergency Help form for emergency requests.', 'error'); header('Location: emergency-help.php'); exit; }
     $urg = ['Normal' => 'Medium', 'Important' => 'High', 'Urgent' => 'Critical'][$in['urgency_level'] ?? ''] ?? 'Medium';
     $params = [
         'category_id' => $catName, 'subcategory_id' => $subName, 'title' => $in['request_title'] ?? '',
@@ -92,7 +95,7 @@ include 'header.php'; ?>
                         (function () {
                           var s = document.getElementById('support_type'), b = document.getElementById('rsBlood'), hp = document.getElementById('rsHospital'), bg = document.getElementById('blood_group');
                           function sync() { var v = s.value || ''; var isB = /blood/i.test(v); b.hidden = !isB; bg.required = isB; hp.hidden = !/blood|medical/i.test(v); }
-                          s.addEventListener('change', sync); sync();
+                          s.addEventListener('change', function () { if (/^Emergency Help/i.test(s.value)) { location.href = 'emergency-help.php'; return; } sync(); }); sync();
                         })();
                         </script>
                     </section>

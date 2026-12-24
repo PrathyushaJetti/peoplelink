@@ -92,6 +92,8 @@ function pl_notif_link(array $n): ?string {
     if ($ent === 'jobs' || $type === 'job_closing') return $base . 'job/my-posted-jobs.php';
     if ($type === 'job_application') return $base . (stripos($title, 'New application') === 0 ? 'job/my-posted-jobs.php' : 'job/my-applications.php');
     if ($ent === 'user_packages' || in_array($type, ['package_expiry', 'job_package'], true)) return $base . 'job/global-job-packages.php';
+    // community-wide alert (approved emergency request) opens the request; the requester's own updates open My Requests
+    if ($ent === 'support_requests' && empty($n['user_id']) && !empty($n['entity_id'])) return $base . 'community/support-request-details.php?id=' . (int)$n['entity_id'];
     if ($ent === 'support_requests' || $type === 'support') return $base . 'community/my-support-requests.php';
     if ($type === 'event') return $base . 'events-ads.php';
     if ($ent === 'content_reports' || $type === 'report') return $base . 'profile/my-complaints.php' . (!empty($n['entity_id']) ? '?view=' . (int)$n['entity_id'] : '');

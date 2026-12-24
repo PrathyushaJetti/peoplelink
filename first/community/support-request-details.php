@@ -7,7 +7,7 @@ $sdRes = $requestId ? web_call('support_details', ['id' => $requestId]) : ['erro
 if (!empty($sdRes['error'])) { flash('This support request is not available.', 'error'); header('Location: support-requests.php'); exit; }
 $it = $sdRes['item'];
 $sdOwn = !empty($it['is_own']);
-$sdStatusLabels = ['pending' => 'Pending Approval', 'approved' => 'Active', 'in_progress' => 'Support in progress', 'resolved' => 'Completed', 'rejected' => 'Rejected', 'closed' => 'Closed'];
+$sdStatusLabels = ['pending' => 'Pending Approval', 'approved' => 'Active', 'in_progress' => 'Support in progress', 'resolved' => 'Completed', 'rejected' => 'Rejected', 'more_info' => 'More Info Needed', 'closed' => 'Closed'];
 $sdOpen = in_array($it['status'], ['approved', 'in_progress'], true);
 $sdUser = rows('SELECT name FROM users WHERE id=?', [(int)(pl_entity_row(pl_entity('support'), $requestId)['user_id'] ?? 0)])[0]['name'] ?? 'Community member';
 $sdDetails = (array)($it['details'] ?? []);
@@ -267,6 +267,22 @@ include 'header.php'; ?>
                             <h4>Detailed Requirement</h4>
                             <p><?php echo htmlspecialchars($request['description']); ?></p>
                         </div>
+
+                        <?php if (!empty($it['beneficiary_name'])): ?>
+                        <div class="pl-description-block">
+                            <h4>Beneficiary</h4>
+                            <p><?php echo h($it['beneficiary_name']); ?><?php if (!empty($it['subcategory_name'])): ?> &middot; <?php echo h($it['subcategory_name']); ?><?php endif; ?></p>
+                        </div>
+                        <?php endif; ?>
+                        <?php if ($sdOwn && !empty($it['bank_account'])): ?>
+                        <div class="pl-description-block">
+                            <h4>Bank and UPI details <small style="color:#64748b;font-weight:500">(seen only by you and the admin)</small></h4>
+                            <p>Account holder: <?php echo h($it['bank_holder']); ?><br>
+                               Account number: <?php echo h($it['bank_account']); ?><br>
+                               IFSC: <?php echo h($it['bank_ifsc']); ?><br>
+                               UPI ID: <?php echo h($it['upi_id']); ?></p>
+                        </div>
+                        <?php endif; ?>
 
                         <div class="pl-description-block">
                             <h4>Reason for Support</h4>

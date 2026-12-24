@@ -23,7 +23,7 @@ include 'header.php'; ?>
                 <span class="pl-eyebrow"><span class="pl-eyebrow-dot"></span> COMMUNITY NEEDS</span>
                 <h1><?= $srCatName !== '' ? h($srCatName) . ' requests' : 'Support requests' ?><br><span>Find a way to help.</span></h1>
                 <p class="pl-hero-lead">Approved requests from members of <?= h($webComm['name'] ?? 'your community') ?>. Every request is checked by the PeopleLink team.</p>
-                <div class="pl-hero-actions"><a href="request-support.php" class="pl-btn pl-btn-light">Request Support <span aria-hidden="true">↗</span></a></div>
+                <div class="pl-hero-actions"><?php if (str_starts_with((string)($_GET['category'] ?? ''), 'emergency')): ?><a href="emergency-help.php" class="pl-btn pl-btn-light">Request Emergency Help <span aria-hidden="true">↗</span></a><?php else: ?><a href="request-support.php" class="pl-btn pl-btn-light">Request Support <span aria-hidden="true">↗</span></a><?php endif; ?></div>
             </div>
         </div>
     </section>
