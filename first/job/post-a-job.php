@@ -153,7 +153,7 @@ if ($editJob && $_SERVER['REQUEST_METHOD'] !== 'POST') {
 
      <link
         rel="stylesheet"
-        href="post-a-job.css?v=2"
+        href="post-a-job.css?v=3"
     >
 
         <link
@@ -230,7 +230,7 @@ if ($editJob && $_SERVER['REQUEST_METHOD'] !== 'POST') {
                     <label class="pj-upload-box pj-file-drop" for="job_resume">
                         <i class="fa-regular fa-file-lines"></i>
                         <div><strong>Choose a file</strong><small>PDF, DOC or DOCX · up to <?= (int)pl_setting('max_upload_mb') ?> MB</small><span id="resumeFileName"><?= !empty($editJob['resume_name']) ? 'Current file: ' . h($editJob['resume_name']) : 'No file selected' ?></span></div>
-                        <input id="job_resume" name="job_resume" type="file" accept=".pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document">
+                        <input id="job_resume" name="job_resume" type="file" accept=".pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document"><em class="pj-file-btn">Browse</em>
                     </label>
                 </section>
 
