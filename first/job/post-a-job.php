@@ -24,64 +24,61 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!hash_equals((string)($_SESSION['csrf'] ?? ''), (string)($_POST['csrf'] ?? ''))) {
         $errors[] = 'Your session expired. Please submit the form again.';
     } else {
-        $in = $_POST;
-        $m = (array)($in['application_method'] ?? []);
-        $via = in_array('whatsapp', $m, true) && in_array('email', $m, true) ? 'both' : (in_array('whatsapp', $m, true) ? 'whatsapp' : (in_array('email', $m, true) ? 'email' : 'in_app'));
-        $place = array_map('trim', explode(',', (string)($in['job_location'] ?? '')));
+        $in = array_map(fn($v) => is_string($v) ? trim($v) : '', $_POST);
+        $mobile = preg_replace('/[\s-]/', '', $in['contact_mobile'] ?? '');
+        $email = $in['contact_email'] ?? '';
+        if (($in['experience'] ?? '') === '') $errors[] = 'Choose the required experience.';
+        foreach (['job_title' => 'Job title', 'company_name' => 'Company name', 'job_location' => 'Job location', 'job_description' => 'Job description', 'contact_name' => 'Contact person name'] as $k => $label)
+            if (($in[$k] ?? '') === '') $errors[] = "$label is required.";
+        if ($mobile === '' && $email === '') $errors[] = 'Add a mobile number or an email address.';
+        if ($mobile !== '' && !preg_match('/^\+?\d{10,13}$/', $mobile)) $errors[] = 'Enter a valid mobile number (10 digits).';
+        if ($email !== '' && !filter_var($email, FILTER_VALIDATE_EMAIL)) $errors[] = 'Enter a valid email address.';
+        $file = $_FILES['job_resume'] ?? null;
+        $hasFile = $file && ($file['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE;
+        $stored = null;
+        if (!$errors && $hasFile) { $stored = pl_job_resume_store($file); if (!empty($stored['error'])) { $errors[] = $stored['error']; $stored = null; } }
+    }
+    if (!$errors) {
+        $place = array_map('trim', explode(',', $in['job_location']));
+        $other = 0; foreach ($jobCats as $c) if (($c['slug'] ?? '') === 'other') $other = (int)$c['id'];
         $map = [
-            'visibility_type' => ($in['visibility'] ?? '') === 'global' ? 'global' : 'community',
-            'job_title' => $in['job_title'] ?? '', 'company_name' => $in['company_name'] ?? '',
-            'category_id' => (int)($in['job_category'] ?? 0), 'openings' => $in['openings'] ?? 1,
-            'employment_type' => $in['employment_type'] ?? '', 'work_mode' => $in['work_mode'] ?? '',
-            'location' => $in['job_location'] ?? '', 'city' => $place[0] ?? '', 'state' => $place[1] ?? '',
-            'salary_min' => $in['salary_min'] ?? '', 'salary_max' => $in['salary_max'] ?? '', 'salary_period' => 'month',
-            'experience' => $in['experience'] ?? '', 'qualification' => $in['qualification'] ?? '',
-            'experience_min' => $in['experience_min'] ?? '', 'experience_max' => $in['experience_max'] ?? '', 'country' => ($in['country'] ?? '') ?: 'India',
-            'save_as_draft' => !empty($in['save_draft']) ? '1' : '',
-            'required_skills' => $in['skills_required'] ?? '', 'description' => $in['job_summary'] ?? '',
-            'responsibilities' => $in['responsibilities'] ?? '', 'joining' => $in['joining_availability'] ?? '',
-            'application_email' => $in['application_email'] ?? '', 'whatsapp' => $in['application_whatsapp'] ?? '', 'apply_via' => $via,
-            'contact_person' => $in['contact_name'] ?? '',
-            'application_start_date' => $in['application_start'] ?? '', 'closing_date' => $in['application_end'] ?? '',
-            // kept with the job as extra details (shown on the job page)
-            'core_skills' => $in['required_skills'] ?? '', 'preferred_skills' => $in['preferred_skills'] ?? '',
-            'additional_requirements' => $in['additional_requirements'] ?? '', 'industry' => $in['industry'] ?? '',
-            'company_website' => $in['company_website'] ?? '', 'company_location' => $in['company_location'] ?? '',
-            'company_description' => $in['company_description'] ?? '', 'contact_mobile' => $in['contact_mobile'] ?? '', 'contact_email' => $in['contact_email'] ?? '',
+            'visibility_type' => 'community', 'job_title' => $in['job_title'], 'company_name' => $in['company_name'],
+            'location' => $in['job_location'], 'city' => $place[0] ?? '', 'state' => $place[1] ?? '',
+            'experience' => $in['experience'], 'description' => $in['job_description'],
+            'contact_person' => $in['contact_name'], 'contact_mobile' => $mobile, 'contact_email' => $email,
+            'application_email' => $email, 'apply_via' => $email !== '' ? 'email' : 'in_app',
         ];
-        $saveFiles = $_FILES;
-        $r = web_call($editJob ? 'jobs_update' : 'jobs_create', array_map(fn($v) => is_string($v) ? trim($v) : $v, $map) + ['csrf' => $_POST['csrf']] + ($editJob ? ['id' => $editId] : []), true);
-        if (empty($r['error']) && !empty($in['save_draft'])) { flash($r['message'] ?? 'Job saved as draft.'); header('Location: my-posted-jobs.php?tab=draft'); exit; }
+        // the short form has no category / type / mode: new jobs get the defaults, edits keep what is saved
+        if (!$editJob) $map += ['category_id' => $other ?: (int)(end($jobCats)['id'] ?? 0), 'employment_type' => 'Full Time', 'work_mode' => 'On-site', 'openings' => 1];
+        $r = web_call($editJob ? 'jobs_update' : 'jobs_create', $map + ['csrf' => $_POST['csrf']] + ($editJob ? ['id' => $editId] : []), true);
         if (!empty($r['error'])) {
             $errors[] = $r['error'];
-            if (in_array($r['code'] ?? '', ['PACKAGE_REQUIRED', 'PACKAGE_EXPIRED', 'PACKAGE_LIMIT_REACHED'], true)) $errors[] = 'This global job could not be posted. Please try again or post it as a Community Job.';
+            if ($stored) pl_job_resume_unlink($stored['path']);
         } else {
-            $success = true;
             $it = $r['item'] ?? [];
+            $jid = (int)($it['id'] ?? $editId);
+            if ($stored && $jid) {
+                $prev = $editJob['resume_path'] ?? null;
+                pl_entity_update(pl_entity('job'), $jid, ['resume_path' => $stored['path'], 'resume_name' => $stored['name'],
+                    'resume_url' => DASHBOARD_URL . 'api.php?action=jobs_resume_download&job_id=' . $jid]);
+                if ($prev && $prev !== $stored['path']) pl_job_resume_unlink($prev);
+            }
+            $success = true;
             $submittedJob = ['title' => $it['job_title'] ?? $map['job_title'], 'company' => $it['company_name'] ?? $map['company_name'],
-                'visibility' => $it['visibility_type'] ?? $map['visibility_type'], 'id' => $it['id'] ?? 0, 'warning' => $r['warning'] ?? '', 'message' => $r['message'] ?? ''];
+                'visibility' => $it['visibility_type'] ?? 'community', 'id' => $jid, 'warning' => $r['warning'] ?? '', 'message' => $r['message'] ?? ''];
         }
     }
 }
 $jsOld = (!$success && $_SERVER['REQUEST_METHOD'] === 'POST') ? array_diff_key($_POST, ['csrf' => 1]) : [];
-// Edit mode, first visit: fill the form from the saved job (form field names of this design)
+// Edit mode, first visit: fill the form from the saved job
 if ($editJob && $_SERVER['REQUEST_METHOD'] !== 'POST') {
     $d = json_decode((string)($editJob['details'] ?? ''), true) ?: [];
-    $via = $editJob['apply_via'] ?? 'in_app';
     $jsOld = [
-        'visibility' => $editJob['visibility_type'], 'job_title' => $editJob['job_title'], 'company_name' => $editJob['company_name'],
-        'job_category' => (string)$editJob['category_id'], 'openings' => (string)$editJob['openings'], 'employment_type' => $editJob['employment_type'],
-        'work_mode' => $editJob['work_mode'], 'job_location' => $editJob['location'] ?: trim($editJob['city'] . ', ' . $editJob['state'], ', '),
-        'salary_min' => $editJob['salary_min'] !== null ? (string)(int)$editJob['salary_min'] : '', 'salary_max' => $editJob['salary_max'] !== null ? (string)(int)$editJob['salary_max'] : '',
-        'experience' => $editJob['experience'], 'qualification' => $editJob['qualification'],
-        'experience_min' => $editJob['experience_min'] !== null ? (string)$editJob['experience_min'] : '', 'experience_max' => $editJob['experience_max'] !== null ? (string)$editJob['experience_max'] : '', 'country' => $editJob['country'] ?: 'India', 'skills_required' => $editJob['required_skills'],
-        'job_summary' => $editJob['description'], 'responsibilities' => $editJob['responsibilities'], 'joining_availability' => $editJob['joining'],
-        'application_email' => $editJob['application_email'], 'application_whatsapp' => $editJob['whatsapp'], 'contact_name' => $editJob['contact_person'],
-        'application_start' => $editJob['application_start_date'], 'application_end' => $editJob['closing_date'],
-        'application_method' => array_values(array_filter([in_array($via, ['whatsapp', 'both'], true) ? 'whatsapp' : null, in_array($via, ['email', 'both'], true) ? 'email' : null])),
-        'required_skills' => $d['core_skills'] ?? '', 'preferred_skills' => $d['preferred_skills'] ?? '', 'additional_requirements' => $d['additional_requirements'] ?? '',
-        'industry' => $d['industry'] ?? '', 'company_website' => $d['company_website'] ?? '', 'company_location' => $d['company_location'] ?? '',
-        'company_description' => $d['company_description'] ?? '', 'contact_mobile' => $d['contact_mobile'] ?? '', 'contact_email' => $d['contact_email'] ?? '',
+        'job_title' => $editJob['job_title'], 'company_name' => $editJob['company_name'],
+        'job_location' => $editJob['location'] ?: trim($editJob['city'] . ', ' . $editJob['state'], ', '),
+        'experience' => $editJob['experience'], 'job_description' => $editJob['description'],
+        'contact_name' => $editJob['contact_person'], 'contact_mobile' => $d['contact_mobile'] ?? '',
+        'contact_email' => ($d['contact_email'] ?? '') ?: $editJob['application_email'],
     ];
 }
 ?>
@@ -156,7 +153,7 @@ if ($editJob && $_SERVER['REQUEST_METHOD'] !== 'POST') {
 
      <link
         rel="stylesheet"
-        href="post-a-job.css"
+        href="post-a-job.css?v=2"
     >
 
         <link
@@ -182,7 +179,7 @@ if ($editJob && $_SERVER['REQUEST_METHOD'] !== 'POST') {
             <div>
                 <span class="pj-eyebrow"><i class="fa-solid fa-people-group"></i> PEOPLELINK CAREER NETWORK</span>
                 <h1>Post a job. Find the right people.</h1>
-                <p>Reach skilled professionals through your community or across the PeopleLink network.</p>
+                <p>Share a job with your community. It goes live after the admin approves it.</p>
             </div>
             <div class="pj-hero-art" aria-hidden="true"><div class="pj-art-main"><i class="fa-solid fa-briefcase"></i></div><span class="pj-art-bubble one"><i class="fa-solid fa-user-check"></i></span><span class="pj-art-bubble two"><i class="fa-solid fa-bullhorn"></i></span></div>
         </div>
@@ -203,103 +200,44 @@ if ($editJob && $_SERVER['REQUEST_METHOD'] !== 'POST') {
             <?php if ($errors): ?><div class="pj-errors"><strong>Please review the following:</strong><ul><?php foreach ($errors as $error): ?><li><?= h($error) ?></li><?php endforeach; ?></ul></div><?php endif; ?>
 
             <div class="pj-form-heading">
-                <div><span class="pj-section-kicker">EMPLOYER WORKSPACE</span><h2>Post a Job</h2><p>Complete the details below. You can preview your listing before submitting it.</p></div>
-                <div class="pj-step-note"><i class="fa-solid fa-lock"></i> Your contact details stay in the application workflow</div>
+                <div><span class="pj-section-kicker">COMMUNITY JOBS</span><h2>Post a Job</h2><p>Fill in the details below. Your job is checked by the community admin before it is published.</p></div>
+                <div class="pj-step-note"><i class="fa-solid fa-people-group"></i> Posting to <?= h($webComm['name']) ?></div>
             </div>
 
-            <form id="postJobForm" method="post" enctype="multipart/form-data" action="<?= $editJob ? 'post-a-job.php?edit=' . (int)$editId : '' ?>"><?= web_csrf_field() ?>
+            <form id="postJobForm" class="pj-short-form" method="post" enctype="multipart/form-data" action="<?= $editJob ? 'post-a-job.php?edit=' . (int)$editId : '' ?>"><?= web_csrf_field() ?>
                 <section class="pj-form-card">
-                    <div class="pj-card-heading"><span class="pj-card-icon"><i class="fa-solid fa-eye"></i></span><div><h3>Job Visibility</h3><p>Choose who can discover this opportunity.</p></div></div>
-                    <div class="pj-visibility-options">
-                        <label class="pj-visibility-option active" data-visibility-card="community"><input type="radio" name="visibility" value="community" checked><span class="pj-radio-mark"></span><span class="pj-visibility-symbol"><i class="fa-solid fa-people-group"></i></span><span class="pj-visibility-copy"><strong>Community Job</strong><small>Visible to your selected community.</small></span><span class="pj-visibility-check"><i class="fa-solid fa-circle-check"></i></span></label>
-                        <label class="pj-visibility-option" data-visibility-card="global"><input type="radio" name="visibility" value="global"><span class="pj-radio-mark"></span><span class="pj-visibility-symbol global"><i class="fa-solid fa-earth-asia"></i></span><span class="pj-visibility-copy"><strong>Global Job</strong><small>Visible across the PeopleLink network.</small></span><span class="pj-visibility-check"><i class="fa-solid fa-circle-check"></i></span></label>
-                    </div>
-                    <div class="pj-conditional-grid" id="communityFields">
-                        <div class="pj-field"><label for="community_id">Selected Community <span>*</span></label><select id="community_id" name="community_id" disabled><option selected><?= h($webComm['name']) ?></option></select><small>Community jobs are posted to your selected community. <a href="/peoplelink/first/community-page.php">Change community</a></small></div>
-                        <div class="pj-community-preview"><i class="fa-solid fa-users"></i><span>Community label preview<strong id="communityNamePreview"><?= h($webComm['name']) ?></strong></span></div>
-                    </div>
-                    <div class="pj-global-notice" id="globalNotice" hidden><i class="fa-solid fa-earth-asia"></i><div><strong>Global visibility selected</strong><p>This job can appear across PeopleLink. Global jobs are <strong>FREE – No Additional Charges</strong> for registered members.</p></div></div>
-                </section>
-
-                <section class="pj-form-card">
-                    <div class="pj-card-heading"><span class="pj-card-icon"><i class="fa-solid fa-briefcase"></i></span><div><h3>Basic Job Information</h3><p>Share the essential details candidates need.</p></div></div>
+                    <div class="pj-card-heading"><span class="pj-card-icon"><i class="fa-solid fa-briefcase"></i></span><div><h3>Job Details</h3><p>What the job is and where it is.</p></div></div>
                     <div class="pj-form-grid">
-                        <div class="pj-field span-2"><label for="job_title">Job Title <span>*</span></label><input id="job_title" name="job_title" required placeholder="e.g. PHP Web Developer"></div>
-                        <div class="pj-field"><label for="company_name">Company / Organisation Name <span>*</span></label><input id="company_name" name="company_name" required placeholder="Enter organisation name"></div>
-                        <div class="pj-field"><label for="job_category">Job Category <span>*</span></label><select id="job_category" name="job_category" required><option value="">Select category</option><?php foreach ($jobCats as $c): ?><option value="<?= (int)$c['id'] ?>"><?= h($c['name']) ?></option><?php endforeach; ?></select></div>
-                        <div class="pj-field"><label for="openings">Number of Openings <span>*</span></label><input id="openings" name="openings" type="number" min="1" value="1" required></div>
-                        <div class="pj-field"><label for="employment_type">Employment Type <span>*</span></label><select id="employment_type" name="employment_type" required><?= pj_options($optList('employment_type'), 'Select type') ?></select></div>
-                        <div class="pj-field"><label for="work_mode">Work Mode <span>*</span></label><select id="work_mode" name="work_mode" required><?= pj_options($optList('work_mode'), 'Select mode') ?></select></div>
-                        <div class="pj-field"><label for="job_location">Job Location <span>*</span></label><input id="job_location" name="job_location" required placeholder="City, State or Remote"></div>
-                        <div class="pj-field"><label for="salary_min">Minimum Salary (₹ / month)</label><input id="salary_min" name="salary_min" type="number" min="0" placeholder="e.g. 18000"></div>
-                        <div class="pj-field"><label for="salary_max">Maximum Salary (₹ / month)</label><input id="salary_max" name="salary_max" type="number" min="0" placeholder="e.g. 35000"></div>
-                        <div class="pj-field"><label for="experience">Experience Required <span>*</span></label><select id="experience" name="experience" required><?= pj_options($optList('experience'), 'Select experience') ?></select></div>
-                        <div class="pj-field"><label for="experience_min">Minimum Experience (years)</label><input id="experience_min" name="experience_min" type="number" min="0" max="50" placeholder="e.g. 1"></div>
-                        <div class="pj-field"><label for="experience_max">Maximum Experience (years)</label><input id="experience_max" name="experience_max" type="number" min="0" max="50" placeholder="e.g. 3"></div>
-                        <div class="pj-field"><label for="country">Country</label><input id="country" name="country" value="India" maxlength="80" placeholder="e.g. India"></div>
-                        <div class="pj-field"><label for="qualification">Qualification Required <span>*</span></label><input id="qualification" name="qualification" required placeholder="e.g. BCA / Any Graduate"></div>
-                        <div class="pj-field span-2"><label for="skills_required">Skills Required <span>*</span></label><input id="skills_required" name="skills_required" required placeholder="Enter skills separated by commas"><small>Example: PHP, MySQL, HTML, CSS, JavaScript</small></div>
+                        <div class="pj-field"><label for="job_title">Job Title <span>*</span></label><input id="job_title" name="job_title" required maxlength="150" placeholder="e.g. Accountant"></div>
+                        <div class="pj-field"><label for="company_name">Company Name <span>*</span></label><input id="company_name" name="company_name" required maxlength="150" placeholder="Enter company or shop name"></div>
+                        <div class="pj-field"><label for="job_location">Job Location <span>*</span></label><input id="job_location" name="job_location" required maxlength="150" placeholder="City, State"></div>
+                        <div class="pj-field"><label for="experience">Required Experience <span>*</span></label><select id="experience" name="experience" required><?= pj_options($optList('experience'), 'Select experience') ?></select></div>
+                        <div class="pj-field span-2"><label for="job_description">Job Description <span>*</span></label><textarea id="job_description" name="job_description" rows="5" required placeholder="Describe the work, timings, salary and any other details"></textarea></div>
                     </div>
                 </section>
 
                 <section class="pj-form-card">
-                    <div class="pj-card-heading"><span class="pj-card-icon purple"><i class="fa-solid fa-align-left"></i></span><div><h3>Job Description</h3><p>Explain the role, responsibilities and expectations.</p></div></div>
+                    <div class="pj-card-heading"><span class="pj-card-icon green"><i class="fa-solid fa-address-card"></i></span><div><h3>Contact Details</h3><p>How candidates can reach you. Add a mobile number, an email, or both.</p></div></div>
                     <div class="pj-form-grid">
-                        <div class="pj-field span-2"><label for="job_summary">Job Role / Summary <span>*</span></label><textarea id="job_summary" name="job_summary" rows="3" required placeholder="Briefly explain the purpose of this role"></textarea></div>
-                        <div class="pj-field span-2"><label for="responsibilities">Key Responsibilities <span>*</span></label><textarea id="responsibilities" name="responsibilities" rows="4" required placeholder="Add each responsibility on a new line"></textarea></div>
-                        <div class="pj-field"><label for="required_skills">Required Skills</label><textarea id="required_skills" name="required_skills" rows="3" placeholder="Core skills candidates must have"></textarea></div>
-                        <div class="pj-field"><label for="preferred_skills">Preferred Skills</label><textarea id="preferred_skills" name="preferred_skills" rows="3" placeholder="Additional useful skills"></textarea></div>
-                        <div class="pj-field span-2"><label for="additional_requirements">Additional Requirements</label><textarea id="additional_requirements" name="additional_requirements" rows="3" placeholder="Certifications, travel, language or other requirements"></textarea></div>
-                        <div class="pj-field"><label for="joining_availability">Joining Availability</label><select id="joining_availability" name="joining_availability"><?= pj_options($optList('joining'), 'Select availability') ?></select></div>
+                        <div class="pj-field span-2"><label for="contact_name">Contact Person Name <span>*</span></label><input id="contact_name" name="contact_name" required maxlength="120" placeholder="Full name" value="<?= h($webUser['name'] ?? '') ?>"></div>
+                        <div class="pj-field"><label for="contact_mobile">Mobile Number</label><input id="contact_mobile" name="contact_mobile" type="tel" inputmode="numeric" maxlength="15" placeholder="10-digit mobile number" value="<?= h($webUser['phone'] ?? '') ?>"></div>
+                        <div class="pj-field"><label for="contact_email">Email Address</label><input id="contact_email" name="contact_email" type="email" maxlength="150" placeholder="you@example.com" value="<?= h($webUser['email'] ?? '') ?>"></div>
                     </div>
                 </section>
 
                 <section class="pj-form-card">
-                    <div class="pj-card-heading"><span class="pj-card-icon green"><i class="fa-solid fa-building"></i></span><div><h3>Company Details</h3><p>Give candidates a little context about your organisation.</p></div></div>
-                    <div class="pj-form-grid">
-                        <div class="pj-field span-2"><label for="company_logo">Company Logo</label><div class="pj-upload-box"><i class="fa-regular fa-image"></i><div><strong>Upload company logo</strong><small>PNG, JPG or WEBP · Recommended square image</small><input id="company_logo" name="company_logo" type="file" accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp"><span id="logoFileName">No logo selected</span></div><img id="logoPreview" alt="Company logo preview" hidden></div></div>
-                        <div class="pj-field"><label for="industry">Industry</label><input id="industry" name="industry" placeholder="e.g. Information Technology"></div>
-                        <div class="pj-field"><label for="company_website">Company Website</label><input id="company_website" name="company_website" type="url" placeholder="https://example.com"></div>
-                        <div class="pj-field"><label for="company_location">Company Location</label><input id="company_location" name="company_location" placeholder="City, State"></div>
-                        <div class="pj-field span-2"><label for="company_description">Short Company Description</label><textarea id="company_description" name="company_description" rows="3" placeholder="Tell candidates about your company"></textarea></div>
-                    </div>
-                </section>
-
-                <section class="pj-form-card">
-                    <div class="pj-card-heading"><span class="pj-card-icon orange"><i class="fa-solid fa-paper-plane"></i></span><div><h3>Application Method</h3><p>Select at least one way candidates can contact you.</p></div></div>
-                    <div class="pj-method-options">
-                        <label class="pj-method-option"><input type="checkbox" name="application_method[]" value="whatsapp" id="methodWhatsapp"><span class="pj-method-icon whatsapp"><i class="fa-brands fa-whatsapp"></i></span><span><strong>WhatsApp Application</strong><small>Use the configured WhatsApp contact workflow.</small></span></label>
-                        <label class="pj-method-option"><input type="checkbox" name="application_method[]" value="email" id="methodEmail" checked><span class="pj-method-icon email"><i class="fa-regular fa-envelope"></i></span><span><strong>Email Application</strong><small>Receive resumes at your configured email address.</small></span></label>
-                    </div>
-                    <div class="pj-form-grid pj-method-fields">
-                        <div class="pj-field" id="whatsappNumberField" hidden><label for="application_whatsapp">WhatsApp Number</label><input id="application_whatsapp" name="application_whatsapp" type="tel" placeholder="Country code + mobile number"></div>
-                        <div class="pj-field" id="applicationEmailField"><label for="application_email">Application Email</label><input id="application_email" name="application_email" type="email" placeholder="careers@example.com"></div>
-                    </div>
-                </section>
-
-                <section class="pj-form-card">
-                    <div class="pj-card-heading"><span class="pj-card-icon"><i class="fa-solid fa-address-card"></i></span><div><h3>Contact Details</h3><p>Used for verification and your chosen application workflow.</p></div></div>
-                    <div class="pj-form-grid">
-                        <div class="pj-field"><label for="contact_name">Contact Person Name <span>*</span></label><input id="contact_name" name="contact_name" required placeholder="Full name"></div>
-                        <div class="pj-field"><label for="contact_mobile">Mobile Number <span>*</span></label><input id="contact_mobile" name="contact_mobile" type="tel" required placeholder="Contact mobile number"></div>
-                        <div class="pj-field span-2"><label for="contact_email">Contact Email Address <span>*</span></label><input id="contact_email" name="contact_email" type="email" required placeholder="you@company.com"><small>Contact details do not have to be displayed publicly.</small></div>
-                    </div>
-                </section>
-
-                <section class="pj-form-card">
-                    <div class="pj-card-heading"><span class="pj-card-icon purple"><i class="fa-regular fa-calendar-days"></i></span><div><h3>Job Validity</h3><p>Set the period during which candidates can apply.</p></div></div>
-                    <div class="pj-form-grid">
-                        <div class="pj-field"><label for="application_start">Application Start Date</label><input type="date" id="application_start" name="application_start"></div>
-                        <div class="pj-field"><label for="application_end">Application Closing Date</label><input type="date" id="application_end" name="application_end"></div>
-                    </div>
+                    <div class="pj-card-heading"><span class="pj-card-icon purple"><i class="fa-solid fa-file-arrow-up"></i></span><div><h3>Resume Upload</h3><p>Optional. Attach a resume or job document for the admin and candidates.</p></div></div>
+                    <label class="pj-upload-box pj-file-drop" for="job_resume">
+                        <i class="fa-regular fa-file-lines"></i>
+                        <div><strong>Choose a file</strong><small>PDF, DOC or DOCX · up to <?= (int)pl_setting('max_upload_mb') ?> MB</small><span id="resumeFileName"><?= !empty($editJob['resume_name']) ? 'Current file: ' . h($editJob['resume_name']) : 'No file selected' ?></span></div>
+                        <input id="job_resume" name="job_resume" type="file" accept=".pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document">
+                    </label>
                 </section>
 
                 <div class="pj-submit-bar">
-                    <div class="pj-submit-note"><i class="fa-solid fa-circle-info"></i><span>Preview your listing before submitting. Jobs may require approval before publication.</span></div>
+                    <div class="pj-submit-note"><i class="fa-solid fa-shield-halved"></i><span>Your job is sent to the admin for approval and goes live once approved.</span></div>
                     <div class="pj-submit-actions">
-                        <button type="button" class="pj-btn pj-btn-outline" id="previewJob"><i class="fa-regular fa-eye"></i> Preview Job</button>
-                        <?php if (!$editJob || $editJob['status'] === 'draft'): ?><button type="submit" class="pj-btn pj-btn-outline" name="save_draft" value="1" formnovalidate><i class="fa-regular fa-floppy-disk"></i> Save as Draft</button><?php endif; ?>
-                        
+                        <a class="pj-btn pj-btn-outline" href="my-posted-jobs.php">Cancel</a>
                         <button type="submit" class="pj-btn pj-btn-primary" name="submit_job" value="1"><i class="fa-solid fa-paper-plane"></i> Submit Job</button>
                     </div>
                 </div>
@@ -308,22 +246,6 @@ if ($editJob && $_SERVER['REQUEST_METHOD'] !== 'POST') {
     </div>
 </main>
 
-<div class="pj-modal" id="previewModal" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="previewTitle">
-    <div class="pj-modal-backdrop" data-close-preview></div>
-    <div class="pj-modal-dialog">
-        <div class="pj-modal-header"><div><span class="pj-section-kicker">LISTING PREVIEW</span><h2 id="previewTitle">Preview Job</h2></div><button type="button" class="pj-modal-close" data-close-preview aria-label="Close preview"><i class="fa-solid fa-xmark"></i></button></div>
-        <div class="pj-preview-body">
-            <div class="pj-preview-company"><div class="pj-preview-logo" id="previewLogoMark">C</div><div><span id="previewVisibility" class="pj-preview-badge">Community Job</span><h3 id="previewJobTitle">Job Title</h3><p id="previewCompany">Company Name</p></div></div>
-            <div class="pj-preview-meta"><span><i class="fa-solid fa-location-dot"></i><b id="previewLocation">Location</b></span><span><i class="fa-solid fa-clock"></i><b id="previewType">Employment Type</b></span><span><i class="fa-solid fa-laptop"></i><b id="previewMode">Work Mode</b></span><span><i class="fa-solid fa-briefcase"></i><b id="previewExperience">Experience</b></span></div>
-            <div class="pj-preview-salary" id="previewSalary">Salary not disclosed</div>
-            <div class="pj-preview-block"><h4>Job Summary</h4><p id="previewSummary">Your job summary will appear here.</p></div>
-            <div class="pj-preview-block"><h4>Responsibilities</h4><p id="previewResponsibilities">Your responsibilities will appear here.</p></div>
-            <div class="pj-preview-block"><h4>Skills Required</h4><p id="previewSkills">Your required skills will appear here.</p></div>
-            <div class="pj-preview-block"><h4>Community</h4><p id="previewCommunity">Not applicable</p></div>
-        </div>
-        <div class="pj-modal-footer"><button type="button" class="pj-btn pj-btn-outline" data-close-preview>Continue Editing</button><button type="button" class="pj-btn pj-btn-primary" id="previewSubmit">Looks Good — Submit</button></div>
-    </div>
-</div>
 
     <!-- =====================================================
          MAIN FOOTER
@@ -810,7 +732,15 @@ document.addEventListener('DOMContentLoaded', function () {
   });
 });
 </script><?php endif; ?>
-<script src="post-a-job.js"></script>
+<script>
+// file name under the upload box, and no double submit
+document.addEventListener('DOMContentLoaded', function () {
+  var f = document.getElementById('postJobForm'); if (!f) return;
+  var file = document.getElementById('job_resume'), name = document.getElementById('resumeFileName');
+  if (file && name) file.addEventListener('change', function () { if (file.files[0]) name.textContent = file.files[0].name; });
+  f.addEventListener('submit', function () { var b = f.querySelector('button[name="submit_job"]'); if (b) { b.disabled = true; b.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Submitting...'; } });
+});
+</script>
 <script src="js/jobs-global.js"></script>
 </body>
 </html>

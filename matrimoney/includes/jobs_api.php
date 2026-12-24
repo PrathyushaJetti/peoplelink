@@ -256,6 +256,12 @@ pl_action('jobs_resume_delete', function ($x) {
 
 /* streams the file: without application_id my saved resume; with it the applicant, the job poster or an admin */
 pl_action('jobs_resume_download', function ($x) {
+    $jid = (int)($_GET['job_id'] ?? 0);
+    if ($jid) { // file attached to a job: its poster or an admin
+        $j = rows('SELECT user_id, resume_path, resume_name FROM jobs WHERE id=?', [$jid])[0] ?? null;
+        if (!$j || !$j['resume_path'] || ((int)$j['user_id'] !== (int)$x['uid'] && !pl_jobs_is_admin($x['user']))) return pl_jobs_404('Resume');
+        pl_job_resume_send($j['resume_path'], $j['resume_name']);
+    }
     $aid = (int)($_GET['application_id'] ?? 0);
     if (!$aid) {
         $r = pl_job_saved_resume($x['uid']);

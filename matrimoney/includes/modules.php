@@ -305,6 +305,7 @@ $GLOBALS['PL_ENTITIES'] = [
                 'help' => 'In-app applications (with resume) are always on. A WhatsApp link shows the number to the applicant.']],
             'show_contact' => ['Show email / WhatsApp on the job page', 'bool', ['help' => 'Off: shown only to members after they apply.']],
             'company_logo' => ['Company logo', 'image'],
+            'resume_url' => ['Resume / document', 'url', ['admin' => 1, 'help' => 'Filled automatically when the poster attaches a file.']],
         ],
     ],
     'job_application' => [

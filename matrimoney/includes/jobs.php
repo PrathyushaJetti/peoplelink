@@ -12,7 +12,11 @@ pl_need_column('jobs_applications', 'resume_path', 'VARCHAR(255) NULL');
 pl_need_column('jobs_applications', 'resume_name', 'VARCHAR(200) NULL');
 pl_need_column('user_packages', 'posts_used', 'INT DEFAULT 0');
 pl_need_column('jobs', 'rejection_reason', 'VARCHAR(500) NULL');
-pl_need_column('jobs', 'deleted_at', 'DATETIME NULL'); // soft delete by the poster; only the admin removes a job permanently
+pl_need_column('jobs', 'deleted_at', 'DATETIME NULL');
+// resume / document the poster attaches to the job (same private folder as application resumes)
+pl_need_column('jobs', 'resume_path', 'VARCHAR(255) NULL');
+pl_need_column('jobs', 'resume_name', 'VARCHAR(200) NULL');
+pl_need_column('jobs', 'resume_url', 'VARCHAR(255) NULL'); // soft delete by the poster; only the admin removes a job permanently
 // recently viewed jobs, candidate job profile, blocked employers
 pl_need_table('job_recent_views', 'CREATE TABLE IF NOT EXISTS job_recent_views (user_id INT NOT NULL, job_id INT NOT NULL, viewed_at DATETIME DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (user_id, job_id), KEY idx_user_time (user_id, viewed_at)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4');

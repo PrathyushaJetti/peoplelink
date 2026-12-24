@@ -216,10 +216,10 @@ $similarJobs = array_map(fn($s) => ['id' => $s['id'], 'title' => $s['title'], 'c
             <section class="jd-panel">
                 <div class="panel-title"><span class="panel-icon"><i class="fa-solid fa-file-lines"></i></span><div><h2>Job Description</h2><p>Understand the role and what the employer expects.</p></div></div>
                 <div class="jd-prose"><h3>Job Role</h3><p><?= h($job['role']) ?></p></div>
-                <div class="jd-prose"><h3>Key Responsibilities</h3><?= bulletList($job['responsibilities']) ?></div>
-                <div class="jd-prose"><h3>Required Skills</h3><div class="skill-list"><?php foreach ($job['skills'] as $skill): ?><span><?= h($skill) ?></span><?php endforeach; ?></div></div>
+                <?php if ($job['responsibilities']): ?><div class="jd-prose"><h3>Key Responsibilities</h3><?= bulletList($job['responsibilities']) ?></div><?php endif; ?>
+                <?php if ($job['skills']): ?><div class="jd-prose"><h3>Required Skills</h3><div class="skill-list"><?php foreach ($job['skills'] as $skill): ?><span><?= h($skill) ?></span><?php endforeach; ?></div></div><?php endif; ?>
                 <div class="detail-grid">
-                    <div class="detail-item"><span>Qualification</span><strong><?= h($job['qualification']) ?></strong></div>
+                    <?php if (trim((string)$job['qualification']) !== ''): ?><div class="detail-item"><span>Qualification</span><strong><?= h($job['qualification']) ?></strong></div><?php endif; ?>
                     <div class="detail-item"><span>Experience Required</span><strong><?= h($job['experience_text'] ?: ($job['experience'] ?: 'Not specified')) ?></strong></div>
                     <div class="detail-item"><span>Number of Openings</span><strong><?= (int)$job['openings'] ?></strong></div>
                     <div class="detail-item"><span>Employment Type</span><strong><?= h($job['employment_type']) ?></strong></div>

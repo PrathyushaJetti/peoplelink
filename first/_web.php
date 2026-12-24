@@ -86,7 +86,8 @@ function web_ctx(): array { global $webUser, $webUid, $webCid, $webComm; return 
 
 /* A job from the backend (pl_job_out) in the field names the job page designs use. */
 function web_job_card(array $j): array {
-    $loc = trim(implode(', ', array_filter([$j['location'] ?? '', $j['city'] ?? '', $j['state'] ?? ''])), ', ');
+    $loc = (string)($j['location'] ?? ''); // add city / state only when the location text does not already have them
+    foreach ([$j['city'] ?? '', $j['state'] ?? ''] as $p) if ($p !== '' && stripos($loc, $p) === false) $loc .= ($loc !== '' ? ', ' : '') . $p;
     return array_merge($j, [
         'title' => $j['job_title'] ?? '', 'company' => $j['company_name'] ?? '',
         'location' => $loc !== '' ? $loc : ($j['work_mode'] === 'Remote' ? 'Remote' : 'Location not specified'),

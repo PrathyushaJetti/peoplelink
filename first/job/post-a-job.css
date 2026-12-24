@@ -76,3 +76,10 @@
 [hidden]{display:none!important}
 @media(max-width:760px){.pj-container{width:min(100% - 24px,1080px)}.pj-hero-inner{min-height:0;padding:30px 0}.pj-hero-art{display:none}.pj-hero h1{font-size:31px}.pj-hero p{font-size:12px}.pj-page-content{padding-top:20px}.pj-form-heading{align-items:flex-start;flex-direction:column}.pj-form-heading h2{font-size:24px}.pj-step-note{font-size:9px}.pj-form-card{padding:19px 16px;border-radius:14px}.pj-card-heading{margin-bottom:17px}.pj-visibility-options,.pj-method-options{grid-template-columns:1fr}.pj-conditional-grid{grid-template-columns:1fr}.pj-form-grid{gap:14px 11px}.pj-field input:not([type=file]),.pj-field select,.pj-field textarea{font-size:12px;padding:11px}.pj-submit-bar{align-items:stretch;flex-direction:column;padding:16px}.pj-submit-note{max-width:none}.pj-submit-actions{display:grid;grid-template-columns:1fr 1fr}.pj-submit-actions .pj-btn:last-child{grid-column:1/-1}.pj-success-card{padding:27px 18px}.pj-success-card h2{font-size:22px}}
 @media(max-width:480px){.pj-form-grid{grid-template-columns:1fr}.pj-field.span-2{grid-column:span 1}.pj-upload-box{flex-wrap:wrap}.pj-upload-box>div{flex-basis:calc(100% - 55px)}.pj-upload-box img{margin-left:40px}.pj-submit-actions{grid-template-columns:1fr}.pj-submit-actions .pj-btn:last-child{grid-column:auto}.pj-modal{padding:10px}.pj-modal-header,.pj-modal-footer{padding:15px}.pj-preview-body{padding:16px}.pj-modal-footer{flex-direction:column-reverse}.pj-modal-footer .pj-btn{width:100%}.pj-preview-company h3{font-size:15px}}
+/* short community form */
+.pj-short-form{max-width:860px;margin:0 auto}
+.pj-short-form .pj-file-drop{cursor:pointer;padding:20px;transition:border-color .15s,background .15s}
+.pj-short-form .pj-file-drop:hover,.pj-short-form .pj-file-drop:focus-within{border-color:var(--pj-blue);background:#f2f7ff}
+.pj-short-form .pj-file-drop strong{font-size:14px}.pj-short-form .pj-file-drop small{font-size:12px}.pj-short-form .pj-file-drop span{font-size:12px}
+.pj-short-form .pj-file-drop input{font-size:12px}
+.pl-post-job .pj-form-heading{max-width:860px;margin-left:auto;margin-right:auto}
