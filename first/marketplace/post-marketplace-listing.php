@@ -23,617 +23,283 @@ pl_mp_seed_fields();
 $pmFields = [];
 foreach (rows('SELECT * FROM marketplace_category_fields WHERE is_active=1 ORDER BY sort_order, id') as $f) $pmFields[(int)$f['category_id']][] = pl_mp_field_out($f);
 
+// condition only matters for goods, not for property or services
+$pmNoCondition = [];
+foreach ($pmCatIds as $id => $name) { $n = strtolower($name); if (str_contains($n, 'propert') || str_contains($n, 'service')) $pmNoCondition[] = $id; }
+// the short form shows only the fields the admin marked as required for each category
+$pmReq = [];
+foreach ($pmFields as $cid => $list) foreach ($list as $f) if ($f['required']) $pmReq[$cid][] = $f;
+$pmMaxPhotos = (int)($E['gallery'] ?: 10);
+$pmPhotos = $pmEdit ? pl_media($E, $pmEditId, 'image') : [];
+
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     header('Content-Type: application/json; charset=utf-8');
-    if (!hash_equals((string)($_SESSION['csrf'] ?? ''), (string)($_POST['csrf'] ?? ''))) { echo json_encode(['ok' => false, 'error' => 'Your session expired. Please refresh the page and try again.']); exit; }
-    $in = $_POST;
+    $fail = function (string $m) { echo json_encode(['ok' => false, 'error' => $m]); exit; };
+    if (!hash_equals((string)($_SESSION['csrf'] ?? ''), (string)($_POST['csrf'] ?? ''))) $fail('Your session expired. Please refresh the page and try again.');
+    $in = array_map(fn($v) => is_string($v) ? trim($v) : $v, $_POST);
     $catId = (int)($in['category'] ?? 0);
-    if (!isset($pmCatIds[$catId])) { echo json_encode(['ok' => false, 'error' => 'Please choose a category.']); exit; }
-    $subId = (int)($in['subcategory'] ?? 0);
-    if ($subId && !in_array($subId, array_column($pmSubs[$catId] ?? [], 'id'), true)) $subId = 0;
-    $cond = $in['condition'] ?? '';
-    $draft = !empty($in['as_draft']);
-    $desc = trim(trim((string)($in['short_description'] ?? '')) . "\n\n" . trim((string)($in['description'] ?? '')));
+    if (!isset($pmCatIds[$catId])) $fail('Please choose a category.');
+    foreach (['title' => 'Listing title', 'price' => 'Price', 'short_description' => 'Short description', 'description' => 'Detailed description', 'location' => 'Location', 'mobile' => 'Contact number'] as $k => $label)
+        if (($in[$k] ?? '') === '') $fail("$label is required.");
+    $price = preg_replace('/[^\d.]/', '', (string)$in['price']);
+    if ($price === '' || !is_numeric($price)) $fail('Enter the price in numbers.');
+    $mobile = preg_replace('/[\s-]/', '', (string)$in['mobile']);
+    if (!preg_match('/^(\+91)?[6-9]\d{9}$/', $mobile)) $fail('Enter a valid 10-digit mobile number.');
+    $cond = (string)($in['condition'] ?? '');
+    if (!in_array($catId, $pmNoCondition, true) && !in_array($cond, PL_MP_CONDITIONS, true)) $fail('Please choose the condition.');
+
+    // photos: new ones from the picker, old ones the user removed
+    $remove = array_map('intval', (array)($_POST['remove_photo'] ?? []));
+    $kept = array_filter($pmPhotos, fn($m) => !in_array($m['id'], $remove, true));
+    $newCount = count(pl_files_list(['photos' => $_FILES['photos'] ?? []]));
+    if (!$kept && !$newCount) $fail('Add at least one photo.');
+    if (count($kept) + $newCount > $pmMaxPhotos) $fail("You can add up to $pmMaxPhotos photos.");
+
+    // "Kukatpally, Hyderabad" -> area + city; one word -> city
+    $place = array_values(array_filter(array_map('trim', explode(',', (string)$in['location']))));
+    $city = count($place) > 1 ? end($place) : ($place[0] ?? '');
+    $area = count($place) > 1 ? implode(', ', array_slice($place, 0, -1)) : '';
     $map = [
-        'category_id' => $catId, 'subcategory_id' => $subId ?: '',
-        'title' => $in['title'] ?? '', 'description' => $desc,
+        'category_id' => $catId, 'title' => $in['title'], 'description' => $in['short_description'] . "\n\n" . $in['description'],
         'listing_type' => str_contains(strtolower($pmCatIds[$catId]), 'service') ? 'Service' : 'Sell',
-        'price' => preg_replace('/[^\d.]/', '', (string)($in['price'] ?? '')), 'price_negotiable' => ($in['price_type'] ?? '') === 'Negotiable' ? 1 : 0,
-        'item_condition' => in_array($cond, PL_MP_CONDITIONS, true) ? $cond : '',
-        'location' => $in['locality'] ?? '', 'city' => $in['city'] ?? '',
-        'contact_name' => $in['seller_name'] ?? '', 'phone' => $in['mobile'] ?? '', 'whatsapp' => $in['whatsapp'] ?? '', 'email' => $in['email'] ?? '',
-        'visibility_type' => ($in['visibility'] ?? '') === 'Public' ? 'global' : 'community',
+        'price' => $price, 'item_condition' => in_array($catId, $pmNoCondition, true) ? 'Not applicable' : $cond,
+        'location' => $area, 'city' => $city, 'phone' => $mobile,
+        'contact_name' => $pmEdit['contact_name'] ?? ($webUser['name'] ?? ''),
     ];
-    // everything else in the form (category-specific specs, address, map link, contact methods) is kept as listing details
-    $skip = array_flip(['csrf', 'category', 'subcategory', 'condition', 'price', 'price_type', 'short_description', 'description', 'title', 'locality', 'city', 'seller_name', 'mobile', 'whatsapp', 'email', 'visibility', 'edit_id', 'as_draft', 'save_as_draft', 'submit_draft']);
-    foreach ($in as $k => $v) if (!isset($skip[$k]) && !isset($map[$k]) && (is_array($v) ? $v : trim((string)$v) !== '')) $map[$k] = is_array($v) ? implode(', ', $v) : trim((string)$v);
-    if ($pmEdit) {
-        $map['id'] = $pmEditId;
-        // a draft stays a draft on "Save Draft"; "Submit" sends it for approval
-        if ($pmEdit['status'] === 'draft' && !$draft) $map['submit_draft'] = 1;
-    } elseif ($draft) $map['save_as_draft'] = 1;
-    $_POST = ['csrf' => $in['csrf']]; // only the mapped fields go to the backend
-    $r = web_call($pmEdit ? 'marketplace_update' : 'marketplace_create', $map + ['csrf' => $_POST['csrf']], true);
-    if (!empty($r['error'])) { echo json_encode(['ok' => false, 'error' => $r['error']]); exit; }
+    if (!$pmEdit) $map['visibility_type'] = 'community';
+    if ($pmEdit && (int)$pmEdit['category_id'] !== $catId) $map['subcategory_id'] = '';
+    foreach ($pmReq[$catId] ?? [] as $f) $map[$f['key']] = is_string($in[$f['key']] ?? null) ? $in[$f['key']] : '';
+    if ($pmEdit) { $map['id'] = $pmEditId; if ($pmEdit['status'] === 'draft') $map['submit_draft'] = 1; }
+
+    $files = $_FILES; $_FILES = []; // photos are added after the listing is saved
+    $_POST = ['csrf' => $in['csrf']];
+    $r = web_call($pmEdit ? 'marketplace_update' : 'marketplace_create', $map + ['csrf' => $in['csrf']], true);
+    $_FILES = $files;
+    if (!empty($r['error'])) $fail($r['error']);
     $id = (int)($r['id'] ?? $r['item']['id'] ?? $pmEditId);
-    // new photos on edit (create uploads them itself)
-    if ($pmEdit && pl_files_list(pl_api_files($E))) pl_media_add($E, $id, pl_api_files($E), $webUid);
-    echo json_encode(['ok' => true, 'id' => $id, 'message' => $r['message'] ?? 'Saved.', 'upload_error' => $r['upload_error'] ?? null]); exit;
+    foreach ($remove as $mid) if ($pmEdit) pl_media_delete($E, $id, $mid);
+    $up = $newCount ? pl_media_add($E, $id, ['photos' => $_FILES['photos']], $webUid) : [];
+    echo json_encode(['ok' => true, 'id' => $id, 'edit' => (bool)$pmEdit, 'message' => $r['message'] ?? 'Saved.', 'upload_error' => $up['error'] ?? null]); exit;
 }
 
-// Edit: values for the form (design field names)
-$pmFill = [];
+// values for the form when editing
+$pmFill = ['mobile' => $webUser['phone'] ?? ''];
 if ($pmEdit) {
     $d = json_decode((string)($pmEdit['details'] ?? ''), true) ?: [];
     $parts = preg_split('/\n\s*\n/', (string)$pmEdit['description'], 2);
     $cond = '';
     foreach (PL_MP_CONDITIONS as $c) if (strcasecmp($c, (string)$pmEdit['item_condition']) === 0) $cond = $c;
     $pmFill = $d + [
-        'category' => (string)(int)$pmEdit['category_id'], 'subcategory' => $pmEdit['subcategory_id'] ? (string)(int)$pmEdit['subcategory_id'] : '', 'title' => $pmEdit['title'],
-        'short_description' => $parts[0] ?? '', 'description' => $parts[1] ?? '',
-        'price' => $pmEdit['price'] !== null ? (string)(int)$pmEdit['price'] : '', 'price_type' => $pmEdit['price_negotiable'] ? 'Negotiable' : 'Fixed',
-        'condition' => $cond,
-        'locality' => $pmEdit['location'], 'city' => $pmEdit['city'], 'seller_name' => $pmEdit['contact_name'], 'mobile' => $pmEdit['phone'],
-        'whatsapp' => $pmEdit['whatsapp'], 'email' => $pmEdit['email'], 'visibility' => $pmEdit['visibility_type'] === 'global' ? 'Public' : 'Community',
+        'category' => (string)(int)$pmEdit['category_id'], 'title' => $pmEdit['title'],
+        'short_description' => count($parts) > 1 ? $parts[0] : '', 'description' => count($parts) > 1 ? $parts[1] : ($parts[0] ?? ''),
+        'price' => $pmEdit['price'] !== null ? (string)(0 + $pmEdit['price']) : '', 'condition' => $cond,
+        'location' => trim(implode(', ', array_filter([$pmEdit['location'], $pmEdit['city']])), ', '), 'mobile' => $pmEdit['phone'],
     ];
-    if (isset($d['contact_methods'])) $pmFill['contact_methods'] = array_map('trim', explode(',', (string)$d['contact_methods']));
-} else {
-    $pmFill = ['seller_name' => $webUser['name'] ?? '', 'mobile' => $webUser['phone'] ?? '', 'email' => $webUser['email'] ?? ''];
 }
+$pmV = fn($k) => e((string)($pmFill[$k] ?? ''));
 include 'header.php'; ?>
 
+<main class="pl-post-page pm-short">
 
-
-<main class="pl-post-page">
-
-    <!-- Page Header -->
     <section class="pl-post-hero">
         <div class="pl-post-container">
             <div class="pl-post-breadcrumb">
                 <a href="marketplace-home.php">Marketplace</a>
                 <i class="fas fa-chevron-right"></i>
-                <span>Post a Listing</span>
+                <span><?= $pmEdit ? 'Edit Listing' : 'Post a Listing' ?></span>
             </div>
-
             <div class="pl-post-hero-content">
                 <div>
                     <span class="pl-post-eyebrow">PEOPLELINK MARKETPLACE</span>
-                    <h1>Post a Marketplace Listing</h1>
-                    <p>Share your products, property, vehicles and services with your community.</p>
+                    <h1><?= $pmEdit ? 'Edit your listing' : 'Post a listing' ?></h1>
+                    <p>Sell a product, property or vehicle, or offer a service. It takes about two minutes.</p>
                 </div>
-
-                <div class="pl-post-hero-icon">
-                    <i class="fas fa-store"></i>
-                </div>
-            </div>
-
-            <div class="pl-post-progress">
-                <span class="pl-post-progress-step active">
-                    <i class="fas fa-edit"></i> Listing Details
-                </span>
-                <span class="pl-post-progress-line"></span>
-                <span class="pl-post-progress-step">
-                    <i class="fas fa-image"></i> Photos
-                </span>
-                <span class="pl-post-progress-line"></span>
-                <span class="pl-post-progress-step">
-                    <i class="fas fa-check-circle"></i> Submit
-                </span>
+                <div class="pl-post-hero-icon"><i class="fas fa-store"></i></div>
             </div>
         </div>
     </section>
 
     <section class="pl-post-main">
-        <div class="pl-post-container">
+        <div class="pl-post-container pm-wrap">
 
-            <form id="plPostForm" enctype="multipart/form-data" novalidate>
+            <div class="pm-done" id="pmDone" hidden>
+                <span class="pm-done-icon"><i class="fas fa-check"></i></span>
+                <h2 id="pmDoneTitle">Listing submitted</h2>
+                <p id="pmDoneText">Your listing is sent to the admin for approval and goes live once approved.</p>
+                <div class="pm-done-actions"><a class="pl-post-btn pl-post-draft-btn" href="post-marketplace-listing.php">Post another listing</a><a class="pl-post-btn pl-post-submit-btn" href="my-marketplace-listings.php">View my listings</a></div>
+            </div>
 
-                <div class="pl-post-layout">
+            <form id="pmShortForm" enctype="multipart/form-data" novalidate>
+                <?= web_csrf_field() ?>
+                <?php if ($pmEdit): ?><input type="hidden" name="edit_id" value="<?= (int)$pmEditId ?>"><?php endif; ?>
+                <div class="pm-error" id="pmError" role="alert" hidden></div>
 
-                    <!-- Main Form -->
-                    <div class="pl-post-main-column">
-
-                        <!-- Category -->
-                        <section class="pl-post-card">
-                            <div class="pl-post-section-heading">
-                                <span class="pl-post-section-icon">
-                                    <i class="fas fa-th-large"></i>
-                                </span>
-                                <div>
-                                    <h2>Choose Listing Category</h2>
-                                    <p>Select the category that best describes your listing.</p>
-                                </div>
-                            </div>
-
-                            <div class="pl-post-category-grid">
-                                <?php foreach ($pmCats as $c): ?>
-                                <label class="pl-post-category-option">
-                                    <input type="radio" name="category" value="<?= (int)$c['id'] ?>" required>
-                                    <span class="pl-post-category-box">
-                                        <i class="fas <?= e(pm_cat_icon($c)) ?>"></i>
-                                        <strong><?= e($c['name']) ?></strong>
-                                    </span>
-                                </label>
-                                <?php endforeach; ?>
-                            </div>
-                        </section>
-
-                        <!-- Basic Information -->
-                        <section class="pl-post-card">
-                            <div class="pl-post-section-heading">
-                                <span class="pl-post-section-icon">
-                                    <i class="fas fa-file-alt"></i>
-                                </span>
-                                <div>
-                                    <h2>Basic Listing Information</h2>
-                                    <p>Provide a clear title, price and description.</p>
-                                </div>
-                            </div>
-
-                            <div class="pl-post-form-grid">
-
-                                <div class="pl-post-field pl-post-full">
-                                    <label for="plPostTitle">Listing Title <span>*</span></label>
-                                    <input type="text" id="plPostTitle" name="title"
-                                           placeholder="Example: Samsung Galaxy Smartphone"
-                                           maxlength="150" required>
-                                    <small>Use a clear title that helps people find your listing.</small>
-                                </div>
-
-                                <div class="pl-post-field">
-                                    <label for="plPostSubcategory">Subcategory <span>*</span></label>
-                                    <select id="plPostSubcategory" name="subcategory" required>
-                                        <option value="">Select subcategory</option>
-                                    </select>
-                                </div>
-
-                                <div class="pl-post-field">
-                                    <label for="plPostCondition">Condition <span>*</span></label>
-                                    <select id="plPostCondition" name="condition" required>
-                                        <option value="">Select condition</option>
-                                        <?php foreach (PL_MP_CONDITIONS as $c): ?><option value="<?= e($c) ?>"><?= e($c) ?></option><?php endforeach; ?>
-                                    </select>
-                                </div>
-
-                                <div class="pl-post-field">
-                                    <label for="plPostPrice">Price (₹) <span>*</span></label>
-                                    <div class="pl-post-price-input">
-                                        <span>₹</span>
-                                        <input type="number" id="plPostPrice" name="price"
-                                               min="0" step="0.01"
-                                               placeholder="Enter price" required>
-                                    </div>
-                                </div>
-
-                                <div class="pl-post-field">
-                                    <label>Price Type <span>*</span></label>
-                                    <div class="pl-post-radio-row">
-                                        <label>
-                                            <input type="radio" name="price_type"
-                                                   value="Negotiable" checked>
-                                            <span>Negotiable</span>
-                                        </label>
-                                        <label>
-                                            <input type="radio" name="price_type"
-                                                   value="Fixed">
-                                            <span>Fixed Price</span>
-                                        </label>
-                                    </div>
-                                </div>
-
-                                <div class="pl-post-field pl-post-full">
-                                    <label for="plPostShortDescription">
-                                        Short Description <span>*</span>
-                                    </label>
-                                    <textarea id="plPostShortDescription"
-                                              name="short_description" rows="2"
-                                              maxlength="250"
-                                              placeholder="Write a short summary of your listing"
-                                              required></textarea>
-                                    <small><span id="plPostShortCount">0</span>/250 characters</small>
-                                </div>
-
-                                <div class="pl-post-field pl-post-full">
-                                    <label for="plPostDescription">
-                                        Detailed Description <span>*</span>
-                                    </label>
-                                    <textarea id="plPostDescription"
-                                              name="description" rows="6"
-                                              maxlength="5000"
-                                              placeholder="Describe the item, features, condition, benefits and other important details"
-                                              required></textarea>
-                                    <small><span id="plPostDescriptionCount">0</span>/5000 characters</small>
-                                </div>
-                            </div>
-                        </section>
-
-                        <!-- Dynamic Category Fields -->
-                        <section class="pl-post-card" id="plPostCategoryDetails" hidden>
-                            <div class="pl-post-section-heading">
-                                <span class="pl-post-section-icon">
-                                    <i class="fas fa-list-ul"></i>
-                                </span>
-                                <div>
-                                    <h2 id="plPostDynamicTitle">Additional Details</h2>
-                                    <p>Provide details relevant to your selected category.</p>
-                                </div>
-                            </div>
-
-                            <!-- Fields come from Admin > Marketplace > Category Fields (window.PM_FIELDS) -->
-                            <div class="pl-post-form-grid" id="plPostDynFields"></div>
-                        </section>
-
-                        <!-- Images -->
-                        <section class="pl-post-card">
-                            <div class="pl-post-section-heading">
-                                <span class="pl-post-section-icon">
-                                    <i class="fas fa-images"></i>
-                                </span>
-                                <div>
-                                    <h2>Listing Images</h2>
-                                    <p>Upload clear photos to help people understand your listing.</p>
-                                </div>
-                            </div>
-
-                            <div class="pl-post-image-upload">
-                                <label for="plPostMainImage" class="pl-post-upload-box pl-post-main-upload">
-                                    <input type="file" id="plPostMainImage"
-                                           name="main_image" accept="image/*"<?= $pmEdit ? '' : ' required' ?>>
-                                    <span class="pl-post-upload-icon">
-                                        <i class="fas fa-camera"></i>
-                                    </span>
-                                    <strong>Main Image <span>*</span></strong>
-                                    <small>Choose your cover photo</small>
-                                    <span class="pl-post-upload-action">Choose Image</span>
-                                </label>
-
-                                <label for="plPostAdditionalImages" class="pl-post-upload-box">
-                                    <input type="file" id="plPostAdditionalImages"
-                                           name="additional_images[]"
-                                           accept="image/*" multiple>
-                                    <span class="pl-post-upload-icon">
-                                        <i class="fas fa-cloud-upload-alt"></i>
-                                    </span>
-                                    <strong>Additional Images</strong>
-                                    <small>Select multiple photos</small>
-                                    <span class="pl-post-upload-action">Add Photos</span>
-                                </label>
-                            </div>
-
-                            <div class="pl-post-image-guidelines">
-                                <i class="fas fa-info-circle"></i>
-                                Use JPG, PNG or WebP images. Recommended: maximum
-                                5 MB per image. Server-side upload limits must also be configured.
-                            </div>
-
-                            <div class="pl-post-image-preview" id="plPostImagePreview"></div>
-                        </section>
-
-                        <!-- Location -->
-                        <section class="pl-post-card">
-                            <div class="pl-post-section-heading">
-                                <span class="pl-post-section-icon">
-                                    <i class="fas fa-map-marker-alt"></i>
-                                </span>
-                                <div>
-                                    <h2>Listing Location</h2>
-                                    <p>Help interested members find your listing.</p>
-                                </div>
-                            </div>
-
-                            <div class="pl-post-form-grid">
-                                <div class="pl-post-field">
-                                    <label for="plPostCity">City <span>*</span></label>
-                                    <input type="text" id="plPostCity" name="city"
-                                           placeholder="Enter city" required>
-                                </div>
-
-                                <div class="pl-post-field">
-                                    <label for="plPostLocality">Area / Locality <span>*</span></label>
-                                    <input type="text" id="plPostLocality" name="locality"
-                                           placeholder="Enter area or locality" required>
-                                </div>
-
-                                <div class="pl-post-field pl-post-full">
-                                    <label for="plPostAddress">Address (Optional)</label>
-                                    <textarea id="plPostAddress" name="address"
-                                              rows="2"
-                                              placeholder="Enter a general address; avoid sharing private details publicly"></textarea>
-                                </div>
-
-                                <div class="pl-post-field pl-post-full">
-                                    <label for="plPostMapLink">Map Link (Optional)</label>
-                                    <input type="url" id="plPostMapLink" name="map_link"
-                                           placeholder="https://maps.google.com/...">
-                                    <small>Share a map link if appropriate. Do not publish a private home address.</small>
-                                </div>
-                            </div>
-                        </section>
-
-                        <!-- Seller Contact -->
-                        <section class="pl-post-card">
-                            <div class="pl-post-section-heading">
-                                <span class="pl-post-section-icon">
-                                    <i class="fas fa-user"></i>
-                                </span>
-                                <div>
-                                    <h2>Seller Contact Information</h2>
-                                    <p>Choose how interested members can contact you.</p>
-                                </div>
-                            </div>
-
-                            <div class="pl-post-form-grid">
-                                <div class="pl-post-field">
-                                    <label for="plPostSellerName">Seller Name <span>*</span></label>
-                                    <input type="text" id="plPostSellerName"
-                                           name="seller_name" placeholder="Enter your name" required>
-                                </div>
-
-                                <div class="pl-post-field">
-                                    <label for="plPostMobile">Mobile Number <span>*</span></label>
-                                    <input type="tel" id="plPostMobile" name="mobile"
-                                           placeholder="Enter mobile number"
-                                           autocomplete="tel" required>
-                                </div>
-
-                                <div class="pl-post-field">
-                                    <label for="plPostWhatsApp">WhatsApp Number</label>
-                                    <input type="tel" id="plPostWhatsApp" name="whatsapp"
-                                           placeholder="Enter WhatsApp number">
-                                </div>
-
-                                <div class="pl-post-field">
-                                    <label for="plPostEmail">Email Address</label>
-                                    <input type="email" id="plPostEmail" name="email"
-                                           placeholder="Enter email address">
-                                </div>
-                            </div>
-
-                            <div class="pl-post-contact-preferences">
-                                <strong>Allow contact through</strong>
-
-                                <label>
-                                    <input type="checkbox" name="contact_methods[]"
-                                           value="Call" checked>
-                                    <span><i class="fas fa-phone-alt"></i> Phone Call</span>
-                                </label>
-
-                                <label>
-                                    <input type="checkbox" name="contact_methods[]"
-                                           value="WhatsApp">
-                                    <span><i class="fab fa-whatsapp"></i> WhatsApp</span>
-                                </label>
-
-                                <label>
-                                    <input type="checkbox" name="contact_methods[]"
-                                           value="Email" checked>
-                                    <span><i class="fas fa-envelope"></i> Email</span>
-                                </label>
-
-                                <label>
-                                    <input type="checkbox" name="contact_methods[]"
-                                           value="Enquiry" checked>
-                                    <span><i class="fas fa-comment-alt"></i> Platform Enquiry</span>
-                                </label>
-                            </div>
-
-                            <p class="pl-post-privacy-note">
-                                <i class="fas fa-shield-alt"></i>
-                                Contact visibility should follow your account privacy settings.
-                                Only show contact details that you have chosen to share.
-                            </p>
-                        </section>
-
-                        <!-- Visibility -->
-                        <section class="pl-post-card">
-                            <div class="pl-post-section-heading">
-                                <span class="pl-post-section-icon">
-                                    <i class="fas fa-eye"></i>
-                                </span>
-                                <div>
-                                    <h2>Listing Visibility</h2>
-                                    <p>Choose the intended audience for your listing.</p>
-                                </div>
-                            </div>
-
-                            <div class="pl-post-visibility-options">
-                                <label class="pl-post-visibility-option">
-                                    <input type="radio" name="visibility"
-                                           value="Community" checked>
-                                    <span class="pl-post-visibility-box">
-                                        <i class="fas fa-users"></i>
-                                        <strong>Community</strong>
-                                        <small>Share according to community access rules.</small>
-                                    </span>
-                                </label>
-
-                                <label class="pl-post-visibility-option">
-                                    <input type="radio" name="visibility"
-                                           value="Public">
-                                    <span class="pl-post-visibility-box">
-                                        <i class="fas fa-globe"></i>
-                                        <strong>Public</strong>
-                                        <small>Allow broader marketplace discovery, subject to platform rules.</small>
-                                    </span>
-                                </label>
-                            </div>
-
-                            <label class="pl-post-agreement">
-                                <input type="checkbox" id="plPostAgreement" required>
-                                <span>
-                                    I confirm that the listing information is accurate
-                                    and that I am allowed to publish this item or service.
-                                </span>
-                            </label>
-                        </section>
-
+                <section class="pl-post-card">
+                    <div class="pl-post-section-heading">
+                        <span class="pl-post-section-icon"><i class="fas fa-file-alt"></i></span>
+                        <div><h2>Listing details</h2><p>What you are selling and the price.</p></div>
                     </div>
-
-                    <!-- Sidebar -->
-                    <aside class="pl-post-sidebar">
-
-                        <div class="pl-post-sidebar-card pl-post-tips-card">
-                            <div class="pl-post-sidebar-title">
-                                <span><i class="fas fa-lightbulb"></i></span>
-                                <h3>Tips for a Better Listing</h3>
-                            </div>
-
-                            <ul>
-                                <li>
-                                    <i class="fas fa-check-circle"></i>
-                                    <span>Use a clear, descriptive title.</span>
-                                </li>
-                                <li>
-                                    <i class="fas fa-check-circle"></i>
-                                    <span>Upload bright, genuine photos.</span>
-                                </li>
-                                <li>
-                                    <i class="fas fa-check-circle"></i>
-                                    <span>Set a reasonable price.</span>
-                                </li>
-                                <li>
-                                    <i class="fas fa-check-circle"></i>
-                                    <span>Describe the condition honestly.</span>
-                                </li>
-                                <li>
-                                    <i class="fas fa-check-circle"></i>
-                                    <span>Protect your personal information.</span>
-                                </li>
-                            </ul>
+                    <div class="pl-post-form-grid">
+                        <div class="pl-post-field pl-post-full">
+                            <label for="pmTitle">Listing Title <span>*</span></label>
+                            <input type="text" id="pmTitle" name="title" maxlength="150" required placeholder="e.g. Honda Activa 2021, 2 BHK flat for rent" value="<?= $pmV('title') ?>">
                         </div>
-
-                        <div class="pl-post-sidebar-card pl-post-review-card">
-                            <div class="pl-post-sidebar-title">
-                                <span><i class="fas fa-clipboard-check"></i></span>
-                                <h3>Before You Submit</h3>
-                            </div>
-
-                            <div class="pl-post-check-row">
-                                <i class="fas fa-check"></i>
-                                <span>Correct category selected</span>
-                            </div>
-                            <div class="pl-post-check-row">
-                                <i class="fas fa-check"></i>
-                                <span>Price and description added</span>
-                            </div>
-                            <div class="pl-post-check-row">
-                                <i class="fas fa-check"></i>
-                                <span>Main image uploaded</span>
-                            </div>
-                            <div class="pl-post-check-row">
-                                <i class="fas fa-check"></i>
-                                <span>Contact details reviewed</span>
-                            </div>
+                        <div class="pl-post-field">
+                            <label for="pmCategory">Category <span>*</span></label>
+                            <select id="pmCategory" name="category" required>
+                                <option value="">Choose a category</option>
+                                <?php foreach ($pmCats as $c): ?><option value="<?= (int)$c['id'] ?>"<?= (string)(int)$c['id'] === ($pmFill['category'] ?? '') ? ' selected' : '' ?>><?= e($c['name']) ?></option><?php endforeach; ?>
+                            </select>
                         </div>
-
-                        <div class="pl-post-sidebar-card pl-post-help-card">
-                            <i class="fas fa-headset"></i>
-                            <h3>Need Help?</h3>
-                            <p>Check the marketplace guidelines before publishing your listing.</p>
-                            <a href="marketplace-guidelines.php">
-                                Marketplace Guidelines
-                                <i class="fas fa-arrow-right"></i>
-                            </a>
+                        <div class="pl-post-field">
+                            <label for="pmPrice">Price (₹) <span>*</span></label>
+                            <div class="pl-post-price-input"><span>₹</span><input type="number" id="pmPrice" name="price" min="0" step="1" inputmode="numeric" required placeholder="Enter price" value="<?= $pmV('price') ?>"></div>
                         </div>
-
-                    </aside>
-                </div>
-
-                <!-- Sticky Action Bar -->
-                <div class="pl-post-action-bar">
-                    <div class="pl-post-action-info">
-                        <i class="fas fa-shield-alt"></i>
-                        <span>Your listing may be reviewed before publication.</span>
+                        <div class="pl-post-field" id="pmConditionField">
+                            <label for="pmCondition">Condition <span>*</span></label>
+                            <select id="pmCondition" name="condition">
+                                <option value="">Choose condition</option>
+                                <?php foreach (PL_MP_CONDITIONS as $c): if ($c === 'Not applicable') continue; ?><option<?= $c === ($pmFill['condition'] ?? '') ? ' selected' : '' ?>><?= e($c) ?></option><?php endforeach; ?>
+                            </select>
+                        </div>
                     </div>
+                    <!-- fields for the chosen category (Admin > Marketplace > Category Fields, required ones) -->
+                    <div class="pm-cat-fields" id="pmCatFields" hidden>
+                        <h3 id="pmCatTitle">Details</h3>
+                        <div class="pl-post-form-grid" id="pmCatGrid"></div>
+                    </div>
+                    <div class="pl-post-form-grid pm-desc">
+                        <div class="pl-post-field pl-post-full">
+                            <label for="pmShort">Short Description <span>*</span></label>
+                            <input type="text" id="pmShort" name="short_description" maxlength="250" required placeholder="One line about the item, e.g. Single owner, well maintained" value="<?= $pmV('short_description') ?>">
+                        </div>
+                        <div class="pl-post-field pl-post-full">
+                            <label for="pmDesc">Detailed Description <span>*</span></label>
+                            <textarea id="pmDesc" name="description" rows="5" maxlength="5000" required placeholder="Features, age, reason for selling and anything a buyer should know"><?= $pmV('description') ?></textarea>
+                        </div>
+                    </div>
+                </section>
 
+                <section class="pl-post-card">
+                    <div class="pl-post-section-heading">
+                        <span class="pl-post-section-icon"><i class="fas fa-map-marker-alt"></i></span>
+                        <div><h2>Location and contact</h2><p>Where the item is and how buyers can call you.</p></div>
+                    </div>
+                    <div class="pl-post-form-grid">
+                        <div class="pl-post-field">
+                            <label for="pmLocation">Location <span>*</span></label>
+                            <input type="text" id="pmLocation" name="location" maxlength="150" required placeholder="Area, City (e.g. Kukatpally, Hyderabad)" value="<?= $pmV('location') ?>">
+                        </div>
+                        <div class="pl-post-field">
+                            <label for="pmMobile">Contact Number <span>*</span></label>
+                            <input type="tel" id="pmMobile" name="mobile" maxlength="14" inputmode="numeric" autocomplete="tel" required placeholder="10-digit mobile number" value="<?= $pmV('mobile') ?>">
+                        </div>
+                    </div>
+                </section>
+
+                <section class="pl-post-card">
+                    <div class="pl-post-section-heading">
+                        <span class="pl-post-section-icon"><i class="fas fa-images"></i></span>
+                        <div><h2>Photos <span class="pm-req">*</span></h2><p>Add up to <?= $pmMaxPhotos ?> photos. The first photo is the cover.</p></div>
+                    </div>
+                    <div class="pm-photos" id="pmPhotos">
+                        <?php foreach ($pmPhotos as $m): ?>
+                        <div class="pm-photo is-saved" data-saved="<?= (int)$m['id'] ?>"><img src="<?= e($m['thumbnail_url'] ?: $m['url']) ?>" alt=""><button type="button" class="pm-photo-x" aria-label="Remove photo"><i class="fas fa-times"></i></button></div>
+                        <?php endforeach; ?>
+                        <label class="pm-photo-add" for="pmPhotoInput">
+                            <i class="fas fa-camera"></i><strong>Add photos</strong><small>JPG, PNG or WebP · up to 5 MB each</small>
+                            <input type="file" id="pmPhotoInput" accept="image/jpeg,image/png,image/webp" multiple>
+                        </label>
+                    </div>
+                </section>
+
+                <div class="pl-post-action-bar pm-actions">
+                    <div class="pl-post-action-info"><i class="fas fa-shield-alt"></i><span>Your listing is checked by the admin before it goes live.</span></div>
                     <div class="pl-post-action-buttons">
-                        <button type="button" class="pl-post-btn pl-post-preview-btn"
-                                id="plPostPreview">
-                            <i class="fas fa-eye"></i> Preview Listing
-                        </button>
-
-                        <?php if (!$pmEdit || $pmEdit['status'] === 'draft'): ?>
-                        <button type="button" class="pl-post-btn pl-post-draft-btn"
-                                id="plPostSaveDraft">
-                            <i class="far fa-save"></i> Save Draft
-                        </button>
-                        <?php endif; ?>
-
-                        <button type="submit" class="pl-post-btn pl-post-submit-btn"
-                                id="plPostSubmit">
-                            <i class="fas fa-paper-plane"></i> Submit Listing
-                        </button>
+                        <a class="pl-post-btn pl-post-draft-btn" href="my-marketplace-listings.php">Cancel</a>
+                        <button type="submit" class="pl-post-btn pl-post-submit-btn" id="pmSubmit"><i class="fas fa-paper-plane"></i> <?= $pmEdit && $pmEdit['status'] !== 'draft' ? 'Save Changes' : 'Submit Listing' ?></button>
                     </div>
                 </div>
-
             </form>
-
         </div>
     </section>
-
-    <!-- Preview Modal -->
-    <div class="pl-post-modal" id="plPostPreviewModal" aria-hidden="true">
-        <div class="pl-post-modal-backdrop" data-post-close></div>
-
-        <div class="pl-post-modal-dialog" role="dialog" aria-modal="true"
-             aria-labelledby="plPostPreviewTitle">
-
-            <button type="button" class="pl-post-modal-close"
-                    data-post-close aria-label="Close preview">
-                <i class="fas fa-times"></i>
-            </button>
-
-            <span class="pl-post-eyebrow">LISTING PREVIEW</span>
-            <h2 id="plPostPreviewTitle">Review Your Listing</h2>
-            <p class="pl-post-preview-subtitle">
-                Check the details below before submitting your listing.
-            </p>
-
-            <div class="pl-post-preview-content" id="plPostPreviewContent"></div>
-
-            <div class="pl-post-preview-actions">
-                <button type="button" class="pl-post-btn pl-post-draft-btn"
-                        data-post-close>
-                    Continue Editing
-                </button>
-                <button type="button" class="pl-post-btn pl-post-submit-btn"
-                        id="plPostPreviewSubmit">
-                    Submit Listing
-                </button>
-            </div>
-        </div>
-    </div>
-
-    <!-- Feedback Modal -->
-    <div class="pl-post-modal" id="plPostFeedbackModal" aria-hidden="true">
-        <div class="pl-post-modal-backdrop" data-post-close></div>
-
-        <div class="pl-post-modal-dialog pl-post-feedback-dialog"
-             role="dialog" aria-modal="true"
-             aria-labelledby="plPostFeedbackTitle">
-
-            <div class="pl-post-feedback-icon">
-                <i class="fas fa-check"></i>
-            </div>
-
-            <h2 id="plPostFeedbackTitle">Listing Submitted Successfully</h2>
-
-            <p id="plPostFeedbackMessage">
-                Your listing is under review and will be published after approval.
-            </p>
-
-            <button type="button" class="pl-post-btn pl-post-submit-btn"
-                    id="plPostFeedbackClose">
-                Continue
-            </button>
-        </div>
-    </div>
-
-    <div class="pl-post-toast" id="plPostToast"
-         role="status" aria-live="polite"></div>
-
 </main>
 
+<script>
+(function () {
+  var form = document.getElementById('pmShortForm'); if (!form) return;
+  var REQ = <?= json_encode((object)$pmReq, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
+  var NO_COND = <?= json_encode(array_map('strval', $pmNoCondition)) ?>;
+  var FILL = <?= json_encode((object)$pmFill, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
+  var MAX = <?= $pmMaxPhotos ?>;
+  var cat = document.getElementById('pmCategory'), grid = document.getElementById('pmCatGrid'), box = document.getElementById('pmCatFields');
+  var condField = document.getElementById('pmConditionField'), err = document.getElementById('pmError');
+  var photos = document.getElementById('pmPhotos'), input = document.getElementById('pmPhotoInput'), addBox = photos.querySelector('.pm-photo-add');
+  var picked = [], removed = [];
 
-<script>window.PM_EDIT_ID=<?= (int)($pmEdit['id'] ?? 0) ?>;window.PM_STATUS=<?= json_encode((string)($pmEdit['status'] ?? '')) ?>;window.PM_SUBS=<?= json_encode((object)$pmSubs, JSON_HEX_TAG | JSON_HEX_AMP) ?>;window.PM_FIELDS=<?= json_encode((object)$pmFields, JSON_HEX_TAG | JSON_HEX_AMP) ?>;window.PM_FILL=<?= json_encode($pmFill, JSON_HEX_TAG | JSON_HEX_AMP) ?>;</script>
+  function field(f) {
+    var w = document.createElement('div'); w.className = 'pl-post-field' + (f.type === 'textarea' ? ' pl-post-full' : '');
+    var id = 'pmF_' + f.key, l = document.createElement('label'); l.htmlFor = id; l.innerHTML = '<span></span>'; l.prepend(f.label + ' '); l.querySelector('span').textContent = '*';
+    var el, v = grid.dataset[f.key] || FILL[f.key] || '';
+    if (f.type === 'select' || f.type === 'yesno') {
+      el = document.createElement('select'); el.appendChild(new Option('Choose ' + f.label.toLowerCase(), ''));
+      (f.options || []).forEach(function (o) { el.appendChild(new Option(o, o, false, String(o).toLowerCase() === String(v).toLowerCase())); });
+    } else if (f.type === 'textarea') { el = document.createElement('textarea'); el.rows = 3; el.value = v; }
+    else { el = document.createElement('input'); el.type = f.type === 'number' ? 'number' : (f.type === 'date' ? 'date' : 'text'); if (f.type === 'number') el.min = '0'; el.value = v; el.placeholder = f.placeholder || ('Enter ' + f.label.toLowerCase()); }
+    el.id = id; el.name = f.key; el.required = true;
+    el.addEventListener('input', function () { grid.dataset[f.key] = el.value; });
+    w.append(l, el); return w;
+  }
+  function showCat() {
+    var c = cat.value, list = REQ[c] || [];
+    grid.replaceChildren(); list.forEach(function (f) { grid.appendChild(field(f)); });
+    box.hidden = !list.length;
+    document.getElementById('pmCatTitle').textContent = (cat.options[cat.selectedIndex].text || '') + ' details';
+    var noCond = !c || NO_COND.indexOf(c) !== -1;
+    condField.hidden = noCond; document.getElementById('pmCondition').required = !noCond;
+  }
+  cat.addEventListener('change', showCat); showCat();
+
+  function count() { return photos.querySelectorAll('.pm-photo').length; }
+  function drawCover() { photos.querySelectorAll('.pm-photo').forEach(function (p, i) { p.classList.toggle('is-cover', i === 0); }); addBox.hidden = count() >= MAX; }
+  photos.addEventListener('click', function (ev) {
+    var x = ev.target.closest('.pm-photo-x'); if (!x) return;
+    var p = x.closest('.pm-photo');
+    if (p.dataset.saved) removed.push(p.dataset.saved); else picked = picked.filter(function (f) { return f !== p._file; });
+    if (p._url) URL.revokeObjectURL(p._url);
+    p.remove(); drawCover();
+  });
+  input.addEventListener('change', function () {
+    Array.from(input.files).forEach(function (f) {
+      if (count() >= MAX) { say('You can add up to ' + MAX + ' photos.'); return; }
+      if (['image/jpeg', 'image/png', 'image/webp'].indexOf(f.type) === -1) { say(f.name + ' is not a JPG, PNG or WebP image.'); return; }
+      if (f.size > 5 * 1048576) { say(f.name + ' is larger than 5 MB.'); return; }
+      var p = document.createElement('div'); p.className = 'pm-photo'; p._file = f; p._url = URL.createObjectURL(f);
+      p.innerHTML = '<img alt=""><button type="button" class="pm-photo-x" aria-label="Remove photo"><i class="fas fa-times"></i></button>';
+      p.querySelector('img').src = p._url; photos.insertBefore(p, addBox); picked.push(f);
+    });
+    input.value = ''; drawCover();
+  });
+  drawCover();
+
+  function say(m) { err.textContent = m; err.hidden = !m; if (m) err.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+  form.addEventListener('submit', function (ev) {
+    ev.preventDefault(); say('');
+    var bad = Array.from(form.querySelectorAll('[required]')).find(function (el) { return !el.closest('[hidden]') && !String(el.value).trim(); });
+    if (bad) { var l = form.querySelector('label[for="' + bad.id + '"]'); say((l ? l.firstChild.textContent.trim() : 'This field') + ' is required.'); bad.focus(); return; }
+    if (!count()) { say('Add at least one photo.'); return; }
+    var fd = new FormData(form);
+    picked.forEach(function (f) { fd.append('photos[]', f, f.name); });
+    removed.forEach(function (id) { fd.append('remove_photo[]', id); });
+    var b = document.getElementById('pmSubmit'), html = b.innerHTML; b.disabled = true; b.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Saving...';
+    fetch(location.href, { method: 'POST', body: fd, credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(function (r) {
+      if (!r.ok) { say(r.error || 'Could not save. Please try again.'); b.disabled = false; b.innerHTML = html; return; }
+      form.hidden = true; var d = document.getElementById('pmDone'); d.hidden = false;
+      if (r.edit) { document.getElementById('pmDoneTitle').textContent = 'Listing updated'; document.getElementById('pmDoneText').textContent = r.message || 'Your changes are saved.'; }
+      if (r.upload_error) document.getElementById('pmDoneText').textContent += ' Some photos were not added: ' + r.upload_error;
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }).catch(function () { say('Could not reach the server. Please check your connection and try again.'); b.disabled = false; b.innerHTML = html; });
+  });
+})();
+</script>
 <?php include 'footer.php'; ?>
