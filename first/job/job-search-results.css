@@ -55,3 +55,7 @@
 
 /* Job Category + Job Network (category links from Jobs home) */
 @media(min-width:851px){.summary-fields{grid-template-columns:repeat(5,minmax(0,1fr))}}
+.hero-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:20px}
+.hero-post{background:#70edbd;color:#0d2a5c;font-size:13px;padding:12px 18px}.hero-post:hover{background:#8ff3cc;color:#0d2a5c}
+.hero-mine{background:rgba(255,255,255,.12);border-color:rgba(255,255,255,.35);color:#fff;font-size:13px;padding:12px 18px}.hero-mine:hover{background:rgba(255,255,255,.2);color:#fff}
+@media(max-width:600px){.hero-actions{margin-top:16px}.hero-post,.hero-mine{flex:1;padding:11px 12px;font-size:12px}}

@@ -131,7 +131,7 @@ $displayJobs = $filteredJobs; // all 20 of this page (page numbers below)
 
      <link
         rel="stylesheet"
-        href="job-search-results.css?v=2"
+        href="job-search-results.css?v=3"
     >
 
         <link
@@ -159,6 +159,10 @@ $displayJobs = $filteredJobs; // all 20 of this page (page numbers below)
                 <span class="eyebrow"><i class="fa-solid fa-people-group"></i> PEOPLELINK CAREER NETWORK</span>
                 <h1>Find your next <span>opportunity.</span></h1>
                 <p>Explore career opportunities shared by your community and employers across India.</p>
+                <div class="hero-actions">
+                    <a class="btn hero-post" href="<?= $webUid ? 'post-a-job.php' : h(DASHBOARD_URL . 'login.php?next=' . urlencode('/peoplelink/first/job/post-a-job.php')) ?>"><i class="fa-solid fa-plus"></i> Post a Job</a>
+                    <?php if ($webUid): ?><a class="btn hero-mine" href="my-posted-jobs.php"><i class="fa-solid fa-list-check"></i> My Posted Jobs</a><?php endif; ?>
+                </div>
             </div>
             <div class="hero-graphic" aria-hidden="true">
                 <div class="hero-icon"><i class="fa-solid fa-briefcase"></i></div>
