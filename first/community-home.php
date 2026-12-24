@@ -60,6 +60,11 @@ $chCelebImg = $chCelebKey ? $chComm[$chCols[$chCelebKey]] : ($chGal[2] ?? null);
 $chCredits = [];
 if ($chHubKey) $chCredits[$chHubKey] = 'Top photo';
 if ($chCelebKey) $chCredits[$chCelebKey] = 'Festivals & Celebrations photo';
+// the Matrimony card gets the photo that is not used above
+$chMatKey = null;
+foreach (['history', 'about'] as $k) if ($k !== $chHubKey && $k !== $chCelebKey && !empty($chComm[$chCols[$k]])) { $chMatKey = $k; break; }
+$chMatImg = $chMatKey ? $chComm[$chCols[$chMatKey]] : ($chGal[1] ?? null);
+if ($chMatKey) $chCredits[$chMatKey] = 'Matrimony photo';
 // name on the hero photo: may wrap after a slash ("Chakali/Rajaka"), never just before one ("Nai Brahmin / Mangali")
 $chHubName = preg_replace('~/(?=\S)~', '/<wbr>', str_replace(' / ', '&nbsp;/ ', $chE($chName)));
 $pageTitle = $chName . ' Community Home | PeopleLink';
@@ -124,6 +129,41 @@ echo '<style>/* the community\'s own pictures */.leader-image{position:relative}
 @media (max-width: 340px) { .ch-hub { --max: 290px; --rr: .372; --pr: .441; --br: .138; --lr: .0362; } }
 </style>
 
+<style>
+/* One type scale and spacing for the whole page, so the sections match each other and the theme */
+.peoplelink-community section.pl-intro-section, .peoplelink-community section.pl-services-section, .peoplelink-community section.pl-updates-section,
+.peoplelink-community section.pl-jobs-section, .peoplelink-community section.pl-professionals-section, .peoplelink-community section.pl-events-section,
+.peoplelink-community section.pl-support-section, .peoplelink-community section.pl-leadership-section { padding-top: 48px !important; padding-bottom: 48px !important; }
+.peoplelink-community .pl-intro-section h2, .peoplelink-community .pl-updates-section h2, .peoplelink-community .pl-jobs-section h2,
+.peoplelink-community .pl-professionals-section h2, .peoplelink-community .pl-events-section h2, .peoplelink-community .pl-leadership-section h2 {
+    font-family: Poppins, Inter, sans-serif !important; font-size: clamp(28px, 2.6vw, 36px) !important; font-weight: 700 !important; line-height: 1.2 !important; }
+.peoplelink-community .pl-service-grid h3, .peoplelink-community .pl-event-small h3, .peoplelink-community .pl-news-card h3 {
+    font-family: Poppins, Inter, sans-serif !important; font-size: 22px !important; font-weight: 700 !important; line-height: 1.3 !important; }
+.peoplelink-community .service-matrimony h3, .peoplelink-community .pl-event-big h3 { font-size: 28px !important; }
+.peoplelink-community .pl-service-grid p, .peoplelink-community .pl-event-small p, .peoplelink-community .pl-event-big p, .peoplelink-community .pl-news-card p,
+.peoplelink-community .pl-jobs-intro p, .peoplelink-community .job-details p, .peoplelink-community .pl-events-heading p, .peoplelink-community .pl-professionals-section p {
+    font-family: Inter, sans-serif !important; font-size: 15px !important; line-height: 1.6 !important; }
+.peoplelink-community .pl-service-card p, .peoplelink-community .service-professionals p, .peoplelink-community .service-marketplace p,
+.peoplelink-community .pl-event-small p, .peoplelink-community .pl-news-card p, .peoplelink-community .job-details p { color: #4a5b70 !important; }
+.peoplelink-community .job-details h3 { font-size: 17px !important; }
+/* service cards: no tall empty cards, no cut-off background icons, the same card look for all of them */
+.peoplelink-community .pl-service-large { min-height: 360px !important; }
+.peoplelink-community .pl-service-card, .peoplelink-community .pl-service-wide { min-height: 0 !important; }
+.peoplelink-community .pl-service-card { display: flex; flex-direction: column; }
+.peoplelink-community .pl-service-card a { margin-top: auto; padding-top: 14px; }
+.peoplelink-community .service-pattern { display: none !important; }
+.peoplelink-community .service-professionals { background: #fff; border: 1px solid #e3ebf3; border-radius: 23px; }
+/* events: cards only as tall as their content needs */
+.peoplelink-community .pl-event-big, .peoplelink-community .pl-event-small { min-height: 340px !important; }
+.peoplelink-community .pl-event-small { justify-content: flex-end; }
+/* empty states use the full row instead of one small box */
+.peoplelink-community .pl-news-slider:has(> .ch-news-empty) { grid-template-columns: 1fr !important; }
+.peoplelink-community .ch-news-empty { display: grid; grid-template-columns: minmax(220px, 34%) 1fr; align-items: center; }
+.peoplelink-community .ch-news-empty .news-image { height: 100%; min-height: 180px; }
+.peoplelink-community .ch-news-empty .news-content { padding: 28px 32px; }
+.peoplelink-community .pl-jobs-layout { align-items: center !important; }
+@media (max-width: 700px) { .peoplelink-community .ch-news-empty { grid-template-columns: 1fr; } }
+</style>
  <!-- ==========================================================
      PEOPLELINK COMMUNITY HOME
      PREMIUM VISUAL DESIGN
@@ -392,7 +432,7 @@ echo '<style>/* the community\'s own pictures */.leader-image{position:relative}
 
                     <div class="service-image">
 
-                        <?= $chPic($chGal[1] ?? null, 'Matrimony') ?>
+                        <?= $chPic($chMatImg, 'Matrimony') ?>
 
                     </div>
 
@@ -651,7 +691,7 @@ echo '<style>/* the community\'s own pictures */.leader-image{position:relative}
                 </article>
                 <?php endforeach; ?>
                 <?php if (!$chUpdates): ?>
-                <article class="pl-news-card">
+                <article class="pl-news-card ch-news-empty">
                     <div class="news-image"><?= $chPic($chGal[0] ?? null, 'Updates', 'sm') ?><span>COMMUNITY</span></div>
                     <div class="news-content">
                         <h3>No updates yet</h3>
@@ -722,7 +762,7 @@ echo '<style>/* the community\'s own pictures */.leader-image{position:relative}
                     </div>
                     <?php endforeach; ?>
                     <?php if (!$chJobs): ?>
-                    <div class="pl-job-item">
+                    <div class="pl-job-item ch-job-empty">
                         <div class="job-company-icon"><i class="bi bi-briefcase"></i></div>
                         <div class="job-details"><h3>No jobs posted yet</h3><p>Be the first to share a job with your community.</p></div>
                         <a href="job/post-a-job.php" class="job-arrow" aria-label="Post a job"><i class="bi bi-plus-lg"></i></a>
