@@ -176,20 +176,22 @@ include 'header.php'; ?>
             <div class="pl-mm-listings" id="plMmListings">
 
                 <!-- Listing 1 -->
-                <?php foreach ($mmItems as $m): $row = $mmRows[$m['id']] ?? []; [$sk, $sl] = mm_status($m, $row); ?>
+                <?php foreach ($mmItems as $m): $row = $mmRows[$m['id']] ?? []; [$sk, $sl] = mm_status($m, $row); $due = !empty($m['payment_due']); if ($due) $sl = 'Awaiting payment'; ?>
                 <article class="pl-mm-listing" data-id="<?= (int)$m['id'] ?>" data-category="<?= h($m['category_name']) ?>" data-status="<?= $sk ?>" data-title="<?= h($m['title']) ?>" data-price="<?= (int)$m['price'] ?>" data-views="<?= (int)($row['views'] ?? 0) ?>" data-enquiries="<?= (int)($mmEnq[$m['id']] ?? 0) ?>" data-saved="<?= (int)($mmSav[$m['id']] ?? 0) ?>" data-location="<?= h($m['location_text']) ?>" data-date="<?= h(date('d F Y', strtotime($m['created_at']))) ?>" data-image="<?= h($m['image'] ?: 'images/no-photo.svg') ?>" data-reason="<?= h((string)($row['rejection_reason'] ?? '')) ?>">
                     <div class="pl-mm-listing-image"><img src="<?= h($m['image'] ?: 'images/no-photo.svg') ?>" alt="<?= h($m['title']) ?>" loading="lazy"><span class="pl-mm-status status-<?= $sk ?>"><?= h($sl) ?></span></div>
                     <div class="pl-mm-listing-body">
                         <div class="pl-mm-listing-top"><div><span class="pl-mm-category"><?= h($m['category_text']) ?></span><h3><?= h($m['title']) ?></h3><div class="pl-mm-location"><i class="fa-solid fa-location-dot"></i> <?= h($m['location_text']) ?></div></div><strong class="pl-mm-price"><?= h($m['price_text']) ?></strong></div>
                         <div class="pl-mm-listing-meta"><span><i class="fa-regular fa-calendar"></i> <?= h(date('d M Y', strtotime($m['created_at']))) ?></span><span><i class="fa-solid fa-eye"></i> <?= (int)($row['views'] ?? 0) ?> views</span><span><i class="fa-regular fa-envelope"></i> <?= (int)($mmEnq[$m['id']] ?? 0) ?> enquiries</span><span><i class="fa-regular fa-heart"></i> <?= (int)($mmSav[$m['id']] ?? 0) ?> saved</span></div>
                         <?php if ($sk === 'rejected' && !empty($row['rejection_reason'])): ?><p class="pl-mm-reason"><i class="fa-solid fa-circle-info"></i> <b>Reason:</b> <?= h($row['rejection_reason']) ?></p><?php endif; ?>
-                        <?php if ($sk === 'draft'): ?><p class="pl-mm-reason pl-mm-note"><i class="fa-regular fa-file-lines"></i> Draft — only you can see it. Submit it when it is ready.</p><?php endif; ?>
+                        <?php if ($due): ?><p class="pl-mm-reason pl-mm-note"><i class="fa-solid fa-indian-rupee-sign"></i> Pay the listing fee of ₹<?= number_format((float)($m['payment']['amount'] ?? 100)) ?> to publish this listing. Only you can see it until then.</p><?php elseif ($sk === 'draft'): ?><p class="pl-mm-reason pl-mm-note"><i class="fa-regular fa-file-lines"></i> Draft — only you can see it. Submit it when it is ready.</p><?php endif; ?>
                         <?php if ($sk === 'active' && !empty($row['expires_at'])): ?><p class="pl-mm-reason pl-mm-note"><i class="fa-regular fa-clock"></i> Active until <?= h(date('d M Y', strtotime($row['expires_at']))) ?></p><?php endif; ?>
                         <?php if ($sk === 'suspended'): ?><p class="pl-mm-reason"><i class="fa-solid fa-ban"></i> Suspended by the admin. Contact support for help.</p><?php endif; ?>
                         <div class="pl-mm-listing-actions">
                             <a href="marketplace-listing-details.php?id=<?= (int)$m['id'] ?>" class="pl-mm-action action-view"><i class="fa-regular fa-eye"></i> View</a>
                             <?php if (in_array($sk, ['active', 'pending', 'rejected', 'draft', 'closed', 'expired'], true)): ?><a href="post-marketplace-listing.php?edit=<?= (int)$m['id'] ?>" class="pl-mm-action"><i class="fa-regular fa-pen-to-square"></i> <?= ['rejected' => 'Edit &amp; Resubmit', 'draft' => 'Continue Editing'][$sk] ?? 'Edit' ?></a><?php endif; ?>
-                            <?php if ($sk === 'draft'): ?>
+                            <?php if ($due): ?>
+                            <a href="pay-listing.php?id=<?= (int)$m['id'] ?>" class="pl-mm-action action-sold"><i class="fa-solid fa-lock"></i> Pay ₹<?= number_format((float)($m['payment']['amount'] ?? 100)) ?> &amp; Publish</a>
+                            <?php elseif ($sk === 'draft'): ?>
                             <form method="post" style="display:inline" onsubmit="return confirm('Submit this listing for admin approval?')"><?= web_csrf_field() ?><input type="hidden" name="do" value="submit"><input type="hidden" name="id" value="<?= (int)$m['id'] ?>"><button type="submit" class="pl-mm-action action-sold"><i class="fa-solid fa-paper-plane"></i> Submit for Approval</button></form>
                             <?php endif; ?>
                             <?php if ($sk === 'closed' || $sk === 'expired'): ?>

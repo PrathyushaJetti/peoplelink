@@ -31,6 +31,7 @@ $pmReq = [];
 foreach ($pmFields as $cid => $list) foreach ($list as $f) if ($f['required']) $pmReq[$cid][] = $f;
 $pmMaxPhotos = (int)($E['gallery'] ?: 10);
 $pmPhotos = $pmEdit ? pl_media($E, $pmEditId, 'image') : [];
+$pmFeeDue = pl_mp_fee_on() && (!$pmEdit || ($pmEdit['payment_status'] ?? '') === 'pending');
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     header('Content-Type: application/json; charset=utf-8');
@@ -66,7 +67,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         'location' => $area, 'city' => $city, 'phone' => $mobile,
         'contact_name' => $pmEdit['contact_name'] ?? ($webUser['name'] ?? ''),
     ];
-    if (!$pmEdit) $map['visibility_type'] = 'community';
+    if (!$pmEdit) $map['visibility_type'] = 'global'; // marketplace listings are open to everyone
     if ($pmEdit && (int)$pmEdit['category_id'] !== $catId) $map['subcategory_id'] = '';
     foreach ($pmReq[$catId] ?? [] as $f) $map[$f['key']] = is_string($in[$f['key']] ?? null) ? $in[$f['key']] : '';
     if ($pmEdit) { $map['id'] = $pmEditId; if ($pmEdit['status'] === 'draft') $map['submit_draft'] = 1; }
@@ -79,7 +80,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $id = (int)($r['id'] ?? $r['item']['id'] ?? $pmEditId);
     foreach ($remove as $mid) if ($pmEdit) pl_media_delete($E, $id, $mid);
     $up = $newCount ? pl_media_add($E, $id, ['photos' => $_FILES['photos']], $webUid) : [];
-    echo json_encode(['ok' => true, 'id' => $id, 'edit' => (bool)$pmEdit, 'message' => $r['message'] ?? 'Saved.', 'upload_error' => $up['error'] ?? null]); exit;
+    echo json_encode(['ok' => true, 'id' => $id, 'edit' => (bool)$pmEdit, 'message' => $r['message'] ?? 'Saved.', 'upload_error' => $up['error'] ?? null,
+        'pay_url' => !empty($r['payment_required']) ? $r['payment']['pay_url'] : null]); exit;
 }
 
 // values for the form when editing
@@ -214,7 +216,7 @@ include 'header.php'; ?>
                 </section>
 
                 <div class="pl-post-action-bar pm-actions">
-                    <div class="pl-post-action-info"><i class="fas fa-shield-alt"></i><span>Your listing is checked by the admin before it goes live.</span></div>
+                    <div class="pl-post-action-info"><i class="fas fa-shield-alt"></i><span><?= $pmFeeDue ? 'Listing fee ₹' . number_format(pl_mp_fee_amount()) . ', paid securely on the next step. The admin checks the listing before it goes live.' : 'Your listing is checked by the admin before it goes live.' ?></span></div>
                     <div class="pl-post-action-buttons">
                         <a class="pl-post-btn pl-post-draft-btn" href="my-marketplace-listings.php">Cancel</a>
                         <button type="submit" class="pl-post-btn pl-post-submit-btn" id="pmSubmit"><i class="fas fa-paper-plane"></i> <?= $pmEdit && $pmEdit['status'] !== 'draft' ? 'Save Changes' : 'Submit Listing' ?></button>
@@ -294,6 +296,7 @@ include 'header.php'; ?>
     var b = document.getElementById('pmSubmit'), html = b.innerHTML; b.disabled = true; b.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Saving...';
     fetch(location.href, { method: 'POST', body: fd, credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(function (r) {
       if (!r.ok) { say(r.error || 'Could not save. Please try again.'); b.disabled = false; b.innerHTML = html; return; }
+      if (r.pay_url) { location.href = r.pay_url; return; }
       form.hidden = true; var d = document.getElementById('pmDone'); d.hidden = false;
       if (r.edit) { document.getElementById('pmDoneTitle').textContent = 'Listing updated'; document.getElementById('pmDoneText').textContent = r.message || 'Your changes are saved.'; }
       if (r.upload_error) document.getElementById('pmDoneText').textContent += ' Some photos were not added: ' + r.upload_error;

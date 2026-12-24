@@ -34,6 +34,53 @@ unset($__c, $__t);
 $GLOBALS['PL_SETTINGS']['mp_max_images'] = ['Marketplace: most photos per listing', 10, 'int'];
 $GLOBALS['PL_SETTINGS']['mp_whatsapp_contact'] = ['Marketplace: show WhatsApp / call buttons to logged-in members (the in-app enquiry is always on)', 1, 'bool'];
 
+/* ---------- listing fee: Rs 100 per listing, paid through Razorpay before the listing goes to the admin ----------
+   Collected only while Razorpay is set up and the setting is on; until then listings are posted free. */
+pl_need_column('mp_listings', 'payment_status', "VARCHAR(20) NOT NULL DEFAULT 'not_required'");
+pl_need_column('mp_listings', 'paid_txn_id', 'INT NULL');
+$GLOBALS['PL_SETTINGS']['mp_fee_enabled'] = ['Marketplace: members pay the listing fee (Admin > Packages > Marketplace listing fee) before a listing is published', 1, 'bool'];
+$GLOBALS['PL_SETTINGS']['mp_fee_auto_publish'] = ['Marketplace: paid listings go live straight away (off = the admin approves them after payment)', 0, 'bool'];
+const PL_MP_FEE_NAME = 'Marketplace listing fee';
+const PL_MP_FEE_DEFAULT = 100;
+
+function pl_mp_fee_package(): ?array {
+    try {
+        $p = rows("SELECT * FROM packages WHERE module_key='marketplace' AND name=? ORDER BY is_active DESC, id LIMIT 1", [PL_MP_FEE_NAME])[0] ?? null;
+        if (!$p) {
+            db()->prepare("INSERT INTO packages (community_id, visibility_type, status, is_active, module_key, name, price, validity_days, description, features, sort_order)
+                VALUES (NULL, 'global', 'approved', 1, 'marketplace', ?, ?, ?, 'Fee to publish one marketplace listing.', ?, 0)")
+                ->execute([PL_MP_FEE_NAME, PL_MP_FEE_DEFAULT, max(1, (int)pl_setting('listing_expiry_days')), "One listing\nPhotos and full details\nShown to everyone"]);
+            $p = rows("SELECT * FROM packages WHERE module_key='marketplace' AND name=? ORDER BY id LIMIT 1", [PL_MP_FEE_NAME])[0] ?? null;
+        }
+        return $p;
+    } catch (Throwable $e) { return null; }
+}
+function pl_mp_fee_amount(): float { $p = pl_mp_fee_package(); return $p && (float)$p['price'] > 0 ? (float)$p['price'] : (float)PL_MP_FEE_DEFAULT; }
+function pl_mp_fee_on(): bool {
+    if (!pl_rzp_ready() || !pl_setting('mp_fee_enabled')) return false;
+    $p = pl_mp_fee_package();
+    return $p && (int)$p['is_active'] === 1 && (float)$p['price'] > 0;
+}
+/* what the app / page needs to start the payment for one listing */
+function pl_mp_fee_info(int $listingId): array {
+    $p = pl_mp_fee_package();
+    return ['package_id' => (int)($p['id'] ?? 0), 'amount' => pl_mp_fee_amount(), 'ref_entity' => 'mp_listing', 'ref_id' => $listingId,
+        'pay_url' => '/peoplelink/first/marketplace/pay-listing.php?id=' . $listingId];
+}
+/* called from pl_activate_package once the payment is verified (app, website or webhook) */
+function pl_mp_fee_paid(array $t): void {
+    $r = $t['ref_id'] ? (rows('SELECT * FROM mp_listings WHERE id=? AND deleted_at IS NULL', [(int)$t['ref_id']])[0] ?? null) : null;
+    if (!$r || $r['payment_status'] === 'paid') return;
+    $live = (bool)pl_setting('mp_fee_auto_publish');
+    $set = "payment_status='paid', paid_txn_id=?";
+    if ($r['status'] === 'draft') $set .= $live ? ", status='approved', approved_at=NOW(), expires_at=NOW() + INTERVAL " . max(1, (int)pl_setting('listing_expiry_days')) . ' DAY' : ", status='pending'";
+    db()->prepare("UPDATE mp_listings SET $set WHERE id=?")->execute([(int)$t['id'], (int)$r['id']]);
+    $cid = $r['community_id'] ? (int)$r['community_id'] : null;
+    if (!$live && $r['status'] === 'draft') admin_notify('marketplace', 'New listing waiting for approval', pl_an_user_name((int)$r['user_id']) . ' paid the listing fee for “' . $r['title'] . '”.', 'admin/manage.php?e=mp_listing&view=' . (int)$r['id'], $cid, 'mp_listing', (int)$r['id']);
+    pl_notify_user((int)$r['user_id'], $cid, $live ? 'Your listing is live' : 'Listing sent for approval',
+        $live ? '“' . $r['title'] . '” is now live on the PeopleLink Marketplace.' : 'Payment received for “' . $r['title'] . '”. It goes live once the admin approves it.', 'marketplace', 'mp_listing', (int)$r['id']);
+}
+
 function pl_mp_entity(): array { return pl_entity('mp_listing'); }
 function pl_mp_status_api(?string $s): string { return PL_MP_STATUS_API[$s ?? ''] ?? (string)$s; }
 function pl_mp_status_db(string $s): ?string { $f = array_flip(PL_MP_STATUS_API); return $f[$s] ?? (isset(PL_MP_STATUS_API[$s]) ? $s : null); }

@@ -51,6 +51,7 @@ $mrKeep = ['keyword', 'sort'];
 $mrSellers = [];
 if ($mrItems) foreach (rows('SELECT id, name FROM users WHERE id IN (' . (implode(',', array_filter(array_map('intval', array_unique(array_column(rows('SELECT user_id FROM mp_listings WHERE id IN (' . implode(',', array_map('intval', array_column($mrItems, 'id'))) . ')'), 'user_id'))))) ?: '0') . ')') as $u) $mrSellers[(int)$u['id']] = $u['name'];
 $mrOwner = $mrItems ? array_column(rows('SELECT id, user_id FROM mp_listings WHERE id IN (' . implode(',', array_map('intval', array_column($mrItems, 'id'))) . ')'), 'user_id', 'id') : [];
+$mrLogin = fn(string $page) => DASHBOARD_URL . 'login.php?next=' . urlencode('/peoplelink/first/marketplace/' . $page);
 $ini = fn($n) => strtoupper(implode('', array_map(fn($w) => mb_substr($w, 0, 1), array_slice(preg_split('/\s+/', trim((string)$n)), 0, 2)))) ?: 'PL';
 $mrIcon = fn($n) => ['property' => 'fa-house', 'cars' => 'fa-car', 'bikes' => 'fa-motorcycle', 'electronics' => 'fa-laptop', 'furniture-home' => 'fa-couch', 'fashion' => 'fa-shirt',
     'books' => 'fa-book', 'sports-hobbies' => 'fa-futbol', 'services' => 'fa-screwdriver-wrench'][pl_slugify($n)] ?? 'fa-shapes';
@@ -202,12 +203,12 @@ include 'header.php'; ?>
                         <div class="pl-mr-price"><?= h($m['price_text']) ?></div>
                         <div class="pl-mr-location"><i class="fas fa-map-marker-alt"></i> <?= h($m['location_text']) ?></div>
                         <div class="pl-mr-card-footer">
-                            <div class="pl-mr-seller"><span class="pl-mr-avatar"><?= h($ini($seller)) ?></span><div><strong><?= h($seller) ?></strong><span>PeopleLink Member</span></div></div>
+                            <?php if ($webUser): ?><div class="pl-mr-seller"><span class="pl-mr-avatar"><?= h($ini($seller)) ?></span><div><strong><?= h($seller) ?></strong><span>PeopleLink Member</span></div></div><?php else: ?><a class="pl-mr-seller" href="<?= h($mrLogin('marketplace-listing-details.php?id=' . (int)$m['id'])) ?>" title="Log in to see the seller"><span class="pl-mr-avatar"><?= h($ini($seller)) ?></span><div><strong><?= h($seller) ?></strong><span>Log in to see seller</span></div></a><?php endif; ?>
                             <span class="pl-mr-date"><?= h(date('d M Y', strtotime($m['created_at']))) ?></span>
                         </div>
                         <div class="pl-mr-card-actions">
                             <a href="marketplace-listing-details.php?id=<?= (int)$m['id'] ?>" class="pl-mr-view-btn">View Details</a>
-                            <a href="contact-seller.php?id=<?= (int)$m['id'] ?>" class="pl-mr-contact-btn"><i class="fas fa-comment-alt"></i> Contact</a>
+                            <a href="<?= $webUser ? 'contact-seller.php?id=' . (int)$m['id'] : h($mrLogin('contact-seller.php?id=' . (int)$m['id'])) ?>" class="pl-mr-contact-btn"><i class="fas fa-comment-alt"></i> Contact</a>
                         </div>
                     </div>
                 </article>

@@ -52,10 +52,20 @@ pl_mp_wrap('marketplace_details', function ($x, $next) {
     if (!empty($res['error'])) return ['code' => 'LISTING_NOT_FOUND'] + $res;
     if ($x['uid'] && (int)$raw['user_id'] !== (int)$x['uid']) pl_mp_viewed((int)$x['uid'], $id);
     $res['item'] = pl_mp_decorate($res['item'], $raw, $x['uid'], true);
+    // visitors see the listing but not who is selling: name only, details after login
+    if (!$x['uid']) {
+        $res['item']['seller'] = ['name' => $res['item']['seller']['name'] ?? 'Seller', 'login_required' => true];
+        $res['item']['phone'] = $res['item']['whatsapp'] = $res['item']['email'] = null;
+    }
+    if ((int)$raw['user_id'] === (int)$x['uid']) {
+        $res['item']['payment_status'] = $raw['payment_status'];
+        if ($raw['payment_status'] === 'pending' && pl_mp_fee_on()) $res['item']['payment'] = pl_mp_fee_info($id);
+    }
     return $res;
 });
 
-/* create: dynamic category fields checked first; "save as draft" keeps it out of the admin queue */
+/* create: dynamic category fields checked first; "save as draft" keeps it out of the admin queue.
+   With the listing fee on, a new listing waits as a draft until the fee is paid (pl_mp_fee_paid sends it on). */
 pl_mp_wrap('marketplace_create', function ($x, $next) {
     $draft = !empty($_POST['save_as_draft']) && $_POST['save_as_draft'] !== 'false';
     unset($_POST['save_as_draft']); // a flag, not a listing detail
@@ -65,11 +75,19 @@ pl_mp_wrap('marketplace_create', function ($x, $next) {
     [$vals, $err] = pl_mp_fields_check($cat, (int)($_POST['subcategory_id'] ?? 0), $_POST, [], $draft);
     if ($err) return ['error' => $err, 'code' => 'VALIDATION_ERROR'];
     foreach ($vals as $k => $v) if (array_key_exists($k, $_POST)) $_POST[$k] = $v; // official spelling of dropdown values
+    $fee = pl_mp_fee_on();
+    $GLOBALS['PL_AN_QUIET'] = $fee || $draft; // the admin hears about it once it is paid / submitted
     $res = $next($x);
-    if (empty($res['error']) && $draft && !empty($res['id'])) {
-        db()->prepare("UPDATE mp_listings SET status='draft' WHERE id=?")->execute([(int)$res['id']]);
-        $res['message'] = 'Saved as draft. Submit it when you are ready.';
+    $GLOBALS['PL_AN_QUIET'] = false;
+    if (empty($res['error']) && !empty($res['id']) && ($draft || $fee)) {
+        db()->prepare("UPDATE mp_listings SET status='draft'" . ($fee ? ", payment_status='pending'" : '') . ' WHERE id=?')->execute([(int)$res['id']]);
         if (isset($res['item'])) $res['item']['status'] = 'draft';
+        if ($draft) $res['message'] = 'Saved as draft. Submit it when you are ready.';
+        else {
+            $res['message'] = 'Listing saved. Pay the listing fee of ₹' . number_format(pl_mp_fee_amount()) . ' to publish it.';
+            $res['payment_required'] = true;
+            $res['payment'] = pl_mp_fee_info((int)$res['id']);
+        }
     }
     if (isset($res['item'], $res['id'])) $res['item'] = pl_mp_decorate($res['item'], pl_mp_row((int)$res['id']) ?? [], $x['uid'], true);
     return $res;
@@ -88,7 +106,14 @@ pl_mp_wrap('marketplace_update', function ($x, $next) {
     foreach ($vals as $k => $v) if (array_key_exists($k, $_POST)) $_POST[$k] = $v;
     $submit = !empty($_POST['submit_draft']); unset($_POST['submit_draft']);
     $res = $next($x);
-    if (empty($res['error']) && $submit && $r['status'] === 'draft') { db()->prepare("UPDATE mp_listings SET status='pending' WHERE id=?")->execute([(int)$r['id']]); $res['message'] = 'Submitted for approval.'; }
+    if (empty($res['error']) && $submit && $r['status'] === 'draft') {
+        if (pl_mp_fee_on() && $r['payment_status'] !== 'paid') {
+            db()->prepare("UPDATE mp_listings SET payment_status='pending' WHERE id=?")->execute([(int)$r['id']]);
+            $res['message'] = 'Pay the listing fee of ₹' . number_format(pl_mp_fee_amount()) . ' to publish this listing.';
+            $res['payment_required'] = true;
+            $res['payment'] = pl_mp_fee_info((int)$r['id']);
+        } else { db()->prepare("UPDATE mp_listings SET status='pending' WHERE id=?")->execute([(int)$r['id']]); $res['message'] = 'Submitted for approval.'; }
+    }
     if (isset($res['item'])) $res['item'] = pl_mp_decorate($res['item'], pl_mp_row((int)$r['id']) ?? $r, $x['uid'], true);
     return $res;
 });
@@ -119,7 +144,9 @@ pl_mp_wrap('marketplace_my', function ($x, $next) {
         'items' => array_map(function ($r) use ($E, $x, $cov) {
             $r['_cover'] = $cov[$r['id']] ?? null;
             $o = pl_mp_decorate(pl_ent_out($E, $r, $x['uid']), $r, $x['uid']);
-            return $o + ['enquiry_count' => (int)$r['enq'], 'views' => (int)$r['views'], 'expires_at' => $r['expires_at'], 'rejection_reason' => $r['rejection_reason']];
+            $due = $r['status'] === 'draft' && $r['payment_status'] === 'pending' && pl_mp_fee_on();
+            return $o + ['enquiry_count' => (int)$r['enq'], 'views' => (int)$r['views'], 'expires_at' => $r['expires_at'], 'rejection_reason' => $r['rejection_reason'],
+                'payment_status' => $r['payment_status'], 'payment_due' => $due] + ($due ? ['payment' => pl_mp_fee_info((int)$r['id'])] : []);
         }, $list)];
 });
 
@@ -127,7 +154,16 @@ pl_mp_wrap('marketplace_my', function ($x, $next) {
 pl_mp_wrap('marketplace_close', fn($x, $next) => ($r = pl_mp_own($x)) && !$r['deleted_at'] ? pl_mp_set_state($r, 'closed', (int)$x['uid']) : pl_mp_nf());
 pl_action('marketplace_mark_sold', fn($x) => ($r = pl_mp_own($x)) && !$r['deleted_at'] ? pl_mp_set_state($r, 'sold', (int)$x['uid']) : pl_mp_nf());
 pl_action('marketplace_renew', fn($x) => ($r = pl_mp_own($x)) && !$r['deleted_at'] ? pl_mp_set_state($r, 'renew', (int)$x['uid']) : pl_mp_nf());
-pl_action('marketplace_submit', fn($x) => ($r = pl_mp_own($x)) && !$r['deleted_at'] ? pl_mp_set_state($r, 'submit', (int)$x['uid']) : pl_mp_nf());
+pl_action('marketplace_submit', function ($x) {
+    $r = pl_mp_own($x);
+    if (!$r || $r['deleted_at']) return pl_mp_nf();
+    // listing fee not paid yet: the member pays first, then it goes to the admin
+    if ($r['status'] === 'draft' && $r['payment_status'] !== 'paid' && pl_mp_fee_on()) {
+        db()->prepare("UPDATE mp_listings SET payment_status='pending' WHERE id=?")->execute([(int)$r['id']]);
+        return ['error' => 'Pay the listing fee of ₹' . number_format(pl_mp_fee_amount()) . ' to publish this listing.', 'code' => 'PAYMENT_REQUIRED', '_code' => 402, 'payment' => pl_mp_fee_info((int)$r['id'])];
+    }
+    return pl_mp_set_state($r, 'submit', (int)$x['uid']);
+});
 
 /* images: reorder (order = media ids, first one becomes the main photo) */
 pl_action('marketplace_photo_reorder', function ($x) {

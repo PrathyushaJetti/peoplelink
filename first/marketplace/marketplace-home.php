@@ -246,7 +246,6 @@ include 'header.php'; ?>
                             <span><i class="bi bi-calendar3"></i> <?= h(date('d M Y', strtotime($m['created_at']))) ?></span>
                         </div>
                         <p class="pl-market-listing-description"><?= h(mb_strimwidth((string)$m['description'], 0, 120, '…')) ?></p>
-                        <div class="pl-market-community-label"><i class="bi <?= ($m['visibility_type'] ?? '') === 'global' ? 'bi-globe2' : 'bi-people-fill' ?>"></i> <?= ($m['visibility_type'] ?? '') === 'global' ? 'Open to all' : 'Members only' ?></div>
                         <a href="marketplace-listing-details.php?id=<?= (int)$m['id'] ?>" class="pl-market-view-listing">View Details <i class="bi bi-arrow-up-right"></i></a>
                     </div>
                 </article>

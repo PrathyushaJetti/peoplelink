@@ -39,6 +39,7 @@ function pl_txn_create(array $user, int $cid, int $packageId, ?string $refEntity
     if ($refEntity !== null) {
         $RE = pl_entity($refEntity);
         if (!$RE || !$refId || !scalar("SELECT COUNT(*) FROM {$RE['table']} WHERE id=? AND user_id=?", [$refId, (int)$user['id']])) return ['error' => 'Item to pay for was not found.', 'code' => 'NOT_FOUND', '_code' => 404];
+        if ($refEntity === 'mp_listing' && scalar("SELECT COUNT(*) FROM mp_listings WHERE id=? AND payment_status='paid'", [$refId])) return ['error' => 'The fee for this listing is already paid.', 'code' => 'ALREADY_PAID', '_code' => 409];
     }
     db()->prepare("INSERT INTO transactions (user_id, community_id, module_key, package_id, package_name, ref_entity, ref_id, amount, status) VALUES (?,?,?,?,?,?,?,?, 'created')")
         ->execute([(int)$user['id'], $cid ?: null, $pk['module_key'], $pk['id'], $pk['name'], $refEntity, $refId, $pk['price']]);
@@ -68,6 +69,7 @@ function pl_activate_package(array $t): void {
         ->execute([$t['user_id'], $t['community_id'], $pk['id'], $t['module_key'], $t['id'], $start, $end]);
     if ($t['module_key'] === 'jobs') pl_job_package_activated($t, $pk, (int)db()->lastInsertId(), $end);
     if ($t['module_key'] === 'registration') pl_reg_fee_paid((int)$t['user_id']); // one-time registration fee
+    if ($t['ref_entity'] === 'mp_listing' && $t['ref_id']) pl_mp_fee_paid($t); // marketplace listing fee
     if ($t['ref_entity'] === 'ad' && $t['ref_id']) db()->prepare("UPDATE advertisements SET payment_status='paid', package_id=? WHERE id=?")->execute([$pk['id'], $t['ref_id']]);
 }
 

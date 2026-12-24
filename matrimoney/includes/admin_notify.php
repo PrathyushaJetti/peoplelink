@@ -63,7 +63,7 @@ function pl_an_user_name(?int $uid = null): string {
 
 /* registry items added / changed by members (called from pl_entity_insert / pl_entity_update) */
 function pl_an_entity_insert(array $E, int $id, array $cols): void {
-    if (pl_an_by_admin() || !isset(PL_AN_ENTITIES[$E['key']]) || PHP_SAPI === 'cli') return;
+    if (pl_an_by_admin() || !isset(PL_AN_ENTITIES[$E['key']]) || PHP_SAPI === 'cli' || !empty($GLOBALS['PL_AN_QUIET'])) return;
     [$type, $what] = PL_AN_ENTITIES[$E['key']];
     $row = function_exists('pl_entity_row') ? pl_entity_row($E, $id) : null;
     $name = $row && function_exists('pl_entity_title') ? trim((string)pl_entity_title($E, $row)) : '';

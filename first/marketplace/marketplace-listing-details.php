@@ -16,6 +16,7 @@ $mdSeller = rows('SELECT name, created_at FROM users WHERE id=?', [(int)$mdRow['
 $mdSellerName = $m['contact_name'] ?: $mdSeller['name'];
 $mdIni = strtoupper(implode('', array_map(fn($w) => mb_substr($w, 0, 1), array_slice(preg_split('/\s+/', trim($mdSellerName)), 0, 2)))) ?: 'PL';
 $mdOwn = !empty($m['is_own']);
+$mdLogin = DASHBOARD_URL . 'login.php?next=' . urlencode($_SERVER['REQUEST_URI'] ?? '/peoplelink/first/marketplace/marketplace-home.php');
 $mdOpen = ($mdRow['status'] ?? '') === 'approved' && empty($m['expired']);
 $mdWa = preg_replace('/\D+/', '', (string)($m['whatsapp'] ?: ''));
 if ($mdWa && strlen($mdWa) === 10) $mdWa = '91' . $mdWa;
@@ -59,7 +60,7 @@ include 'header.php'; ?>
                             <span class="pl-md-availability"><span></span> <?= $mdOpen ? 'Available' : h($mdStatusText) ?></span>
                         </div>
                         <div class="pl-md-actions">
-                            <?php if (!$mdOwn): ?><button type="button" class="pl-md-btn pl-md-save" data-live="1" data-save-id="<?= $mdId ?>" data-saved="<?= !empty($m['saved']) ? '1' : '0' ?>" aria-pressed="<?= !empty($m['saved']) ? 'true' : 'false' ?>"><i class="<?= !empty($m['saved']) ? 'fas' : 'far' ?> fa-heart"></i> <span>Save Listing</span></button>
+                            <?php if (!$webUser): ?><a href="<?= h($mdLogin) ?>" class="pl-md-btn pl-md-save"><i class="far fa-heart"></i> Save Listing</a><?php elseif (!$mdOwn): ?><button type="button" class="pl-md-btn pl-md-save" data-live="1" data-save-id="<?= $mdId ?>" data-saved="<?= !empty($m['saved']) ? '1' : '0' ?>" aria-pressed="<?= !empty($m['saved']) ? 'true' : 'false' ?>"><i class="<?= !empty($m['saved']) ? 'fas' : 'far' ?> fa-heart"></i> <span>Save Listing</span></button>
                             <a href="#plMdContact" class="pl-md-btn pl-md-contact-primary"><i class="fas fa-comment-alt"></i> Contact Seller</a>
                             <?php else: ?><a href="post-marketplace-listing.php?edit=<?= $mdId ?>" class="pl-md-btn pl-md-contact-primary"><i class="fas fa-pen"></i> Edit Listing</a><a href="my-marketplace-listings.php" class="pl-md-btn pl-md-save"><i class="fas fa-list"></i> My Listings</a><?php endif; ?>
                             <button type="button" class="pl-md-btn pl-md-share" id="plMdShare"><i class="fas fa-share-alt"></i> Share</button>
@@ -108,7 +109,12 @@ include 'header.php'; ?>
                 <aside class="pl-md-sidebar">
                     <section class="pl-md-card pl-md-seller-card">
                         <div class="pl-md-sidebar-heading"><h2>Seller Information</h2><i class="fas fa-user-check"></i></div>
-                        <div class="pl-md-seller-profile"><div class="pl-md-seller-avatar"><?= h($mdIni) ?></div><div><h3><?= h($mdSellerName) ?></h3><span class="pl-md-member-badge"><i class="fas fa-check-circle"></i> <?= ($m['visibility_type'] ?? '') === 'global' ? 'PeopleLink Member' : 'Community Member' ?></span></div></div>
+                        <?php if (!$webUser): /* visitors: seller name only, the rest after login */ ?>
+                        <a href="<?= h($mdLogin) ?>" class="pl-md-seller-profile pl-md-seller-link"><div class="pl-md-seller-avatar"><?= h($mdIni) ?></div><div><h3><?= h($mdSellerName) ?></h3><span class="pl-md-member-badge"><i class="fas fa-check-circle"></i> PeopleLink Member</span></div></a>
+                        <p class="pl-md-seller-locked"><i class="fas fa-lock"></i> Log in to see the seller's details and phone number.</p>
+                        <a href="<?= h($mdLogin) ?>" class="pl-md-sidebar-contact">Log in to view seller <i class="fas fa-arrow-right"></i></a>
+                        <?php else: ?>
+                        <div class="pl-md-seller-profile"><div class="pl-md-seller-avatar"><?= h($mdIni) ?></div><div><h3><?= h($mdSellerName) ?></h3><span class="pl-md-member-badge"><i class="fas fa-check-circle"></i> PeopleLink Member</span></div></div>
                         <div class="pl-md-seller-details">
                             <div><i class="fas fa-map-marker-alt"></i> <span><?= h($m['city'] ?: $m['location_text']) ?></span></div>
                             <div><i class="fas fa-users"></i> <span>Community: <?= h($m['community_name'] ?? 'All communities') ?></span></div>
@@ -117,6 +123,7 @@ include 'header.php'; ?>
                         <?php if (!$mdOwn): ?><a href="#plMdContact" class="pl-md-sidebar-contact">Contact Seller <i class="fas fa-arrow-right"></i></a>
                         <?php if ($webUser): ?><div class="pl-md-seller-tools"><button type="button" id="plMdReportSeller"><i class="fas fa-user-shield"></i> Report seller</button><button type="button" id="plMdBlockSeller" data-id="<?= $mdId ?>"><i class="fas fa-ban"></i> Block seller</button></div><?php endif; ?><?php endif; ?>
                         <p class="pl-md-privacy-note"><i class="fas fa-lock"></i> Contact information is shared according to member privacy settings.</p>
+                        <?php endif; ?>
                     </section>
 
                     <?php if (!$mdOwn && !$mdOpen): ?><section class="pl-md-card pl-md-contact-card" id="plMdContact"><div class="pl-md-sidebar-heading"><h2>Contact Seller</h2><i class="fas fa-comments"></i></div><p>This listing is <?= h(strtolower($mdStatusText)) ?>, so new enquiries are not accepted.</p></section><?php endif; ?>
@@ -126,8 +133,12 @@ include 'header.php'; ?>
                         <p>Interested in this listing? Contact the seller for more information.</p>
                         <?php if ($mdTel): ?><a href="tel:<?= h($mdTel) ?>" class="pl-md-contact-option pl-md-call"><span><i class="fas fa-phone-alt"></i></span><div><strong>Call Seller</strong><small><?= h($mdTel) ?></small></div><i class="fas fa-chevron-right"></i></a><?php endif; ?>
                         <?php if ($mdWa): ?><a href="https://wa.me/<?= h($mdWa) ?>?text=<?= rawurlencode('Hello, I am interested in your listing "' . $m['title'] . '" on PeopleLink.') ?>" target="_blank" rel="noopener noreferrer" class="pl-md-contact-option pl-md-whatsapp"><span><i class="fab fa-whatsapp"></i></span><div><strong>WhatsApp</strong><small>Chat with the seller</small></div><i class="fas fa-chevron-right"></i></a><?php endif; ?>
+                        <?php if ($webUser): ?>
                         <button type="button" class="pl-md-contact-option pl-md-enquiry" id="plMdOpenEnquiry"><span><i class="fas fa-envelope"></i></span><div><strong>Send Enquiry</strong><small>The seller is notified in PeopleLink</small></div><i class="fas fa-chevron-right"></i></button>
-                        <?php if (!$webUser): ?><p class="pl-md-privacy-note"><i class="fas fa-lock"></i> <a href="<?= h(DASHBOARD_URL . 'login.php?next=' . urlencode($_SERVER['REQUEST_URI'] ?? '')) ?>">Login</a> to see the seller's phone number.</p><?php endif; ?>
+                        <?php else: ?>
+                        <a href="<?= h($mdLogin) ?>" class="pl-md-contact-option pl-md-enquiry"><span><i class="fas fa-envelope"></i></span><div><strong>Send Enquiry</strong><small>Log in to contact the seller</small></div><i class="fas fa-chevron-right"></i></a>
+                        <p class="pl-md-privacy-note"><i class="fas fa-lock"></i> The seller's phone number is shown only to logged-in members.</p>
+                        <?php endif; ?>
                         <div class="pl-md-safety-tip"><i class="fas fa-shield-alt"></i><div><strong>Stay safe</strong><p>Verify the item before payment and avoid sharing sensitive information.</p></div></div>
                     </section>
                     <?php endif; ?>
@@ -138,7 +149,7 @@ include 'header.php'; ?>
                         <div><span>Posted Date</span><strong><?= h(date('d F Y', strtotime($m['created_at']))) ?></strong></div>
                         <div><span>Last Updated</span><strong><?= h(date('d F Y', strtotime($m['updated_at']))) ?></strong></div>
                         <div><span>Status</span><strong class="pl-md-green-text"><?= $mdOpen ? 'Available' : h($mdStatusText) ?></strong></div>
-                        <?php if (!$mdOwn): ?><button type="button" id="plMdReport" class="pl-md-report-btn"><i class="fas fa-flag"></i> Report this listing</button><?php endif; ?>
+                        <?php if (!$webUser): ?><a href="<?= h($mdLogin) ?>" class="pl-md-report-btn"><i class="fas fa-flag"></i> Log in to report this listing</a><?php elseif (!$mdOwn): ?><button type="button" id="plMdReport" class="pl-md-report-btn"><i class="fas fa-flag"></i> Report this listing</button><?php endif; ?>
                     </section>
                 </aside>
             </div>

@@ -143,6 +143,7 @@ function pl_stat_cards(array $cards): string {
 function pl_admin_set_status(array $E, array $row, string $new, array $admin): ?string {
     if (!in_array($new, $E['statuses'], true)) return 'Invalid status.';
     if ($E['key'] === 'ad' && $new === 'approved' && pl_setting('ads_require_payment') && ($row['payment_status'] ?? '') !== 'paid') return 'This advertisement is not paid yet (Settings: ads need a paid package).';
+    if ($E['key'] === 'mp_listing' && $new === 'approved' && ($row['payment_status'] ?? '') === 'pending' && pl_mp_fee_on()) return 'The listing fee for this listing is not paid yet.';
     $set = [$E['status_col'] => $new];
     if (in_array($new, ['approved', 'in_progress', 'connected'], true) && empty($row['approved_by'])) { $set['approved_by'] = (int)$admin['id']; $set['approved_at'] = date('Y-m-d H:i:s'); }
     if ($new === 'approved' && !empty($E['expiry_setting']) && $E['expires'] && empty($row[$E['expires']])) $set[$E['expires']] = date('Y-m-d H:i:s', strtotime('+' . max(1, pl_setting($E['expiry_setting'])) . ' days'));

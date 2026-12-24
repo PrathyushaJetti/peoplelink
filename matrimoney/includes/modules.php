@@ -60,7 +60,7 @@ $__familyFields = [
 $GLOBALS['PL_ENTITIES'] = [
     'mp_listing' => [
         'table' => 'mp_listings', 'module' => 'marketplace', 'label' => 'Listing', 'plural' => 'Listings', 'icon' => 'fa-store',
-        'scope' => 'mixed', 'approval' => true, 'featured' => true, 'closable' => true, 'expires' => 'expires_at', 'expiry_setting' => 'listing_expiry_days',
+        'scope' => 'mixed', 'open_all' => true, 'approval' => true, 'featured' => true, 'closable' => true, 'expires' => 'expires_at', 'expiry_setting' => 'listing_expiry_days',
         'cat' => 'marketplace', 'gallery' => 10, 'extras' => true, 'api' => 'marketplace', 'user_post' => true, 'save' => true, 'enquiry' => true, 'report' => true,
         // spec 5B lifecycle (includes/marketplace.php): API names pending=pending_approval, approved=active
         'statuses' => ['pending', 'approved', 'rejected', 'sold', 'closed', 'expired', 'suspended', 'draft'], 'reject_reason' => true,
@@ -85,6 +85,7 @@ $GLOBALS['PL_ENTITIES'] = [
             'whatsapp' => ['WhatsApp', 'phone', ['private' => 1]],
             'email' => ['Seller email', 'email', ['private' => 1]],
             'expires_at' => ['Expires on', 'datetime', ['admin' => 1, 'help' => 'Filled automatically when approved.']],
+            'payment_status' => ['Listing fee', 'select', ['opts' => ['not_required' => 'Not required', 'pending' => 'Not paid', 'paid' => 'Paid'], 'admin' => 1, 'filter' => 1, 'default' => 'not_required']],
         ],
     ],
     'member' => [
@@ -870,7 +871,7 @@ function pl_ent_where(array $E, int $cid, array &$a, string $t = 't'): string {
     if ($E['statuses']) { $w[] = "$t.{$E['status_col']} IN (" . implode(',', array_fill(0, count($E['public_statuses']), '?')) . ')'; array_push($a, ...$E['public_statuses']); }
     $w[] = "$t.{$E['active_col']}=1";
     if ($E['scope'] === 'community') { $w[] = "$t.community_id=?"; $a[] = $cid; }
-    elseif ($E['scope'] === 'mixed') { $w[] = "($t.visibility_type='global' OR $t.community_id=?)"; $a[] = $cid; }
+    elseif ($E['scope'] === 'mixed' && empty($E['open_all'])) { $w[] = "($t.visibility_type='global' OR $t.community_id=?)"; $a[] = $cid; }
     if ($E['expires']) $w[] = "($t.{$E['expires']} IS NULL OR $t.{$E['expires']} >= " . ($E['fields'][$E['expires']]['type'] === 'date' ? 'CURDATE()' : 'NOW()') . ')';
     foreach (['live_where', 'base_where'] as $x) if (!empty($E[$x])) $w[] = str_replace('t.', "$t.", $E[$x]);
     return implode(' AND ', $w);
