@@ -59,7 +59,7 @@ $ftE = fn($v) => htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8');
                             Create Family Tree
                         </a>
 
-                        <a href="family-tree/view-family-tree.php"
+                        <a href="family-tree/family-tree.php"
                            class="plft-btn plft-btn-glass">
                             <i class="bi bi-eye"></i>
                             View Family Tree
@@ -509,7 +509,7 @@ $ftE = fn($v) => htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8');
 
             <div class="plft-center-button">
 
-                <a href="m-f-registration/member-family-registration.php#familyMembersContainer" class="plft-btn plft-btn-primary">
+                <a href="family-tree/family-tree.php" class="plft-btn plft-btn-primary">
                     <i class="bi bi-person-plus-fill"></i>
                     Add Family Member
                 </a>
@@ -1058,19 +1058,19 @@ $ftE = fn($v) => htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8');
 
                 <div class="plft-final-actions">
 
-                    <a href="family-tree/view-family-tree.php"
+                    <a href="family-tree/family-tree.php"
                        class="plft-btn plft-btn-white">
                         <i class="bi bi-diagram-3"></i>
                         View Family Tree
                     </a>
 
-                    <a href="m-f-registration/member-family-registration.php#familyMembersContainer"
+                    <a href="family-tree/family-tree.php"
                        class="plft-btn plft-btn-outline-white">
                         <i class="bi bi-person-plus"></i>
                         Add Member
                     </a>
 
-                    <a href="family-tree/family-tree-enquiry.php"
+                    <a href="family-tree/family-tree.php"
                        class="plft-btn plft-btn-outline-white">
                         <i class="bi bi-pencil-square"></i>
                         Update Details

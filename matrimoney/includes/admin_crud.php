@@ -161,6 +161,11 @@ function pl_admin_set_status(array $E, array $row, string $new, array $admin): ?
         db()->prepare("UPDATE family_members SET status='approved', approved_by=?, approved_at=NOW() WHERE family_id=? AND status='pending'")->execute([(int)$admin['id'], (int)$row['id']]);
         if (!empty($row['user_id'])) db()->prepare("UPDATE members SET status='approved', approved_by=?, approved_at=NOW() WHERE user_id=? AND community_id=? AND status='pending'")->execute([(int)$admin['id'], (int)$row['user_id'], (int)$row['community_id']]);
     }
+    // approving a family tree publishes the family and the people waiting in it
+    if ($E['key'] === 'family_tree' && $new === 'approved') {
+        db()->prepare("UPDATE families SET status='approved', approved_by=?, approved_at=NOW() WHERE id=? AND status='pending'")->execute([(int)$admin['id'], (int)$row['id']]);
+        db()->prepare("UPDATE family_members SET status='approved', approved_by=?, approved_at=NOW() WHERE family_id=? AND status='pending'")->execute([(int)$admin['id'], (int)$row['id']]);
+    }
     pl_entity_update($E, (int)$row['id'], $set);
     pl_audit('status:' . $new, $E['key'], (int)$row['id'], pl_entity_title($E, $row), $row['community_id'] ? (int)$row['community_id'] : null, (string)($row[$E['status_col']] ?? ''), $new);
     if ($E['key'] === 'job_application') { if ($new !== $row['status']) pl_job_app_status_changed($row, $new, false); return null; }
@@ -478,6 +483,7 @@ function pl_admin_view(array $E, int $id, array $user, array $comm): void {
     <div class="actions"><?= $E['statuses'] ? pl_status_badge((string)$r[$E['status_col']]) : '' ?> <?= badge($r[$E['active_col']] ? 'active' : 'inactive') ?>
       <?= $E['featured'] && $r['is_featured'] ? badge('approved', 'Featured') : '' ?> <?= $E['scope'] === 'mixed' ? badge($r['visibility_type'] === 'global' ? 'active' : 'sent', ucfirst($r['visibility_type'])) : '' ?></div></div>
   <?= pl_admin_row_actions($E, $r, false) ?>
+  <?php if ($E['table'] === 'families'): ?><div class="actions mt"><a class="btn btn-sm btn-line" href="/peoplelink/first/family-tree/family-tree.php?family=<?= $id ?>&c=<?= e(urlencode($comm['slug'])) ?>" target="_blank" rel="noopener"><?= icon('fa-sitemap') ?> Open family tree</a></div><?php endif; ?>
   <a class="btn btn-sm btn-line mt" href="<?= e(pl_url(['e' => $E['key']])) ?>"><?= icon('fa-arrow-left') ?> Back to <?= e(strtolower($E['plural'])) ?></a>
 </div>
 <div class="grid2 anim">

@@ -12,7 +12,7 @@ $chIntro = pl_paras($chComm['intro'] ?? '') ?: pl_paras($chComm['about'] ?? '');
 $chE = fn($v) => htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8');
 $U = [
     'about' => 'community-page.php' . $chQ, 'matrimony' => '/peoplelink/module-4/Frontend/pages/index.php' . $chQ,
-    'family' => 'family-tree.php' . $chQ, 'jobs' => 'job/jobs-home.php' . $chQ, 'directory' => 'professional-and-business-directory.php' . $chQ,
+    'family' => 'family-tree/family-tree.php' . $chQ, 'jobs' => 'job/jobs-home.php' . $chQ, 'directory' => 'professional-and-business-directory.php' . $chQ,
     'marketplace' => 'marketplace/marketplace-home.php' . $chQ, 'events' => 'events-ads/events-ads-home.php' . $chQ, 'support' => 'community/community-support.php' . $chQ,
     'leaders' => 'community-leadership.php' . $chQ, 'register' => '/peoplelink/matrimoney/signup.php?next=' . urlencode('/peoplelink/first/community-home.php' . $chQ),
     'profile' => $chUser ? 'profile/edit-profile.php' : '/peoplelink/matrimoney/login.php?next=' . urlencode('/peoplelink/first/profile/edit-profile.php'),

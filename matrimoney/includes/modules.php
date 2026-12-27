@@ -9,7 +9,8 @@ foreach (['RAZORPAY_KEY_ID', 'RAZORPAY_KEY_SECRET', 'RAZORPAY_WEBHOOK_SECRET', '
 
 const PL_GENDERS = ['Male', 'Female', 'Other'];
 const PL_MARITAL = ['Single', 'Married', 'Divorced', 'Widowed'];
-const PL_RELATIONS = ['Self', 'Spouse', 'Father', 'Mother', 'Son', 'Daughter', 'Brother', 'Sister', 'Grandfather', 'Grandmother', 'Grandson', 'Granddaughter', 'Uncle', 'Aunt', 'Other'];
+const PL_RELATIONS = ['Self', 'Spouse', 'Father', 'Mother', 'Son', 'Daughter', 'Brother', 'Sister', 'Grandfather', 'Grandmother', 'Grandson', 'Granddaughter', 'Uncle', 'Aunt', 'Cousin',
+    'Son-in-law', 'Daughter-in-law', 'Brother-in-law', 'Sister-in-law', 'Nephew', 'Niece', 'Father-in-law', 'Mother-in-law', 'Great-grandfather', 'Great-grandmother', 'Other'];
 const PL_TREE_RELATIONS = ['Father', 'Mother', 'Spouse', 'Son', 'Daughter', 'Brother', 'Sister', 'Grandfather', 'Grandmother', 'Other'];
 const PL_VISIBILITY = ['members' => 'Community members', 'public' => 'Everyone', 'private' => 'Only me'];
 const PL_CONTACT_VIS = ['members' => 'Community members', 'private' => 'Only me'];
@@ -137,14 +138,18 @@ $GLOBALS['PL_ENTITIES'] = [
             'family_id' => ['Family', 'parent', ['req' => 1]],
             'full_name' => ['Full name', 'text', ['req' => 1]],
             'relationship' => ['Relationship to family head', 'select', ['opts' => PL_RELATIONS, 'req' => 1, 'filter' => 1]],
+            'link_member_id' => ['Connected to (family member ID)', 'ref', ['help' => 'Husband / wife of, or son / daughter of this family member.']],
+            'family_side' => ['Side of the family', 'select', ['opts' => ['Father' => 'Father’s side', 'Mother' => 'Mother’s side']]],
             'gender' => ['Gender', 'select', ['opts' => PL_GENDERS]],
             'dob' => ['Date of birth', 'date'],
             'anniversary' => ['Wedding anniversary', 'date'],
             'marital_status' => ['Marital status', 'select', ['opts' => PL_MARITAL]],
             'education' => ['Education', 'text'],
             'occupation' => ['Occupation', 'text'],
+            'work_place' => ['Company / work place', 'text'],
             'phone' => ['Mobile', 'phone', ['private' => 1]],
             'email' => ['Email', 'email', ['private' => 1]],
+            'address' => ['Address', 'textarea', ['private' => 1]],
             'photo' => ['Photo', 'image'],
             'is_head' => ['Family head', 'bool'],
             'life_status' => ['Member status', 'select', ['opts' => ['Living', 'Deceased'], 'default' => 'Living']],

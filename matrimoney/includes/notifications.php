@@ -95,7 +95,7 @@ function pl_notif_link(array $n): ?string {
     if (empty($n['user_id']) && $page && !empty($n['entity_id'])) return $base . $page . (int)$n['entity_id'];
     if ($type === 'matrimony') return '/peoplelink/module-4/Frontend/pages/notifications.php';
     if ($type === 'family_tree') return $base . 'family-tree/family-tree-enquiry.php#track';
-    if ($ent === 'families' && stripos($title, 'tree') !== false) return $base . 'family-tree/view-family-tree.php';
+    if ($ent === 'families' && stripos($title, 'tree') !== false) return $base . 'family-tree/family-tree.php';
     if (in_array($ent, ['families', 'family_members'], true)) return $base . 'm-f-registration/family-profile.php';
     if ($ent === 'members' || $type === 'account') return $base . 'profile/my-profile.php';
     if ($ent === 'transactions' || $type === 'payment') return $base . 'payment/my-payments.php';

@@ -245,7 +245,7 @@ $canShowContactOption = $isOwner || !empty($family['allow_contact']);
                         </div>
                         <div class="fp-info-item">
                             <span>Date of Birth</span>
-                            <strong><?= fp_h(fp_date($family['dob'])) ?></strong>
+                            <strong><?= $isOwner ? fp_h(fp_date($family['dob'])) : 'Private' ?></strong>
                         </div>
                         <div class="fp-info-item">
                             <span>Marital Status</span>
@@ -390,7 +390,7 @@ $canShowContactOption = $isOwner || !empty($family['allow_contact']);
                                         <div class="fp-member-detail">
                                             <span><i class="bi bi-calendar3"></i> Date of Birth</span>
                                             <strong>
-                                                <?= fp_h(fp_date($member['dob'] ?? '')) ?>
+                                                <?= $isOwner ? fp_h(fp_date($member['dob'] ?? '')) : 'Private' ?>
                                                 <?php if (!empty($member['dob'])): ?>
                                                     <small>(<?= (int)fp_age($member['dob']) ?> yrs)</small>
                                                 <?php endif; ?>

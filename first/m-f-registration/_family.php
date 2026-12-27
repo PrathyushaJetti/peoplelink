@@ -25,6 +25,8 @@ function mf_family(int $uid, int $cid, ?int $id): ?array {
     if ($id) {
         $f = rows('SELECT * FROM families WHERE id=? AND community_id=?', [$id, $cid])[0] ?? null;
         if ($f && (int)$f['user_id'] !== $uid && ($f['status'] !== 'approved' || !$f['is_active'])) return null; // others see only approved families
+        // a family made only for a private tree has no profile to show
+        if ($f && (int)$f['user_id'] !== $uid && empty(pl_ft_privacy($f)['show_family_members']) && !scalar('SELECT COUNT(*) FROM members WHERE user_id=? AND community_id=?', [$f['user_id'], $cid])) return null;
         return $f;
     }
     return rows('SELECT * FROM families WHERE user_id=? AND community_id=? ORDER BY id DESC LIMIT 1', [$uid, $cid])[0] ?? null;
@@ -39,6 +41,10 @@ function mf_bundle(array $f, int $uid): array {
     if ($head && !$own && pl_mf_vis($head['family_visibility'] ?? 'members') === 'private') $priv['show_family_members'] = false;
     $where = $own ? '' : " AND status='approved' AND is_active=1";
     $all = rows("SELECT * FROM family_members WHERE family_id=?$where ORDER BY is_head DESC, id", [$f['id']]);
+    if (!$own) { // dates of birth are never shown to others
+        if (empty($priv['show_family_members'])) $all = array_filter($all, fn($m) => (int)$m['is_head'] === 1);
+        $all = array_map(fn($m) => ['dob' => null] + $m, $all); if ($head) $head['dob'] = null;
+    }
     return ['own' => $own, 'fd' => $fd, 'priv' => $priv, 'head' => $head, 'md' => json_decode($head['details'] ?? '', true) ?: [], 'all' => $all,
         'self' => array_values(array_filter($all, fn($m) => (int)$m['is_head'] === 1))[0] ?? null,
         'others' => array_values(array_filter($all, fn($m) => (int)$m['is_head'] !== 1))];

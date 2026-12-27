@@ -25,7 +25,7 @@ $member = [
     'city' => implode(', ', array_filter([$fam['city'], $fam['state']])),
     'status' => mf_status($fmRow['status']),
     'gender' => $fmRow['gender'],
-    'dob' => $fmRow['dob'],
+    'dob' => $B['own'] ? $fmRow['dob'] : null,
     'marital_status' => $fmRow['marital_status'],
     'blood_group' => $isHead ? ($md['blood_group'] ?? '') : '',
     'native_place' => $fam['native_place'],
@@ -229,7 +229,7 @@ function displayValue($value)
                             <strong>
                                 <?= $member['dob']
                                     ? e(date('d M Y', strtotime($member['dob'])))
-                                    : 'Not provided' ?>
+                                    : ($B['own'] ? 'Not provided' : 'Private') ?>
                             </strong>
                         </div>
 

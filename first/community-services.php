@@ -40,7 +40,7 @@
                     ['Jobs', 'job/jobs-home.php' . $svQ, 'bi-briefcase-fill', 'growth', 'Jobs shared by community members and businesses.'],
                     ['Professional &amp; Business Directory', 'professional-and-business-directory.php' . $svQ, 'bi-building', 'trust', 'Doctors, lawyers, shops and services you can trust.'],
                     ['Member &amp; Family', 'm-f-registration/member-family-registration.php', 'bi-house-heart-fill', 'support', 'Register your family and its members.'],
-                    ['Family Tree', 'family-tree.php' . $svQ, 'bi-diagram-3-fill', 'heritage', 'Build and preserve your family tree.'],
+                    ['Family Tree', 'family-tree/family-tree.php' . $svQ, 'bi-diagram-3-fill', 'heritage', 'Build and preserve your family tree.'],
                     ['Marketplace', 'marketplace/marketplace-home.php' . $svQ, 'bi-shop', 'growth', 'Buy and sell property, vehicles and more.'],
                     ['Events &amp; Advertisements', 'events-ads.php' . $svQ, 'bi-calendar-event-fill', 'unity', 'Festivals, programs and community promotions.'],
                     ['Community Support', 'community/community-support.php' . $svQ, 'bi-life-preserver', 'support', 'Ask for or offer help for education and emergencies.'],

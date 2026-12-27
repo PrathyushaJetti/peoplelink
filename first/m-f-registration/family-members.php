@@ -195,7 +195,7 @@ include 'header.php';
                     </select>
                 </div>
 
-                <div class="fm-filter-field">
+                <div class="fm-filter-field"<?php echo $isOwner ? '' : ' style="display:none"'; ?>>
                     <label for="fmAgeGroup">Age Group</label>
                     <select id="fmAgeGroup">
                         <option value="">All Ages</option>
@@ -304,7 +304,7 @@ include 'header.php';
                         <div class="fm-detail-row">
                             <span><i class="bi bi-calendar3"></i> Age / DOB</span>
                             <strong>
-                                <?php echo e(memberAge($member['dob'])); ?>
+                                <?php echo $isOwner ? e(memberAge($member['dob'])) : 'Private'; ?>
                                 <?php if (!empty($member['dob'])): ?>
                                     <small>(<?php echo e(date('d M Y', strtotime($member['dob']))); ?>)</small>
                                 <?php endif; ?>

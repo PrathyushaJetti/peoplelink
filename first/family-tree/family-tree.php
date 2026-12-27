@@ -1,498 +1,222 @@
 <?php
-// My Family Tree: built from the registered family (Member & Family). ?family=ID shows another approved tree.
+// Family Tree: members build and manage their own tree here (relatives, photos, connections, sharing).
+// ?family=ID shows another family of the community once it is shared and approved.
 require_once __DIR__ . '/_tree.php';
-$fam = ft_family($mfUid, $mfCid, isset($_GET['family']) ? (int)$_GET['family'] : null);
-if (!$fam && isset($_GET['family'])) { header('Location: family-tree.php'); exit; }
-if (!$fam) mf_no_family($mfUser, $mfComm);
-$B = mf_bundle($fam, $mfUid);
-$isOwner = $B['own'];
-$gens = ft_generations($B['all'], $fam);
-$people = array_merge(...array_values(array_map(fn($g) => $g['people'], $gens ?: [['people' => []]])));
-$completion = ft_completion($people);
-$missingCount = count(array_filter($people, fn($p) => $p['missing']));
-$q = $isOwner ? '' : '?family=' . (int)$fam['id'];
-$family = [
-    'surname' => $fam['family_name'] . (stripos($fam['family_name'], 'family') === false ? ' Family' : ''),
-    'primary_member' => $fam['head_name'],
-    'community' => $mfComm['name'],
-    'native_place' => $fam['native_place'] ?: ($fam['city'] ?: 'Not added'),
-    'total_members' => count($people),
-    'status' => ft_status($fam),
-];
-$familyMembers = array_map(fn($p) => $p + ['age' => $p['age']], $people);
-$ftAvatar = ['Self' => 'avatar-featured', 'Father' => 'avatar-green', 'Mother' => 'avatar-rose', 'Grandfather' => 'avatar-blue', 'Grandmother' => 'avatar-rose',
-    'Spouse' => 'avatar-rose', 'Sister' => 'avatar-purple', 'Daughter' => 'avatar-purple', 'Granddaughter' => 'avatar-purple', 'Aunt' => 'avatar-rose'];
-$ftFlash = $_SESSION['ft_flash'] ?? null; unset($_SESSION['ft_flash']);
-if (!function_exists('e')) { function e($value) { return htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8'); } }
-$statusClass = strtolower(str_replace(' ', '-', $family['status']));
+require_once dirname(__DIR__, 2) . '/matrimoney/includes/actions.php';
+$ftH = fn($v) => htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8');
+$ftX = ['user' => $mfUser, 'uid' => $mfUid, 'cid' => $mfCid, 'comm' => $mfComm];
+$ftAdmin = pl_admin_can('members', 'view', $mfUser) && (!($ac = pl_admin_communities($mfUser)) || in_array($mfCid, $ac, true));
+$ftAsk = isset($_GET['family']) ? (int)$_GET['family'] : null;
+
+/* ---------- save ---------- */
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    $do = (string)($_POST['action'] ?? '');
+    $allowed = ['family_tree_start', 'family_member_add', 'family_member_edit', 'family_member_remove', 'family_save', 'family_tree_share', 'family_tree_private'];
+    if (!$_POST && (int)($_SERVER['CONTENT_LENGTH'] ?? 0) > 0) $r = ['error' => 'The photo is too large. Please choose a smaller one.'];
+    elseif (!hash_equals((string)($_SESSION['csrf'] ?? ''), (string)($_POST['csrf'] ?? ''))) $r = ['error' => 'Your session expired. Please try again.'];
+    elseif (!in_array($do, $allowed, true)) $r = ['error' => 'Please try again.'];
+    else {
+        try { $r = $GLOBALS['PL_ACTIONS'][$do]['fn']($ftX); if (empty($r['error'])) pl_master_learn($_POST, $mfCid, $mfUid); }
+        catch (Throwable $e) { error_log('PL family tree: ' . $e->getMessage()); $r = ['error' => 'Something went wrong. Please try again.']; }
+    }
+    if (!empty($r['error'])) $_SESSION['ft_old'] = ['do' => $do] + array_filter($_POST, 'is_string'); // the form opens again with what was typed
+    flash($r['error'] ?? $r['message'], empty($r['error']) ? 'success' : 'error');
+    $at = (int)($r['item']['id'] ?? $r['member_id'] ?? 0);
+    header('Location: family-tree.php' . ($at ? '#p' . $at : '')); exit;
+}
+
+$fam = ft_family($mfUid, $mfCid, $ftAsk, $ftAdmin);
+if (!$fam && $ftAsk) { flash('This family tree is private or not available.', 'error'); header('Location: family-tree.php'); exit; }
+if (!$fam && ($mfUser['role'] ?? '') === 'admin') mf_no_family($mfUser, $mfComm);
+$isOwner = $fam && (int)$fam['user_id'] === $mfUid;
+$B = $fam ? pl_ft_build($fam, $isOwner || $ftAdmin) : null;
+$C = $B['cards'] ?? []; $T = $B['tree'] ?? [];
+$ftStart = !$fam || ($isOwner && !$T['head']);
+$old = $_SESSION['ft_old'] ?? null; unset($_SESSION['ft_old']);
+$public = $fam && pl_ft_public($fam);
+$waiting = $isOwner ? count(array_filter($C, fn($c) => $c['status'] === 'pending')) : 0;
+$ftName = $fam ? $fam['family_name'] . (stripos($fam['family_name'], 'family') === false ? ' Family' : '') : '';
+$ftCsrf = '<input type="hidden" name="csrf" value="' . $ftH(csrf_token()) . '">';
+
+/* one person */
+$card = function (int $i) use (&$C, $ftH, $isOwner, $public): string {
+    $c = $C[$i]; $rows = '';
+    $labelled = in_array(PL_FT_RELS[$c['relationship']][0] ?? '', ['great', 'grand'], true); // the side is written above them
+    foreach ([['fa-link', $labelled ? '' : $c['note']], ['fa-graduation-cap', $c['education']], ['fa-briefcase', $c['work']], ['fa-calendar-days', $c['dob']], ['fa-phone', $c['phone']], ['fa-location-dot', $c['address']]] as [$ic, $v])
+        if ($v !== '') $rows .= '<li><i class="fa-solid ' . $ic . '" aria-hidden="true"></i><span>' . $ftH($v) . '</span></li>';
+    $name = ($c['late'] ? 'Late ' : '') . $c['name'];
+    return '<article class="pft-card k-' . $c['kind'] . '" id="p' . $i . '" data-id="' . $i . '" data-parents="' . implode(',', $c['parents']) . '">'
+        . '<span class="pft-badge">' . $ftH($c['badge']) . '</span>'
+        . '<button type="button" class="pft-photo" data-view="' . $i . '" aria-label="View ' . $ftH($name) . '">' . ($c['thumb'] !== '' ? '<img src="' . $ftH($c['thumb']) . '" alt="">' : '<span>' . $ftH(ft_initials($c['name'])) . '</span>') . '</button>'
+        . '<div class="pft-info"><button type="button" class="pft-name" data-view="' . $i . '">' . $ftH($name) . '</button>' . ($rows ? '<ul>' . $rows . '</ul>' : ($isOwner ? '<button type="button" class="pft-fill" data-edit="' . $i . '">Add details</button>' : ''))
+        . ($isOwner && $public && $c['status'] === 'pending' ? '<em class="pft-wait">Waiting for approval</em>' : '') . '</div>'
+        . ($isOwner ? '<button type="button" class="pft-edit" data-edit="' . $i . '" aria-label="Edit ' . $ftH($name) . '"><i class="fa-solid fa-pen" aria-hidden="true"></i></button>' : '') . '</article>';
+};
+$heart = '<i class="fa-solid fa-heart pft-heart" aria-hidden="true"></i>';
+$couple = fn(array $ids) => '<div class="pft-couple">' . implode($heart, array_map($card, $ids)) . '</div>';
+/* a relative with husband / wife and children */
+$branch = function (array $b) use (&$branch, $couple): string {
+    return '<div class="pft-branch">' . $couple(array_merge([$b['p']], $b['spouses'])) . ($b['kids'] ? '<div class="pft-kids">' . implode('', array_map($branch, $b['kids'])) . '</div>' : '') . '</div>';
+};
+$side = fn(array $list, string $cls) => '<div class="pft-side ' . $cls . '">' . implode('', array_map($branch, $list)) . '</div>';
+$sides = function (array $g, string $none) use ($couple): string {
+    $h = '';
+    foreach (['Father' => 'Father’s side', 'Mother' => 'Mother’s side', '' => $none] as $k => $label) if (!empty($g[$k])) $h .= '<div class="pft-line"><span class="pft-label">' . $label . '</span>' . $couple($g[$k]) . '</div>';
+    return $h ? '<div class="pft-lines2">' . $h . '</div>' : '';
+};
+$spouseWord = $fam && $T['head'] && $C[$T['head']]['gender'] === 'Female' ? 'husband' : 'wife';
+
+include 'header.php';
 ?>
+<link rel="stylesheet" href="tree.css?v=1">
+<?php if ($f = flash()): ?><div class="pft-flash<?= $f[1] === 'error' ? ' is-error' : '' ?>" role="status"><i class="fa-solid <?= $f[1] === 'error' ? 'fa-circle-exclamation' : 'fa-circle-check' ?>" aria-hidden="true"></i><?= $ftH($f[0]) ?></div><?php endif; ?>
 
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-
-    <title>Family Tree | PeopleLink</title>
-    <meta name="description"
-          content="View and manage your family connections on PeopleLink.">
-
-    <!-- Bootstrap Icons -->
-    <link rel="stylesheet"
-          href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
-</head>
-
-<body>
- 
- <?php  include 'header.php'; ?>  
-
-<main class="family-page">
-
-    <!-- Page Heading -->
-    <?php if ($ftFlash): ?><div style="max-width:1200px;margin:16px auto 0;padding:0 16px"><div style="background:#e9f8ee;color:#17663a;border:1px solid #b9e6c8;border-radius:12px;padding:12px 16px;font-weight:600"><i class="bi bi-check-circle"></i> <?= e($ftFlash) ?></div></div><?php endif; ?>
-    <section class="family-hero">
-        <div class="family-container">
-            <div class="family-hero-content">
-                <div class="family-hero-copy">
-                    <span class="family-eyebrow">
-                        <i class="bi bi-diagram-3"></i>
-                        FAMILY CONNECTIONS
-                    </span>
-
-                    <h1>Family Tree</h1>
-
-                    <p class="family-hero-subtitle">
-                        View and Build Your Family Connections
-                    </p>
-
-                    <p class="family-hero-description">
-                        Discover your family relationships in one place.
-                        View generations, explore family members, and add
-                        missing details to keep your family history connected.
-                    </p>
-
-                    <div class="family-hero-actions">
-                        <a href="view-family-tree.php<?= $q ?>"
-                           class="family-btn family-btn-primary">
-                            <i class="bi bi-diagram-3"></i>
-                            View Family Tree
-                        </a>
-
-                        <a href="../m-f-registration/family-profile.php<?= $q ?>"
-                           class="family-btn family-btn-outline">
-                            <i class="bi bi-person-plus"></i>
-                            Add / Update Family Details
-                        </a>
-                    </div>
-                </div>
-
-                <div class="family-hero-art" aria-hidden="true">
-                    <div class="family-art-circle circle-one"></div>
-                    <div class="family-art-circle circle-two"></div>
-
-                    <div class="family-art-icon">
-                        <i class="bi bi-people-fill"></i>
-                    </div>
-
-                    <div class="family-art-node node-top">
-                        <i class="bi bi-person-fill"></i>
-                    </div>
-
-                    <div class="family-art-node node-left">
-                        <i class="bi bi-person-fill"></i>
-                    </div>
-
-                    <div class="family-art-node node-right">
-                        <i class="bi bi-person-fill"></i>
-                    </div>
-
-                    <div class="family-art-node node-bottom">
-                        <i class="bi bi-person-fill"></i>
-                    </div>
-                </div>
-            </div>
+<main class="pft">
+<?php if ($ftStart):
+    $m = pl_my_member($mfUid, $mfCid) ?? [];
+    $sv = fn($k) => $ftH($old[$k] ?? ($m[$k] ?? ''));
+    $words = preg_split('/\s+/', trim((string)$mfUser['name'])); ?>
+    <section class="pft-start">
+        <div class="pft-start-head">
+            <h1><i class="fa-solid fa-leaf" aria-hidden="true"></i> Start your family tree</h1>
+            <p>Begin with yourself. Next you can add your parents, husband or wife, children, brothers, sisters and other relatives, each with a photo. Only you can see the tree until you share it.</p>
         </div>
+        <form method="post" action="family-tree.php" enctype="multipart/form-data" class="pft-form" data-photo-form>
+            <?= $ftCsrf ?><input type="hidden" name="action" value="family_tree_start">
+            <div class="pft-pick"><label class="pft-pic"><img alt="" hidden><span><i class="fa-solid fa-camera" aria-hidden="true"></i></span><input type="file" name="photo" accept="image/jpeg,image/png,image/webp"></label><div><b>Your photo</b><small>JPG, PNG or WEBP</small></div></div>
+            <div class="pft-grid">
+                <label>Full name <b>*</b><input name="full_name" required maxlength="120" value="<?= $ftH($old['full_name'] ?? $m['full_name'] ?? $mfUser['name']) ?>"></label>
+                <label>Family name / surname <b>*</b><input name="family_name" required maxlength="120" value="<?= $ftH($old['family_name'] ?? $fam['family_name'] ?? (count($words) > 1 ? end($words) : '')) ?>"></label>
+                <label>Gender <b>*</b><select name="gender" required><option value="">Choose</option><?php foreach (PL_GENDERS as $g): ?><option<?= ($old['gender'] ?? $m['gender'] ?? '') === $g ? ' selected' : '' ?>><?= $g ?></option><?php endforeach; ?></select></label>
+                <label>Date of birth<input type="date" name="dob" max="<?= date('Y-m-d') ?>" value="<?= $sv('dob') ?>"></label>
+                <label>Education<input name="education" maxlength="255" value="<?= $sv('education') ?>" placeholder="M.Tech"></label>
+                <label>Occupation<input name="occupation" maxlength="255" value="<?= $sv('occupation') ?>" placeholder="Software Engineer"></label>
+                <label>Company / work place<input name="work_place" maxlength="255" value="<?= $ftH($old['work_place'] ?? '') ?>" placeholder="Hyderabad"></label>
+                <label>Mobile number<input type="tel" name="phone" maxlength="16" value="<?= $ftH($old['phone'] ?? $m['phone'] ?? $mfUser['phone'] ?? '') ?>"></label>
+                <label>Native place<input name="native_place" maxlength="120" value="<?= $ftH($old['native_place'] ?? $fam['native_place'] ?? '') ?>"></label>
+                <label>City<input name="city" maxlength="120" value="<?= $ftH($old['city'] ?? $fam['city'] ?? $m['city'] ?? '') ?>"></label>
+                <label class="is-wide">Address<input name="address" maxlength="300" value="<?= $sv('address') ?>"></label>
+            </div>
+            <div class="pft-foot"><button class="pft-btn">Create my family tree</button></div>
+        </form>
+    </section>
+<?php else: $S = $B['summary']; ?>
+    <section class="pft-panel">
+        <div class="pft-fam">
+            <h1><?= $ftH($ftName) ?></h1>
+            <p><span><i class="fa-solid fa-users" aria-hidden="true"></i><?= $ftH($mfComm['name']) ?></span><?php if ($fam['native_place'] ?: $fam['city']): ?><span><i class="fa-solid fa-location-dot" aria-hidden="true"></i><?= $ftH($fam['native_place'] ?: $fam['city']) ?></span><?php endif; ?></p>
+        </div>
+        <?php if ($isOwner): ?>
+        <div class="pft-acts">
+            <button type="button" class="pft-btn" data-add=""><i class="fa-solid fa-plus" aria-hidden="true"></i>Add family member</button>
+            <button type="button" class="pft-btn is-line" data-open="pftFamily">Edit family details</button>
+        </div>
+        <?php $st = !$fam['tree_active'] ? ['is-no', 'fa-eye-slash', 'The admin has hidden this tree. Only you can see it.', null]
+            : ($public ? ['is-on', 'fa-users', 'Shared with ' . $mfComm['name'] . ' members.' . ($waiting ? ' ' . $waiting . ($waiting === 1 ? ' change is' : ' changes are') . ' waiting for approval.' : ''), ['family_tree_private', 'Make it private']]
+            : ($fam['tree_status'] === 'pending' ? ['is-wait', 'fa-clock', 'Waiting for the admin’s approval. Only you can see the tree now.', ['family_tree_private', 'Keep it private']]
+            : ($fam['tree_status'] === 'rejected' ? ['is-no', 'fa-circle-exclamation', 'The admin did not approve sharing this tree. Check the details and send it again.', ['family_tree_share', 'Send again']]
+            : ['', 'fa-lock', 'Only you can see this tree.', $S['total'] > 1 ? ['family_tree_share', 'Share with my community'] : null]))); ?>
+        <div class="pft-share <?= $st[0] ?>">
+            <p><i class="fa-solid <?= $st[1] ?>" aria-hidden="true"></i><?= $ftH($st[2]) ?></p>
+            <?php if ($st[3]): ?><form method="post" action="family-tree.php"><?= $ftCsrf ?><input type="hidden" name="action" value="<?= $st[3][0] ?>"><button<?= $st[3][0] === 'family_tree_share' ? ' data-confirm="Share this family tree with ' . $ftH($mfComm['name']) . ' members? They will see names, photos, education and work. Full dates of birth stay hidden."' : '' ?>><?= $st[3][1] ?></button></form><?php endif; ?>
+            <?php if ($public || $fam['tree_status'] === 'pending'): ?><a href="../m-f-registration/family-profile.php#familyPrivacyForm">Mobile and address privacy</a><?php endif; ?>
+        </div>
+        <?php elseif ($ftAdmin): ?><div class="pft-share"><p><i class="fa-solid fa-user-shield" aria-hidden="true"></i>Admin view. Family tree status: <?= $ftH(ft_status($fam)) ?>.</p></div><?php endif; ?>
     </section>
 
-    <!-- Main Content -->
-    <div class="family-container family-main">
+    <section class="pft-tree" id="pftTree" aria-label="Family tree">
+        <svg class="pft-svg" aria-hidden="true"></svg>
+        <h2 class="pft-title"><i class="fa-solid fa-leaf" aria-hidden="true"></i> <?= $isOwner ? 'My Family Tree' : 'Family Tree' ?> <i class="fa-solid fa-leaf is-flip" aria-hidden="true"></i></h2>
 
-        <!-- Family Summary -->
-        <section class="family-section">
-            <div class="family-section-heading">
-                <div>
-                    <span class="family-section-label">YOUR FAMILY</span>
-                    <h2>Family Summary</h2>
-                    <p>Essential details about your family profile.</p>
-                </div>
+        <?= $sides($T['great'], 'Great-grandparents') ?>
+        <?= $sides($T['grand'], 'Grandparents') ?>
+        <?php if ($S['ancestors'] === 0): ?><p class="pft-none">No ancestors recorded yet.<?php if ($isOwner): ?> <button type="button" data-add="Father">Add your ancestors</button> to see them here.<?php endif; ?></p><?php endif; ?>
+        <?php if ($T['parents'] || $T['uncles']['Father'] || $T['uncles']['Mother']): ?>
+        <div class="pft-row">
+            <?= $side($T['uncles']['Father'], 'is-left') ?>
+            <div class="pft-mid"><?php if ($T['parents']): ?><span class="pft-label">Parents</span><?= $couple($T['parents']) ?><?php endif; ?>
+                <?php if ($isOwner && count($T['parents']) === 1): $miss = $C[$T['parents'][0]]['relationship'] === 'Father' ? 'Mother' : 'Father'; ?><button type="button" class="pft-add" data-add="<?= $miss ?>"><i class="fa-solid fa-plus" aria-hidden="true"></i>Add <?= strtolower($miss) ?></button><?php endif; ?></div>
+            <?= $side($T['uncles']['Mother'], 'is-right') ?>
+        </div>
+        <?php endif; ?>
 
-                <a href="../m-f-registration/family-profile.php<?= $q ?>" class="family-text-link">
-                    Edit Details
-                    <i class="bi bi-arrow-right"></i>
-                </a>
+        <?php $half = (int)ceil(count($T['siblings']) / 2); ?>
+        <div class="pft-row is-main">
+            <?= $side(array_slice($T['siblings'], 0, $half), 'is-left') ?>
+            <div class="pft-mid">
+                <?php if ($T['head']): ?><span class="pft-pill" data-top="<?= $T['head'] ?>">Head of the family</span><?php endif; ?>
+                <div class="pft-couple is-stack"><?= implode($heart, array_map($card, array_merge($T['head'] ? [$T['head']] : [], $T['spouses']))) ?></div>
+                <?php if ($isOwner && !$T['spouses']): ?><button type="button" class="pft-add" data-add="Spouse"><i class="fa-solid fa-plus" aria-hidden="true"></i>Add <?= $spouseWord ?></button><?php endif; ?>
             </div>
-
-            <div class="family-summary-grid">
-
-                <article class="family-summary-card">
-                    <div class="summary-icon summary-blue">
-                        <i class="bi bi-people"></i>
-                    </div>
-                    <div>
-                        <span>Family Name / Surname</span>
-                        <h3><?= e($family['surname']) ?></h3>
-                    </div>
-                </article>
-
-                <article class="family-summary-card">
-                    <div class="summary-icon summary-green">
-                        <i class="bi bi-person-badge"></i>
-                    </div>
-                    <div>
-                        <span>Primary Member</span>
-                        <h3><?= e($family['primary_member']) ?></h3>
-                    </div>
-                </article>
-
-                <article class="family-summary-card">
-                    <div class="summary-icon summary-purple">
-                        <i class="bi bi-diagram-3"></i>
-                    </div>
-                    <div>
-                        <span>Community</span>
-                        <h3><?= e($family['community']) ?></h3>
-                    </div>
-                </article>
-
-                <article class="family-summary-card">
-                    <div class="summary-icon summary-orange">
-                        <i class="bi bi-geo-alt"></i>
-                    </div>
-                    <div>
-                        <span>Native Place</span>
-                        <h3><?= e($family['native_place']) ?></h3>
-                    </div>
-                </article>
-
-            </div>
-        </section>
-
-        <!-- Family Tree Preview -->
-        <section class="family-section">
-            <div class="family-section-heading">
-                <div>
-                    <span class="family-section-label">GENERATIONS</span>
-                    <h2>Family Tree Preview</h2>
-                    <p>Select a member to view their basic details.</p>
-                </div>
-
-                <a href="view-family-tree.php<?= $q ?>"
-                   class="family-text-link">
-                    View Full Tree
-                    <i class="bi bi-arrow-right"></i>
-                </a>
-            </div>
-
-            <div class="family-tree-card">
-
-                <div class="family-tree-topbar">
-                    <div class="family-tree-title">
-                        <div class="tree-title-icon">
-                            <i class="bi bi-diagram-3"></i>
-                        </div>
-                        <div>
-                            <h3><?= e($family['surname']) ?></h3>
-                            <p><?= (int) $family['total_members'] ?> family members</p>
-                        </div>
-                    </div>
-
-                    <span class="family-status status-<?= e($statusClass) ?>">
-                        <i class="bi bi-circle-fill"></i>
-                        <?= e($family['status']) ?>
-                    </span>
-                </div>
-
-                <div class="family-tree-preview">
-                    <?php $gi = 0; foreach ($gens as $g): ?>
-                    <?php if ($gi++): ?><div class="tree-connector"><span></span></div><?php endif; ?>
-                    <div class="tree-generation">
-                        <span class="generation-label"><?= e(strtoupper($g['label'])) ?></span>
-                        <div class="<?= count($g['people']) === 2 ? 'tree-couple' : 'tree-children' ?>">
-                            <?php foreach ($g['people'] as $pm): ?>
-                            <button type="button"
-                                    class="tree-member<?= $pm['head'] ? ' tree-member-featured' : '' ?>"
-                                    data-name="<?= e($pm['name']) ?>"
-                                    data-relationship="<?= e($pm['relationship']) ?>"
-                                    data-age="<?= $pm['age'] === null ? '' : (int)$pm['age'] ?>"
-                                    data-profession="<?= e($pm['profession'] ?: 'Not added') ?>"
-                                    data-city="<?= e($pm['city'] ?: 'Not added') ?>">
-                                <span class="tree-avatar <?= $pm['head'] ? 'avatar-featured' : e($ftAvatar[$pm['relationship']] ?? 'avatar-blue') ?>"><?= e($pm['initials']) ?></span>
-                                <strong><?= e($pm['name']) ?></strong>
-                                <small><?= e($pm['relationship']) ?></small>
-                                <?php if ($pm['head'] && $isOwner): ?><span class="tree-you-label">YOU</span><?php endif; ?>
-                            </button>
-                            <?php endforeach; ?>
-                        </div>
-                    </div>
-                    <?php endforeach; ?>
-
-                    <div class="tree-note">
-                        <i class="bi bi-info-circle"></i>
-                        <?= $gens ? 'Open the full tree to see every member and their details.' : 'No family members yet. Add your family members to build the tree.' ?>
-                    </div>
-                </div>
-            </div>
-        </section>
-
-        <!-- Quick Actions -->
-        <section class="family-section">
-            <div class="family-section-heading">
-                <div>
-                    <span class="family-section-label">MANAGE CONNECTIONS</span>
-                    <h2>Quick Actions</h2>
-                    <p>Keep your family information complete and up to date.</p>
-                </div>
-            </div>
-
-            <div class="family-actions-grid">
-
-                <a href="view-family-tree.php<?= $q ?>" class="family-action-card">
-                    <div class="action-icon action-blue">
-                        <i class="bi bi-diagram-3"></i>
-                    </div>
-                    <div class="action-card-content">
-                        <h3>View Full Tree</h3>
-                        <p>Explore family members across generations.</p>
-                    </div>
-                    <i class="bi bi-arrow-up-right action-arrow"></i>
-                </a>
-
-                <a href="../m-f-registration/member-family-registration.php#familyMembersContainer" class="family-action-card">
-                    <div class="action-icon action-green">
-                        <i class="bi bi-person-plus"></i>
-                    </div>
-                    <div class="action-card-content">
-                        <h3>Add Family Member</h3>
-                        <p>Connect another member to your family.</p>
-                    </div>
-                    <i class="bi bi-arrow-up-right action-arrow"></i>
-                </a>
-
-                <a href="family-tree-enquiry.php" class="family-action-card">
-                    <div class="action-icon action-orange">
-                        <i class="bi bi-clipboard-check"></i>
-                    </div>
-                    <div class="action-card-content">
-                        <h3>Submit Missing Details</h3>
-                        <p>Complete missing information for review.</p>
-                    </div>
-                    <i class="bi bi-arrow-up-right action-arrow"></i>
-                </a>
-
-            </div>
-        </section>
-
-        <!-- Family Members -->
-        <section class="family-section">
-            <div class="family-section-heading">
-                <div>
-                    <span class="family-section-label">YOUR CONNECTIONS</span>
-                    <h2>Family Members</h2>
-                    <p>View the members currently connected to your family.</p>
-                </div>
-
-                <a href="../m-f-registration/member-family-registration.php#familyMembersContainer"
-                   class="family-btn family-btn-small">
-                    <i class="bi bi-plus-lg"></i>
-                    Add Member
-                </a>
-            </div>
-
-            <div class="family-members-grid">
-                <?php foreach ($familyMembers as $member): ?>
-                    <article class="family-member-card">
-
-                        <div class="member-card-top">
-                            <span class="member-avatar">
-                                <?= e($member['initials']) ?>
-                            </span>
-
-                            <span class="relationship-badge">
-                                <?= e($member['relationship']) ?>
-                            </span>
-                        </div>
-
-                        <h3><?= e($member['name']) ?></h3>
-
-                        <div class="member-detail">
-                            <i class="bi bi-calendar3"></i>
-                            <span><?= $member['age'] === null ? 'Age not added' : (int) $member['age'] . ' years old' ?></span>
-                        </div>
-
-                        <div class="member-detail">
-                            <i class="bi bi-briefcase"></i>
-                            <span><?= e($member['profession'] ?: 'Profession not added') ?></span>
-                        </div>
-
-                        <div class="member-detail">
-                            <i class="bi bi-geo-alt"></i>
-                            <span><?= e($member['city'] ?: 'City not added') ?></span>
-                        </div>
-
-                        <button type="button"
-                                class="member-view-btn"
-                                data-name="<?= e($member['name']) ?>"
-                                data-relationship="<?= e($member['relationship']) ?>"
-                                data-age="<?= $member['age'] === null ? '' : (int) $member['age'] ?>"
-                                data-profession="<?= e($member['profession']) ?>"
-                                data-city="<?= e($member['city']) ?>">
-                            View Details
-                            <i class="bi bi-arrow-right"></i>
-                        </button>
-
-                    </article>
-                <?php endforeach; ?>
-            </div>
-
-            <div class="family-members-footer">
-                <span>
-                    Showing <?= count($familyMembers) ?> of
-                    <?= (int) $family['total_members'] ?> family members
-                </span>
-
-                <a href="view-family-tree.php<?= $q ?>" class="family-text-link">
-                    View All Members
-                    <i class="bi bi-arrow-right"></i>
-                </a>
-            </div>
-        </section>
-
-        <!-- Family Status and Privacy -->
-        <section class="family-bottom-grid">
-
-            <div class="family-status-card">
-                <div class="bottom-card-heading">
-                    <div class="bottom-card-icon status-icon">
-                        <i class="bi bi-clipboard-data"></i>
-                    </div>
-                    <div>
-                        <h2>Family Tree Status</h2>
-                        <p>Track the completeness of your family profile.</p>
-                    </div>
-                </div>
-
-                <div class="status-progress-heading">
-                    <span>Profile completion</span>
-                    <strong><?= $completion ?>%</strong>
-                </div>
-
-                <div class="status-progress">
-                    <span style="width:<?= $completion ?>%"></span>
-                </div>
-
-                <div class="status-message">
-                    <i class="bi bi-<?= $missingCount ? 'exclamation-circle' : 'check-circle' ?>"></i> <span><?= $missingCount ? $missingCount . ' member(s) have missing details (date of birth, gender or profession).' : 'All member details are complete.' ?> Tree status: <strong><?= e($family['status']) ?></strong></span>
-                </div>
-
-                <div class="status-legend">
-                    <span><i class="status-dot complete-dot"></i> Complete</span>
-                    <span><i class="status-dot incomplete-dot"></i> Incomplete</span>
-                    <span><i class="status-dot pending-dot"></i> Pending Verification</span>
-                </div>
-
-                <a href="family-tree-enquiry.php"
-                   class="family-btn family-btn-primary family-btn-status">
-                    Complete Missing Details
-                    <i class="bi bi-arrow-right"></i>
-                </a>
-            </div>
-
-            <div class="family-privacy-card">
-                <div class="bottom-card-heading">
-                    <div class="bottom-card-icon privacy-icon">
-                        <i class="bi bi-shield-lock"></i>
-                    </div>
-                    <div>
-                        <h2>Family Privacy</h2>
-                        <p>Your family information should remain under your control.</p>
-                    </div>
-                </div>
-
-                <div class="privacy-feature">
-                    <i class="bi bi-check-circle-fill"></i>
-                    <div>
-                        <strong>Privacy-based visibility</strong>
-                        <p>Visibility should follow your profile and community settings.</p>
-                    </div>
-                </div>
-
-                <div class="privacy-feature">
-                    <i class="bi bi-check-circle-fill"></i>
-                    <div>
-                        <strong>Respect member preferences</strong>
-                        <p>Only show details that the viewer is permitted to access.</p>
-                    </div>
-                </div>
-
-                <a href="../m-f-registration/family-profile.php#familyPrivacyForm" class="family-text-link">
-                    Review Privacy Settings
-                    <i class="bi bi-arrow-right"></i>
-                </a>
-            </div>
-
-        </section>
-
-    </div>
-</main>
-
-<!-- Member Details Modal -->
-<div class="family-modal" id="memberDetailsModal" aria-hidden="true">
-    <div class="family-modal-backdrop" data-close-modal></div>
-
-    <div class="family-modal-dialog"
-         role="dialog"
-         aria-modal="true"
-         aria-labelledby="modalMemberName">
-
-        <button type="button"
-                class="family-modal-close"
-                data-close-modal
-                aria-label="Close">
-            <i class="bi bi-x-lg"></i>
-        </button>
-
-        <div class="modal-member-avatar" id="modalInitials">FM</div>
-
-        <span class="family-section-label">FAMILY MEMBER</span>
-        <h2 id="modalMemberName">Member Name</h2>
-        <p class="modal-relationship" id="modalRelationship">Relationship</p>
-
-        <div class="modal-member-details">
-            <div>
-                <i class="bi bi-calendar3"></i>
-                <span>Age</span>
-                <strong id="modalAge">—</strong>
-            </div>
-            <div>
-                <i class="bi bi-briefcase"></i>
-                <span>Profession</span>
-                <strong id="modalProfession">—</strong>
-            </div>
-            <div>
-                <i class="bi bi-geo-alt"></i>
-                <span>Current City</span>
-                <strong id="modalCity">—</strong>
-            </div>
+            <?= $side(array_slice($T['siblings'], $half), 'is-right') ?>
         </div>
 
-        <a href="view-family-tree.php<?= $q ?>" class="family-btn family-btn-primary modal-full-tree">
-            Explore Family Tree
-            <i class="bi bi-arrow-right"></i>
-        </a>
-    </div>
-</div>
+        <?php if ($T['children'] || $isOwner): ?>
+        <div class="pft-down<?= $T['children'] ? '' : ' is-empty' ?>">
+            <?php if ($T['children']): ?><span class="pft-label">Children</span><div class="pft-children"><?= implode('', array_map($branch, $T['children'])) ?></div><?php endif; ?>
+            <?php if ($isOwner): ?><button type="button" class="pft-add" data-add="Son"><i class="fa-solid fa-plus" aria-hidden="true"></i>Add <?= $T['children'] ? 'another child' : 'a child' ?></button><?php endif; ?>
+        </div>
+        <?php endif; ?>
 
+        <?php foreach (['inlaws' => ucfirst($spouseWord) . '’s parents', 'others' => 'Other relatives'] as $k => $label): if (!$T[$k]) continue; ?>
+        <div class="pft-extra"><h3><?= $label ?></h3><div class="pft-children"><?= implode('', array_map($card, $T[$k])) ?></div></div>
+        <?php endforeach; ?>
 
- <?php include 'footer.php'; ?> 
+        <?php $kinds = array_unique(array_column($C, 'kind')); ?>
+        <ul class="pft-legend" aria-label="Legend"><li class="is-h">Legend</li>
+            <?php foreach (['elder' => 'Parents & grandparents', 'head' => 'Head', 'wife' => 'Wife', 'husband' => 'Husband', 'sibling' => 'Brother / sister', 'daughter' => 'Daughter', 'son' => 'Son', 'relative' => 'Other relative'] as $k => $l) if (in_array($k, $kinds, true)): ?><li><i class="dot k-<?= $k ?>"></i><?= $l ?></li><?php endif; ?>
+            <li><i class="fa-solid fa-heart" aria-hidden="true"></i>Married couple</li><li><i class="fa-solid fa-arrow-down" aria-hidden="true"></i>Parent to child</li></ul>
+    </section>
 
- 
+    <section class="pft-sum" aria-label="Family summary">
+        <h2>Family summary</h2>
+        <dl><?php foreach ([['fa-users', $S['total'], 'Total members', 'c1'], ['fa-person', $S['male'], 'Male members', 'c2'], ['fa-person-dress', $S['female'], 'Female members', 'c3'], ['fa-scroll', $S['ancestors'], 'Ancestors', 'c4']] as [$ic, $n, $l, $k]): ?>
+            <div><i class="fa-solid <?= $ic ?> <?= $k ?>" aria-hidden="true"></i><dd><?= $n ?></dd><dt><?= $l ?></dt></div><?php endforeach; ?></dl>
+    </section>
+
+    <dialog class="pft-dlg" id="pftView" aria-labelledby="pvName"><button type="button" class="pft-x" data-close aria-label="Close">×</button>
+        <div class="pv-pic"></div><p class="pv-rel"></p><h2 id="pvName"></h2><ul class="pv-rows"></ul>
+        <?php if ($isOwner): ?><div class="pv-more"></div><div class="pft-foot"><button type="button" class="pft-btn" id="pvEdit">Edit details</button>
+            <form method="post" action="family-tree.php" id="pvDel"><?= $ftCsrf ?><input type="hidden" name="action" value="family_member_remove"><input type="hidden" name="id"><button class="pft-btn is-red">Remove</button></form></div><?php endif; ?></dialog>
+
+    <?php if ($isOwner): ?>
+    <dialog class="pft-dlg is-form" id="pftForm" aria-labelledby="pfTitle"><button type="button" class="pft-x" data-close aria-label="Close">×</button>
+        <h2 id="pfTitle">Add family member</h2>
+        <form method="post" action="family-tree.php" enctype="multipart/form-data" class="pft-form" data-photo-form>
+            <?= $ftCsrf ?><input type="hidden" name="action" value="family_member_add"><input type="hidden" name="id">
+            <div class="pft-pick"><label class="pft-pic"><img alt="" hidden><span><i class="fa-solid fa-camera" aria-hidden="true"></i></span><input type="file" name="photo" accept="image/jpeg,image/png,image/webp"></label><div><b>Photo</b><small>JPG, PNG or WEBP</small><label class="pft-tick" id="pfNoPhoto" hidden><input type="checkbox" name="remove_photo" value="1">Remove this photo</label></div></div>
+            <div class="pft-grid">
+                <label id="pfRelBox">Relationship to <?= $ftH($C[$T['head']]['name']) ?> <b>*</b><select name="relationship" required><option value="">Choose</option>
+                    <?php foreach (PL_FT_GROUPS as $g => $list): ?><optgroup label="<?= $ftH($g) ?>"><?php foreach ($list as $r): ?><option value="<?= $ftH($r) ?>"><?= $ftH($r === 'Spouse' ? ucfirst($spouseWord) : ($r === 'Other' ? 'Other relative' : $r)) ?></option><?php endforeach; ?></optgroup><?php endforeach; ?></select></label>
+                <label id="pfConBox" hidden>Connected as<select name="connect"></select></label>
+                <label>Full name <b>*</b><input name="full_name" required maxlength="120"></label>
+                <label id="pfSexBox" hidden>Gender <b>*</b><select name="gender"><option value="">Choose</option><?php foreach (PL_GENDERS as $g): ?><option><?= $g ?></option><?php endforeach; ?></select></label>
+                <label>Date of birth<input type="date" name="dob" max="<?= date('Y-m-d') ?>"></label>
+                <label>Education<input name="education" maxlength="255" placeholder="B.Tech"></label>
+                <label>Occupation<input name="occupation" maxlength="255" placeholder="Student"></label>
+                <label>Company, college or place<input name="work_place" maxlength="255" placeholder="Hyderabad"></label>
+                <label>Mobile number<input type="tel" name="phone" maxlength="16"></label>
+                <label class="is-wide">Address<input name="address" maxlength="300"></label>
+                <?php $home = $C[$T['head']]['address'] ?: trim((string)$fam['address']); if ($home !== ''): ?><button type="button" class="pft-same is-wide" data-same="<?= $ftH($home) ?>">Use the family address</button><?php endif; ?>
+                <input type="hidden" name="life_status" value="Living"><label class="pft-tick is-wide" id="pfLate"><input type="checkbox" name="life_status" value="Deceased">This person has passed away</label>
+            </div>
+            <div class="pft-foot"><button class="pft-btn">Save</button><button type="button" class="pft-btn is-line" data-close>Cancel</button></div>
+        </form></dialog>
+
+    <dialog class="pft-dlg is-form" id="pftFamily" aria-labelledby="pfmTitle"><button type="button" class="pft-x" data-close aria-label="Close">×</button>
+        <h2 id="pfmTitle">Family details</h2>
+        <form method="post" action="family-tree.php" class="pft-form"><?= $ftCsrf ?><input type="hidden" name="action" value="family_save">
+            <div class="pft-grid"><?php foreach (['family_name' => ['Family name / surname', 1], 'native_place' => ['Native place', 0], 'city' => ['City', 0], 'state' => ['State', 0]] as $k => [$l, $req]): ?>
+                <label><?= $l ?><?= $req ? ' <b>*</b>' : '' ?><input name="<?= $k ?>" maxlength="120"<?= $req ? ' required' : '' ?> value="<?= $ftH($fam[$k]) ?>"></label><?php endforeach; ?>
+                <label class="is-wide">Address<input name="address" maxlength="300" value="<?= $ftH($fam['address']) ?>"></label></div>
+            <div class="pft-foot"><button class="pft-btn">Save</button><button type="button" class="pft-btn is-line" data-close>Cancel</button></div>
+        </form></dialog>
+    <?php endif; ?>
+
+    <script type="application/json" id="pftData"><?php
+        $con = []; if ($isOwner) foreach (array_keys(PL_FT_RELS) as $r) if ($o = pl_ft_connections($r, $B['rows'])) $con[$r] = $o;
+        echo json_encode(['people' => (object)$C, 'connect' => (object)$con, 'sex' => array_map(fn($r) => $r[1], PL_FT_RELS), 'old' => $old], JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP); ?></script>
+<?php endif; ?>
+</main>
+<script src="tree.js?v=1" defer></script>
+<?php include 'footer.php'; ?>
