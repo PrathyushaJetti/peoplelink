@@ -18,32 +18,41 @@ if ($mrCat !== '' && !ctype_digit($mrCat)) { // a category name from the home pa
     foreach ($mrTop as $id => $n) if (strcasecmp($n, $mrCat) === 0 || pl_slugify($n) === pl_slugify($mrCat) || stripos($n, $mrCat) === 0) { $mrCat = (string)$id; break; }
 }
 if ($mrCat !== '' && isset($mrTop[(int)$mrCat])) $_GET['category'] = $mrCat; else { unset($_GET['category']); $mrCat = ''; }
-foreach ($mrCats as $c) if (!empty($c['parent_id']) && isset($mrTop[(int)$c['parent_id']]) && ($mrCat === '' || (int)$c['parent_id'] === (int)$mrCat)) $mrSubs[(int)$c['id']] = ($mrCat === '' ? $mrTop[(int)$c['parent_id']] . ' › ' : '') . $c['name'];
+foreach ($mrCats as $c) if ($mrCat === '' || (int)$c['id'] === (int)$mrCat) foreach ($c['subcategories'] as $s) $mrSubs[(int)$s['id']] = ($mrCat === '' ? $c['name'] . ' › ' : '') . $s['name'];
 if ($g('subcategory') !== '' && !isset($mrSubs[(int)$g('subcategory')])) unset($_GET['subcategory']);
+// the fields of the chosen category (Cars: brand, fuel ...), set in Admin > Marketplace > Category Fields
+$mrMore = pl_flt_mp_category((int)$mrCat, (int)$g('subcategory')); $mrOwn = [];
+foreach (pl_mp_fields((int)$mrCat, (int)$g('subcategory')) as $x) if (isset($mrMore['x_' . $x['key']])) $mrOwn['x_' . $x['key']] = $x['type'] === 'number' ? [$x['label'], 'range', [0, null]] : ($x['options'] ? [$x['label'], 'checks', $x['options']] : [$x['label'], 'text', 'off', 'Any']);
 $mrGroups = [
     ['title' => 'Listing', 'icon' => 'fa-layer-group', 'fields' => [
-        'category' => ['Category', 'select', $mrTop],
+        'category' => ['Category', 'select', $mrTop, '', 'reload'],
         'subcategory' => ['Sub-category', 'select', $mrSubs],
-        'listing_type' => ['Listing type', 'checks', ['Sell', 'Rent', 'Lease', 'Service', 'Wanted']],
-        'item_condition' => ['Condition', 'checks', ['New', 'Like new', 'Used', 'Not applicable']],
+        'listing_type' => ['Listing type', 'checks', array_values(pl_opts(pl_entity('mp_listing')['fields']['listing_type']))],
+        'item_condition' => ['Condition', 'checks', array_values(pl_opts(pl_entity('mp_listing')['fields']['item_condition']))],
+        'community' => ['Seller\'s community', 'text', 'community', 'Any community'],
+        'with_photo',
     ]],
+    ['title' => ($mrTop[(int)$mrCat] ?? '') . ' details', 'icon' => 'fa-list-check', 'fields' => $mrOwn, 'open' => 1],
     ['title' => 'Price', 'icon' => 'fa-indian-rupee-sign', 'fields' => ['price', 'negotiable']],
-    ['title' => 'Location', 'icon' => 'fa-location-dot', 'fields' => ['state', 'city', 'area', 'pincode']],
+    ['title' => 'Location', 'icon' => 'fa-location-dot', 'fields' => ['state', 'district', 'mandal', 'village', 'city', 'area', 'pincode']],
     ['title' => 'Posted', 'icon' => 'fa-calendar-days', 'fields' => [
         'posted_within' => ['Posted within', 'select', ['today' => 'Today', '3days' => 'Last 3 days', '7days' => 'Last 7 days', '30days' => 'Last 30 days']],
         'registered' => ['Posted between', 'date'],
     ]],
 ];
+if (!$mrOwn) unset($mrGroups[1]);
+$mrGroups = array_values($mrGroups);
 $mrQ = $g('keyword');
 $mrPosted = ['today' => 1, '3days' => 3, '7days' => 7, '30days' => 30][$g('posted_within')] ?? 0;
 $mrSort = ['recent' => 'recent', 'price_low' => 'price_asc', 'price_high' => 'price_desc'][$g('sort')] ?? '';
 $mrPage = max(1, (int)$g('page'));
 $mrFilters = array_filter(['q' => $mrQ, 'category' => $g('category'), 'subcategory' => $g('subcategory'), 'sort' => $mrSort], fn($v) => $v !== '');
 $mrArgs = [];
-$mrExtra = preg_replace('/^ AND /', '', pl_flt_sql(pl_flt_marketplace(), $_GET, $mrArgs));
+$mrExtra = preg_replace('/^ AND /', '', pl_flt_sql(pl_flt_marketplace() + $mrMore, $_GET, $mrArgs));
 if ($mrPosted) { $mrExtra = ($mrExtra ? "$mrExtra AND " : '') . 't.created_at >= NOW() - INTERVAL ? DAY'; $mrArgs[] = $mrPosted; }
 $E = pl_entity('mp_listing');
 $mrRes = pl_ent_list($E, $webCid, $mrFilters, $webUid, $mrPage, 24, $mrExtra ?: null, $mrArgs);
+plf_count_reply((int)$mrRes['total']);
 $mrItems = array_map('web_mp_card', $mrRes['items']);
 $mrTotal = (int)$mrRes['total'];
 $mrKeep = ['keyword', 'sort'];
@@ -60,6 +69,8 @@ include 'header.php'; ?>
 .pl-mr-layout { display: grid; grid-template-columns: 310px minmax(0, 1fr); gap: 24px; align-items: start; }
 .pl-mr-layout .pl-mr-listings-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .pl-mr-main { min-width: 0; }
+.pl-mr-hero .pl-mr-breadcrumb a { color: #fff; }
+.pl-mr-seller .pl-mr-avatar { display: grid; }
 .pl-mr-category-list a.pl-mr-category { text-decoration: none; }
 .pl-mr-no-results[hidden] { display: none !important; }
 @media (max-width: 1200px) { .pl-mr-layout .pl-mr-listings-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

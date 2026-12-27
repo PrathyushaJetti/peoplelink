@@ -17,7 +17,7 @@ include 'header.php'; ?>
       <h1>Events &amp; Advertisements</h1>
       <p>Discover community gatherings, local activities, business promotions and opportunities around you.</p>
       <div class="pl-events-hero__actions">
-        <a class="pl-btn pl-btn--light" href="events-ads-search.php"><i class="fa-solid fa-magnifying-glass"></i> Explore Listings</a>
+        <a class="pl-btn pl-btn--light" href="events-ads-listings.php"><i class="fa-solid fa-magnifying-glass"></i> Explore Listings</a>
         <a class="pl-btn pl-btn--outline" href="post-event-ad.php"><i class="fa-solid fa-plus"></i> Post an Event or Ad</a>
       </div>
       <div class="pl-events-hero__stats">
@@ -52,7 +52,7 @@ include 'header.php'; ?>
   <section class="pl-events-section">
     <div class="pl-section-heading">
       <div><span class="pl-section-kicker">EXPLORE BY TYPE</span><h2>Browse the community board</h2><p>Choose a listing type to find what matters to you.</p></div>
-      <a class="pl-text-link" href="events-ads-search.php">View all listings <i class="fa-solid fa-arrow-right"></i></a>
+      <a class="pl-text-link" href="events-ads-listings.php">View all listings <i class="fa-solid fa-arrow-right"></i></a>
     </div>
     <div class="pl-events-type-grid">
       <a class="pl-type-card pl-type-card--blue" href="events-ads-listings.php?type=event"><span class="pl-type-card__icon"><i class="fa-solid fa-calendar-day"></i></span><span><strong>Community Events</strong><small>Gatherings, celebrations and meetups</small></span><i class="fa-solid fa-arrow-up-right-from-square pl-type-card__arrow"></i></a>
@@ -125,7 +125,7 @@ include 'header.php'; ?>
 
   <section class="pl-events-bottom-cta">
     <div><h2>Your community. Your opportunities.</h2><p>Discover what's happening and stay connected with PeopleLink.</p></div>
-    <div class="pl-events-bottom-cta__actions"><a class="pl-btn pl-btn--light" href="events-ads-search.php">Browse listings</a><a class="pl-btn pl-btn--outline" href="my-events-ads.php">Manage my listings</a></div>
+    <div class="pl-events-bottom-cta__actions"><a class="pl-btn pl-btn--light" href="events-ads-listings.php">Browse listings</a><a class="pl-btn pl-btn--outline" href="my-events-ads.php">Manage my listings</a></div>
   </section>
 </main>
 

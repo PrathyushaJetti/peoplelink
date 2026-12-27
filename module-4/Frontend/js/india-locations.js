@@ -8,7 +8,7 @@ window.PL_INDIA = {
     "Andaman and Nicobar Islands", "Chandigarh", "Dadra and Nagar Haveli and Daman and Diu", "Delhi", "Jammu and Kashmir", "Ladakh", "Lakshadweep", "Puducherry"],
   districts: {
     "Andhra Pradesh": ["Alluri Sitharama Raju", "Anakapalli", "Anantapur", "Annamayya", "Bapatla", "Chittoor", "Dr. B.R. Ambedkar Konaseema", "East Godavari",
-      "Eluru", "Guntur", "Kakinada", "Krishna", "Kurnool", "Nandyal", "NTR", "Palnadu", "Parvathipuram Manyam", "Prakasam", "Sri Potti Sriramulu Nellore",
+      "Eluru", "Guntur", "Kakinada", "Krishna", "Kurnool", "Markapuram", "Nandyal", "NTR", "Palnadu", "Parvathipuram Manyam", "Polavaram", "Prakasam", "Sri Potti Sriramulu Nellore",
       "Sri Sathya Sai", "Srikakulam", "Tirupati", "Visakhapatnam", "Vizianagaram", "West Godavari", "YSR Kadapa"],
     "Telangana": ["Adilabad", "Bhadradri Kothagudem", "Hanumakonda", "Hyderabad", "Jagtial", "Jangaon", "Jayashankar Bhupalpally", "Jogulamba Gadwal",
       "Kamareddy", "Karimnagar", "Khammam", "Kumuram Bheem Asifabad", "Mahabubabad", "Mahabubnagar", "Mancherial", "Medak", "Medchal-Malkajgiri", "Mulugu",
@@ -26,7 +26,7 @@ window.PL_INDIA = {
     "Visakhapatnam": ["Visakhapatnam", "Bheemunipatnam"], "Guntur": ["Guntur", "Tenali", "Mangalagiri"], "Krishna": ["Machilipatnam", "Gudivada"],
     "NTR": ["Vijayawada", "Nandigama", "Jaggayyapeta"], "Tirupati": ["Tirupati", "Srikalahasti", "Gudur"], "Chittoor": ["Chittoor", "Kuppam", "Palamaner"],
     "East Godavari": ["Rajamahendravaram", "Kovvur"], "West Godavari": ["Bhimavaram", "Tadepalligudem", "Narsapuram"], "Eluru": ["Eluru", "Jangareddygudem"],
-    "Kakinada": ["Kakinada", "Peddapuram", "Pithapuram"], "Sri Potti Sriramulu Nellore": ["Nellore", "Kavali"], "Prakasam": ["Ongole", "Markapur", "Chirala"],
+    "Kakinada": ["Kakinada", "Peddapuram", "Pithapuram"], "Sri Potti Sriramulu Nellore": ["Nellore", "Kavali"], "Prakasam": ["Ongole", "Chirala"], "Markapuram": ["Markapur", "Giddalur", "Kanigiri"], "Polavaram": ["Rampachodavaram"],
     "Kurnool": ["Kurnool", "Adoni", "Yemmiganur"], "Anantapur": ["Anantapur", "Guntakal", "Tadipatri"], "YSR Kadapa": ["Kadapa", "Proddatur", "Pulivendula"],
     "Srikakulam": ["Srikakulam", "Palasa", "Tekkali"], "Vizianagaram": ["Vizianagaram", "Bobbili"], "Nandyal": ["Nandyal", "Allagadda"], "Palnadu": ["Narasaraopet", "Sattenapalli"],
     "Bapatla": ["Bapatla", "Repalle"], "Annamayya": ["Rayachoti", "Madanapalle"], "Sri Sathya Sai": ["Puttaparthi", "Hindupur", "Dharmavaram"]

@@ -28,9 +28,7 @@ $R = '<span class="req">*</span>';
 $heights = []; for ($i = 54; $i <= 84; $i++) $heights[] = intdiv($i, 12) . "' " . ($i % 12) . '"';
 $dobMax = date('Y-m-d', strtotime('-' . MAT_MIN_AGE . ' years'));
 $dobMin = date('Y-m-d', strtotime('-' . MAT_MAX_AGE . ' years'));
-$stars = ['Ashwini', 'Bharani', 'Krittika', 'Rohini', 'Mrigashira', 'Ardra', 'Punarvasu', 'Pushya', 'Ashlesha', 'Magha', 'Purva Phalguni (Pubba)', 'Uttara Phalguni (Uttara)', 'Hasta', 'Chitra', 'Swati',
-    'Vishakha', 'Anuradha', 'Jyeshtha', 'Mula', 'Purva Ashadha', 'Uttara Ashadha', 'Shravana', 'Dhanishta', 'Shatabhisha', 'Purva Bhadrapada', 'Uttara Bhadrapada', 'Revati'];
-$raasis = ['Mesha (Aries)', 'Vrishabha (Taurus)', 'Mithuna (Gemini)', 'Karkataka (Cancer)', 'Simha (Leo)', 'Kanya (Virgo)', 'Tula (Libra)', 'Vrischika (Scorpio)', 'Dhanus (Sagittarius)', 'Makara (Capricorn)', 'Kumbha (Aquarius)', 'Meena (Pisces)'];
+['star' => $stars, 'raasi' => $raasis] = pl_mat_choices();
 $pageTitle = $edit ? 'Edit profile' : 'Create profile'; $active = 'me'; $scripts = ['india-locations.js', 'profile-form.js'];
 include __DIR__ . '/../components/header.php';
 ?>

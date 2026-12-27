@@ -3,6 +3,9 @@
 require_once dirname(__DIR__) . '/_web.php';
 require_once dirname(__DIR__) . '/_filters.php'; // Advanced filters
 
+if (isset($_GET['job_title']) && !isset($_GET['designation'])) $_GET['designation'] = $_GET['job_title']; // links of the older search form
+if (isset($_GET['visibility']) && !isset($_GET['scope'])) $_GET['scope'] = $_GET['visibility'];
+unset($_GET['job_title'], $_GET['visibility']);
 $keyword = trim($_GET['keyword'] ?? '');
 $location = trim($_GET['location'] ?? '');
 $jobType = trim($_GET['job_type'] ?? '');
@@ -29,11 +32,13 @@ $jbGroups = [
         'employment_type' => ['Employment type', 'checks', pl_entity('job')['fields']['employment_type']['opts'] ?? PL_JOB_EMPLOYMENT],
         'work_mode' => ['Work mode', 'checks', ['On-site', 'Remote', 'Hybrid']],
         'experience' => ['Experience', 'checks', PL_JOB_EXPERIENCE],
+        'joining',
+        'community' => ['Posted by community', 'text', 'community', 'Any community'],
     ]],
     ['title' => 'Company & Role', 'icon' => 'fa-building', 'fields' => [
-        'company', 'designation' => ['Job title / Designation', 'text', 'designation', 'e.g. Accountant'], 'industry', 'qualification', 'specialization' => ['Skills / Specialization', 'text', 'specialization', 'e.g. Java, Nursing'],
+        'company', 'designation' => ['Job title / Designation', 'text', 'designation', 'e.g. Accountant'], 'industry', 'education_level', 'qualification', 'specialization' => ['Skills / Specialization', 'text', 'specialization', 'e.g. Java, Nursing'],
     ]],
-    ['title' => 'Location', 'icon' => 'fa-location-dot', 'fields' => ['country', 'state', 'district', 'city', 'area']],
+    ['title' => 'Location', 'icon' => 'fa-location-dot', 'fields' => ['country', 'state', 'district', 'mandal', 'village', 'city', 'area']],
     ['title' => 'Salary & Dates', 'icon' => 'fa-indian-rupee-sign', 'fields' => [
         'salary' => ['Monthly salary (₹)', 'range', [0, null]],
         'posted_within' => ['Posted within', 'select', ['1' => 'Last 24 hours', '3' => 'Last 3 days', '7' => 'Last 7 days', '30' => 'Last 30 days']],
@@ -49,6 +54,7 @@ $jbExtra = preg_replace('/^ AND /', '', pl_flt_sql(pl_flt_jobs(), $_GET, $jbArgs
 $jbPage = max(1, (int)($_GET['page'] ?? 1));
 $_REQUEST['per'] = 20; $_REQUEST['page'] = $jbPage;
 $result = pl_jobs_list(web_ctx(), $filters, $jbExtra, $jbArgs);
+plf_count_reply((int)$result['total']);
 $filteredJobs = array_map('web_job_card', $result['items']);
 
 function moneyRange($min, $max) {

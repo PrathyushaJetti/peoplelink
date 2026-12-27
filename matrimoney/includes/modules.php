@@ -912,8 +912,11 @@ function pl_ent_where(array $E, int $cid, array &$a, string $t = 't'): string {
 
 function pl_ent_filters(array $E, array $f, array &$a, string $t = 't'): string {
     $w = [];
+    $spec = pl_flt_for($E['key']); // the module's advanced filters (filters.php), same on the website and in the app
+    if ($E['key'] === 'mp_listing' && preg_grep('/^x_/', array_keys($f)) && is_scalar($c = $f['category'] ?? $f['category_id'] ?? '')) // fields of one category
+        $spec += pl_flt_mp_category(ctype_digit((string)$c) ? (int)$c : (int)scalar("SELECT id FROM categories WHERE module='marketplace' AND (slug=? OR LOWER(name)=LOWER(?)) LIMIT 1", [pl_slugify((string)$c), $c]), (int)($f['subcategory'] ?? 0));
     foreach ($E['fields'] as $col => $d) {
-        if (empty($d['filter'])) continue;
+        if (empty($d['filter']) || isset($spec[$col])) continue;
         $v = $f[$col] ?? null;
         if ($d['type'] === 'category' && $v === null) $v = $f['category'] ?? null;
         if ($d['type'] === 'subcategory' && $v === null) $v = $f['subcategory'] ?? null;
@@ -934,9 +937,9 @@ function pl_ent_filters(array $E, array $f, array &$a, string $t = 't'): string 
         } elseif (in_array($d['type'], ['select', 'int', 'bool', 'date'], true)) { $w[] = "$t.$col=?"; $a[] = $v; }
         else { $w[] = "$t.$col LIKE ?"; $a[] = "%$v%"; }
     }
-    $q = trim((string)($f['q'] ?? $f['keyword'] ?? $f['search'] ?? ''));
+    $q = is_scalar($q = $f['q'] ?? $f['keyword'] ?? $f['search'] ?? '') ? trim((string)$q) : '';
     if ($q !== '' && $E['search']) { $w[] = '(' . implode(' OR ', array_map(fn($c) => "$t.$c LIKE ?", $E['search'])) . ')'; foreach ($E['search'] as $_) $a[] = "%$q%"; }
-    return $w ? ' AND ' . implode(' AND ', $w) : '';
+    return ($w ? ' AND ' . implode(' AND ', $w) : '') . pl_flt_sql($spec, $f, $a);
 }
 
 function pl_ent_covers(array $E, array $ids): array {
@@ -995,9 +998,9 @@ function pl_ent_list(array $E, int $cid, array $f, ?int $uid, int $page = 1, int
     if (isset($E['fields']['name'])) $sorts['name'] = 't.name ASC';
     $default = $E['ordered'] ? 't.sort_order ASC, t.id ASC' : (($E['featured'] ? 't.is_featured DESC, ' : '') . ($E['public_order'] ?? 't.id DESC'));
     // most relevant: keyword found in the title first, then the usual order
-    $kw = trim((string)($f['q'] ?? $f['keyword'] ?? $f['search'] ?? ''));
+    $kw = is_scalar($kw = $f['q'] ?? $f['keyword'] ?? $f['search'] ?? '') ? trim((string)$kw) : '';
     $sorts['relevant'] = $kw !== '' ? "(t.{$E['title']} LIKE " . db()->quote('%' . $kw . '%') . ") DESC, $default" : $default;
-    $order = $sorts[$f['sort'] ?? ''] ?? $default;
+    $order = $sorts[is_string($f['sort'] ?? null) ? $f['sort'] : ''] ?? $default;
     $per = max(1, min(50, $per)); $page = max(1, $page);
     $total = scalar("SELECT COUNT(*) FROM {$E['table']} t WHERE $w", $a);
     $list = rows("SELECT t.* FROM {$E['table']} t WHERE $w ORDER BY $order LIMIT $per OFFSET " . (($page - 1) * $per), $a);

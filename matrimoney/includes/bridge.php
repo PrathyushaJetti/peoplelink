@@ -350,7 +350,7 @@ function pl_search(int $cid, array $f = [], int $page = 1, int $per = 12, ?int $
     // Shaadi-style filters (all optional; older clients that send single values are unaffected)
     $clean = fn($v) => array_values(array_filter(array_map(fn($x) => trim((string)$x), (array)$v), fn($x) => $x !== '' && strtolower($x) !== 'any'));
     $in = fn(array $v) => implode(',', array_fill(0, count($v), '?'));
-    foreach (['marital_status', 'education', 'mother_tongue', 'state', 'city', 'profession'] as $k) { // several ticked choices: column IN (...)
+    foreach (['marital_status', 'education', 'mother_tongue', 'profession'] as $k) { // several ticked choices: column IN (...)
         if (!is_array($f[$k] ?? null) && !($k === 'mother_tongue' && trim((string)($f[$k] ?? '')) !== '')) continue;
         $vals = $clean($f[$k]); unset($f[$k]);
         if ($vals) { $w .= " AND TRIM(p.$k) IN (" . $in($vals) . ')'; array_push($a, ...$vals); }
@@ -360,11 +360,13 @@ function pl_search(int $cid, array $f = [], int $page = 1, int $per = 12, ?int $
         if ($vals) { $w .= " AND (CASE WHEN JSON_VALID(p.details) THEN JSON_UNQUOTE(JSON_EXTRACT(p.details, '$.$k')) END) IN (" . $in($vals) . ')'; array_push($a, ...$vals); }
     }
     if (!empty($f['with_photo'])) $w .= " AND EXISTS (SELECT 1 FROM matrimony_photos ph2 WHERE ph2.profile_id=p.id AND ph2.status='approved')";
-    if (in_array((int)($f['joined'] ?? 0), [1, 7, 30], true)) { $w .= ' AND p.created_at >= (NOW() - INTERVAL ? DAY)'; $a[] = (int)$f['joined']; }
+    $joined = trim(is_scalar($f['joined'] ?? null) ? (string)$f['joined'] : '');
+    $days = ['today' => 1, 'in the last week' => 7, 'in the last month' => 30][strtolower($joined)] ?? (int)$joined;
+    if (in_array($days, [1, 7, 30], true)) { $w .= ' AND p.created_at >= (NOW() - INTERVAL ? DAY)'; $a[] = $days; }
     $inches = "(CAST(TRIM(SUBSTRING_INDEX(p.height, '''', 1)) AS UNSIGNED) * 12 + CAST(TRIM(REPLACE(SUBSTRING_INDEX(p.height, '''', -1), '\"', '')) AS UNSIGNED))";
     if (($h = (int)($f['min_height_in'] ?? 0)) > 0) { $w .= " AND p.height LIKE '%''%' AND $inches >= ?"; $a[] = $h; }
     if (($h = (int)($f['max_height_in'] ?? 0)) > 0) { $w .= " AND p.height LIKE '%''%' AND $inches <= ?"; $a[] = $h; }
-    foreach (['marital_status', 'education', 'profession', 'country', 'state', 'district', 'city'] as $k) {
+    foreach (['marital_status', 'education', 'profession'] as $k) {
         $v = trim((string)($f[$k] ?? ''));
         if ($v === '' || strtolower($v) === 'any') continue;
         // marital status is a fixed list of choices, so it is always exact
@@ -373,7 +375,7 @@ function pl_search(int $cid, array $f = [], int $page = 1, int $per = 12, ?int $
     }
     $q = trim((string)($f['q'] ?? $f['keyword'] ?? $f['profile_id'] ?? ''));
     if ($q !== '') { $w .= ' AND (p.full_name LIKE ? OR p.profile_code LIKE ?)'; array_push($a, "%$q%", "%$q%"); }
-    // Surname, sub-caste, gothram, mandal, village, degree, specialization, designation, company, industry, job type, registration date
+    // Country > State > District > Mandal > Village, city, surname, sub-caste, gothram, degree, specialization, designation, company, industry, job type, registration date
     $w .= pl_flt_sql(pl_flt_matrimony(), $f, $a);
     if ($viewerUid) { $w .= ' AND (p.user_id IS NULL OR p.user_id<>?) AND p.id NOT IN (SELECT profile_id FROM matrimony_blocks WHERE user_id=?)'; array_push($a, $viewerUid, $viewerUid); }
     $order = ['recent' => 'p.id DESC', 'age-asc' => 'p.age ASC', 'age-desc' => 'p.age DESC', 'location' => 'p.city ASC', 'education' => 'p.education ASC', 'profession' => 'p.profession ASC'][$f['sort'] ?? 'recent'] ?? 'p.id DESC';
@@ -661,6 +663,7 @@ require_once __DIR__ . '/registration_fee.php';
 require_once __DIR__ . '/reports.php';
 require_once __DIR__ . '/master_data.php';
 require_once __DIR__ . '/filters.php'; // Advanced filters shared by every search
+require_once __DIR__ . '/places.php'; // State > District > Mandal > Village behind every location filter
 require_once __DIR__ . '/mat_email.php'; // Automatic matrimony emails + delivery log
 require_once __DIR__ . '/integrations.php';
 require_once __DIR__ . '/admin_access.php';

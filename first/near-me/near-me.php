@@ -7,6 +7,16 @@ $nmDef = max(1, (int)pl_setting('near_me_default_radius')); $nmMax = max($nmDef,
 $nmPick = array_filter(explode(',', (string)pl_setting('near_me_categories')));
 $nmCats = array_values(array_filter(pl_categories('directory'), fn($c) => !$c['parent_id'] && (!$nmPick || in_array((string)$c['id'], $nmPick, true))));
 $nmRadii = array_values(array_unique(array_filter(array_merge([1, 2, 5, 10, 25, 50, 100], [$nmDef, $nmMax]), fn($k) => $k <= $nmMax))); sort($nmRadii);
+// More filters (first/_filters.php). Category, who, distance and the place to search around are in the search box above it.
+require_once dirname(__DIR__) . '/_filters.php';
+$nmGroups = [
+    ['title' => 'Listing', 'icon' => 'fa-layer-group', 'fields' => ['services', 'industry',
+        'business_type' => ['Business type', 'text', 'off', 'e.g. Retail, Manufacturer'],
+        'verified' => ['Only verified listings', 'flag'], 'with_photo' => plf_def('with_photo')]],
+    ['title' => 'Location', 'icon' => 'fa-location-dot', 'fields' => ['state', 'district', 'mandal', 'village', 'city']],
+    ['title' => 'Education & Experience', 'icon' => 'fa-graduation-cap', 'fields' => ['education_level', 'qualification', 'specialization', 'occupation', 'designation', 'company' => ['Company / Business name', 'text', 'company', 'Any company'], 'experience']],
+    ['title' => 'Added', 'icon' => 'fa-calendar-days', 'fields' => ['registered' => ['Added between', 'date']]],
+];
 include 'header.php';
 ?>
 <?php $plFreeWhat = 'Near Me'; include dirname(__DIR__) . '/_free_note.php'; ?>
@@ -159,11 +169,13 @@ include 'header.php';
                 </div>
             </div>
 
+            <div class="plf-only-small"><?= plf_toggle($nmGroups) ?></div>
+            <div class="plf-layout">
+            <div><?= plf_panel($nmGroups, ['action' => 'near-me.php', 'noun' => 'listings', 'title' => 'Filter Listings', 'js' => true, 'community_id' => $webCid]) ?></div>
+            <div class="plf-results">
+            <div id="nmFilters" hidden></div>
             <!-- Live listings: filled by near-me-live.js from the nearme_list API -->
-            <div class="near-listing-grid" id="listingGrid">
-
-
-            </div>
+            <div class="near-listing-grid" id="listingGrid"></div>
 
             <!-- Map view -->
             <div class="near-map-panel" id="mapPanel" hidden>
@@ -180,6 +192,8 @@ include 'header.php';
                 <button type="button" class="near-btn near-btn-primary" id="resetSearch">
                     <i class="bi bi-arrow-counterclockwise"></i> Clear Filters
                 </button>
+            </div>
+            </div>
             </div>
 
         </section>
@@ -229,7 +243,7 @@ include 'header.php';
 <script>window.NM=<?= json_encode(['enabled' => $nmOn, 'city' => (string)($webUser['city'] ?? ''), 'radius' => $nmDef, 'max' => $nmMax], JSON_HEX_TAG | JSON_HEX_AMP) ?>;</script>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin="" defer></script>
-<script src="near-me-live.js?v=5"></script>
+<script src="near-me-live.js?v=6"></script>
 <?php
  include 'footer.php';
 ?>

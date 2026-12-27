@@ -14,7 +14,7 @@
     qualification: "qualification", education: "qualification", education_detail: "qualification", primary_education: "qualification",
     occupation: "occupation", profession: "occupation", primary_occupation: "occupation", designation: "designation", company: "company", company_name: "company",
     country: "country", address_country: "country", specialization: "specialization", specialisation: "specialization", industry: "industry" };
-  var PARENT = { district: "state", mandal: "district", village: "mandal" };
+  var PLACES = ["state", "district", "mandal"], LEVEL = { district: 1, city: 2, mandal: 2, village: 3 };
   var cache = {};
 
   function fieldOf(el) {
@@ -23,20 +23,31 @@
     return ALIAS[m ? m[1] : n] || null;
   }
   function scope(el) { return el.form || el.closest("form, section, .modal, body"); }
-  function parentValue(el, field) {
-    var pf = PARENT[field]; if (!pf) return "";
-    var found = Array.prototype.find.call(scope(el).querySelectorAll("input, select"), function (x) { return x !== el && fieldOf(x) === pf && !x.disabled; });
-    return found ? String(found.value || "").trim() : "";
+  /* the levels above a place that are filled in: "&state=Telangana&district=Khammam|Nalgonda" (filters take several values) */
+  function above(el, field) {
+    var out = "", all = Array.prototype.slice.call(scope(el).querySelectorAll("input, select")), many = !!el.closest("[data-plf-tags]");
+    PLACES.slice(0, LEVEL[field] || 0).forEach(function (lv) {
+      var hits = all.filter(function (x) { return x !== el && !x.disabled && fieldOf(x) === lv; });
+      if (!many) hits = hits.slice(0, 1);
+      var vals = hits.map(function (x) { return String(x.value || "").trim(); }).filter(Boolean);
+      if (vals.length) out += "&" + lv + "=" + encodeURIComponent(vals.join("|"));
+    });
+    return out;
+  }
+  /* values already chosen in a filter box that takes several */
+  function chosen(el) {
+    var b = el.closest("[data-plf-tags]"); if (!b) return {};
+    var o = {}; b.querySelectorAll("input[type=hidden]").forEach(function (x) { o[x.value.toLowerCase()] = 1; }); return o;
   }
   function communityId(el) {
     var c = scope(el).querySelector("[name='community_id'], [name='community']");
     if (c && /^\d+$/.test(c.value)) return c.value;
     return (window.MAT && MAT.community && MAT.community.id) || "";
   }
-  function fetchValues(field, parent, cid, q) {
-    var key = [field, parent, cid, q].join("|");
+  function fetchValues(field, up, cid, q) {
+    var key = [field, up, cid, q].join("|");
     if (cache[key]) return cache[key];
-    var u = API + "?action=master_values&field=" + encodeURIComponent(field) + "&parent=" + encodeURIComponent(parent) + "&q=" + encodeURIComponent(q) + "&limit=" + (q ? 40 : 150) + (cid ? "&community_id=" + cid : "");
+    var u = API + "?action=master_values&field=" + encodeURIComponent(field) + up + "&q=" + encodeURIComponent(q) + "&limit=" + (q ? 40 : 150) + (cid ? "&community_id=" + cid : "");
     return (cache[key] = fetch(u, { credentials: "same-origin", headers: { Accept: "application/json" } })
       .then(function (r) { return r.json(); }).then(function (r) { return (r && r.values) || []; }).catch(function () { delete cache[key]; return []; }));
   }
@@ -74,7 +85,8 @@
   }
   function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
   function show(el, list, q) {
-    ensureBox(); ensureStyle(); cur = el; items = list.slice(0, 150); hi = -1;
+    var have = chosen(el);
+    ensureBox(); ensureStyle(); cur = el; items = list.filter(function (v) { return !have[v.toLowerCase()]; }).slice(0, 150); hi = -1;
     var qt = q.trim(), qn = qt.toLowerCase();
     var exact = items.some(function (v) { return v.toLowerCase() === qn; });
     var filter = !!(el.closest && el.closest("[data-plm-filter]")); // search filters only pick values, they never add new ones
@@ -95,6 +107,7 @@
   function pick(v) {
     if (!cur) return;
     var el = cur; el.value = v; close();
+    if (el.closest("[data-plf-tags]")) { el.dispatchEvent(new CustomEvent("plm:pick", { bubbles: true, detail: v })); return; }
     el.dispatchEvent(new Event("input", { bubbles: true })); el.dispatchEvent(new Event("change", { bubbles: true }));
   }
   function move(d) {
@@ -114,7 +127,7 @@
     if (listId) { // the form already has its own suggestion list: add the central values to it
       el.addEventListener("focus", function () {
         var dl = document.getElementById(listId); if (!dl) return;
-        fetchValues(field, parentValue(el, field), communityId(el), "").then(function (vals) {
+        fetchValues(field, above(el, field), communityId(el), "").then(function (vals) {
           var have = {}; dl.querySelectorAll("option").forEach(function (o) { have[(o.value || "").toLowerCase()] = 1; });
           vals.forEach(function (v) { if (!have[v.toLowerCase()]) { var o = document.createElement("option"); o.value = v; dl.appendChild(o); } });
         });
@@ -127,8 +140,8 @@
     var timer = null;
     function run() {
       var q = el.value.trim();
-      fetchValues(field, parentValue(el, field), communityId(el), q).then(function (vals) {
-        if (document.activeElement !== el) return;
+      fetchValues(field, above(el, field), communityId(el), q).then(function (vals) {
+        if (document.activeElement !== el || el.value.trim() !== q) return;
         show(el, vals, q);
       });
     }
@@ -148,7 +161,7 @@
   function attachSelect(sel, field) {
     sel.__plm = true;
     function fill() {
-      fetchValues(field, parentValue(sel, field), communityId(sel), "").then(function (vals) {
+      fetchValues(field, above(sel, field), communityId(sel), "").then(function (vals) {
         var have = {}; Array.prototype.forEach.call(sel.options, function (o) { have[(o.value || o.text).toLowerCase()] = 1; });
         var other = Array.prototype.find.call(sel.options, function (o) { return /^other/i.test(o.text) || o.value === "__other"; });
         vals.forEach(function (v) { if (!have[v.toLowerCase()]) { var o = new Option(v, v); sel.insertBefore(o, other || null); } });
@@ -165,5 +178,5 @@
       .observe(document.body, { childList: true, subtree: true });
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start); else start();
-  window.PLMaster = { attach: attach, scan: scan, values: fetchValues };
+  window.PLMaster = { attach: attach, scan: scan };
 })();

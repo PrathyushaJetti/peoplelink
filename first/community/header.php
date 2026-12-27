@@ -68,7 +68,7 @@ if ($plLoggedIn) {
 
     <link
         rel="stylesheet"
-        href="style.css?v=2"
+        href="style.css?v=3"
     >
 
 </head>

@@ -9,11 +9,11 @@ web_require_community();
 
 $cmAction = '/peoplelink/first/m-f-registration/community-members.php';
 $cmGroups = [
-    ['title' => 'Location', 'icon' => 'fa-location-dot', 'fields' => ['country', 'state', 'district', 'mandal', 'village', 'city', 'native_place', 'pincode']],
+    ['title' => 'Location', 'icon' => 'fa-location-dot', 'fields' => ['country', 'state', 'district', 'mandal', 'village', 'city', 'area', 'native_place', 'pincode']],
     ['title' => 'Personal', 'icon' => 'fa-user', 'fields' => ['first_name', 'surname', 'gender', 'age', 'marital_status', 'sub_community', 'gothram', 'blood_group', 'with_photo']],
-    ['title' => 'Education', 'icon' => 'fa-graduation-cap', 'fields' => ['qualification', 'specialization']],
+    ['title' => 'Education', 'icon' => 'fa-graduation-cap', 'fields' => ['education_level', 'qualification', 'specialization']],
     ['title' => 'Work & Profession', 'icon' => 'fa-briefcase', 'fields' => ['occupation', 'designation', 'company', 'industry', 'employment_type', 'experience']],
-    ['title' => 'More', 'icon' => 'fa-ellipsis', 'fields' => ['registered']],
+    ['title' => 'Profile & registration', 'icon' => 'fa-id-card', 'fields' => ['member_type', 'registered']],
 ];
 $cmQ = trim((string)($_GET['q'] ?? ''));
 $cmSort = in_array($_GET['sort'] ?? '', ['recent', 'oldest'], true) ? $_GET['sort'] : 'recent';
@@ -27,6 +27,7 @@ if ($cmQ !== '') { // name, city or occupation (never phone / email: they are pr
     array_push($cmArgs, ...array_fill(0, 3, '%' . addcslashes($cmQ, '%_\\') . '%'));
 }
 $cmRes = pl_ent_list(pl_entity('member'), $webCid, ['sort' => $cmSort], $webUid, $cmPage, 24, $cmWhere, $cmArgs);
+plf_count_reply((int)$cmRes['total']);
 $cmIds = array_column($cmRes['items'], 'id');
 $cmRows = $cmIds ? array_column(rows('SELECT * FROM members WHERE id IN (' . implode(',', array_map('intval', $cmIds)) . ')'), null, 'id') : [];
 $cmX = ['uid' => $webUid, 'cid' => $webCid, 'user' => $webUser];

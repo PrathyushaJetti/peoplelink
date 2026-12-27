@@ -16,27 +16,49 @@
   function status(msg) { const el = $("locationStatus"); if (el) el.innerHTML = '<i class="bi bi-geo-alt"></i> <span>' + esc(msg) + "</span>"; }
   function km(v) { return v < 1 ? Math.round(v * 1000) + " m" : (Math.round(v * 10) / 10) + " km"; }
 
+  /* the filter panel (first/_filters.php). A State, District, Mandal, Village or City chosen there replaces the
+     "around this place" search: everything in that place is shown, without a distance. */
+  const PLACE = ["state", "district", "mandal", "village", "city"];
+  const panel = () => document.querySelector(".plf-form");
+  function chosen(form) {
+    form = form || panel(); const p = form && window.PLFilters ? PLFilters.values(form) : new URLSearchParams();
+    const names = []; PLACE.forEach((k) => p.getAll(k + "[]").forEach((v) => names.push(v)));
+    return { p: p, places: names };
+  }
+  function query(c) {
+    const q = new URLSearchParams(c.p);
+    q.set("action", "nearme_list"); q.set("radius", String(state.radius)); q.set("sort", state.sort);
+    if (!c.places.length) { if (state.lat !== null) { q.set("lat", state.lat); q.set("lng", state.lng); } else if (state.place) q.set("place", state.place); else return null; }
+    if (state.category) q.set("category", state.category);
+    if (state.type) q.set("profile_type", state.type);
+    if (state.keyword) q.set("q", state.keyword);
+    return q;
+  }
+  let byPlace = false;
+
   async function search() {
     const grid = $("listingGrid"); if (!grid) return;
+    const c = chosen(), form = panel(), q = query(c); byPlace = c.places.length > 0;
+    if (form && window.PLFilters) {
+      PLFilters.marks(form); PLFilters.chips(form, $("nmFilters"));
+      history.replaceState(null, "", location.pathname + (c.p.toString() ? "?" + c.p : ""));
+    }
     if (NM.enabled === false) { render([]); const s0 = $("resultsSummary"); if (s0) s0.textContent = "Near Me is switched off by the admin."; return; }
-    if (state.lat === null && !state.place) {
+    if (!q) {
       status("Choose a location to discover nearby listings.");
       const sum0 = $("resultsSummary"); if (sum0) sum0.textContent = "Use My Location or choose a city, area or PIN code to see nearby professionals and businesses.";
       state.items = []; render([]); const e0 = $("noResults"); if (e0) e0.hidden = true; return;
     }
-    const q = new URLSearchParams({ action: "nearme_list", per: "50", radius: String(state.radius), sort: state.sort });
-    if (state.lat !== null) { q.set("lat", state.lat); q.set("lng", state.lng); } else q.set("place", state.place);
-    if (state.category) q.set("category", state.category);
-    if (state.type) q.set("profile_type", state.type);
-    if (state.keyword) q.set("q", state.keyword);
-    grid.innerHTML = '<p style="grid-column:1/-1;text-align:center;padding:24px">Searching nearby…</p>';
+    if (byPlace) status("Showing listings in " + c.places.join(", ") + ".");
+    q.set("per", "50");
+    grid.innerHTML = '<p style="grid-column:1/-1;text-align:center;padding:24px">Searching' + (byPlace ? "" : " nearby") + "…</p>";
     try {
       const res = await fetch(API + "?" + q.toString(), { credentials: "same-origin" });
       const r = await res.json();
       if (!r.ok) { grid.innerHTML = '<p style="grid-column:1/-1;text-align:center;padding:24px">' + esc(r.error || "Could not load nearby listings.") + "</p>"; return; }
       state.items = r.items || []; state.center = r.center || null;
       const sum = $("resultsSummary"), n = state.items.length;
-      if (sum) sum.textContent = n + " listing" + (n === 1 ? "" : "s") + (state.center ? " within " + (r.radius_km || state.radius) + " km of " + (state.lat !== null ? "your location" : state.place) : " in " + state.place)
+      if (sum) sum.textContent = n + " listing" + (n === 1 ? "" : "s") + (state.center ? " within " + (r.radius_km || state.radius) + " km of " + (state.lat !== null ? "your location" : state.place) : " in " + (byPlace ? c.places.join(", ") : state.place))
         + (state.items.some((d) => d.serves_your_area && d.distance_km > (r.radius_km || state.radius)) ? " (including providers who travel to you)" : "");
       render(state.items);
     } catch (e) { grid.innerHTML = '<p style="grid-column:1/-1;text-align:center;padding:24px">Could not reach the server.</p>'; }
@@ -57,7 +79,7 @@
   function render(items) {
     const grid = $("listingGrid"), empty = $("noResults");
     const list = sorted(items);
-    if (empty) empty.hidden = list.length !== 0 || (state.lat === null && !state.place);
+    if (empty) empty.hidden = list.length !== 0 || (state.lat === null && !state.place && !byPlace);
     grid.innerHTML = list.map(function (d) {
       const biz = d.profile_type === "Business";
       const loc = [d.area, d.city].filter(Boolean).join(", ");
@@ -112,9 +134,11 @@
     status("Detecting your location…");
     navigator.geolocation.getCurrentPosition(function (p) {
       state.lat = +p.coords.latitude.toFixed(6); state.lng = +p.coords.longitude.toFixed(6); state.place = "";
-      status("Showing listings near your current location."); saveLoc(); search();
+      leavePlaces(); status("Showing listings near your current location."); saveLoc(); search();
     }, function () { status("Location permission was not given. Choose a city, area or PIN code instead."); openModal(); }, { timeout: 10000, maximumAge: 300000 });
   }
+  // a new place to search around: the State / District / City filters no longer apply
+  function leavePlaces() { document.querySelectorAll(".plf-form [data-plf-tags]").forEach((b) => { if (PLACE.includes(b.dataset.name)) PLFilters.empty(b); }); }
   function openModal() { const m = $("locationModal"); if (m) { m.hidden = false; const i = $("manualLocation"); if (i) setTimeout(() => i.focus(), 50); } }
   function closeModal() { const m = $("locationModal"); if (m) m.hidden = true; }
   function setPlace(v) { state.place = v; state.lat = null; state.lng = null; status("Showing listings around " + v + ". Use My Location for exact distances."); saveLoc(); }
@@ -144,7 +168,8 @@
       state.category = t.dataset.category || ""; const s = $("searchCategory"); if (s) s.value = state.category; search();
     } else if (t.id === "resetSearch") {
       state.category = ""; state.keyword = ""; state.type = ""; const f = $("nearSearchForm"); if (f) f.reset();
-      document.querySelectorAll(".near-category").forEach((b, i) => b.classList.toggle("active", i === 0)); search();
+      document.querySelectorAll(".near-category").forEach((b, i) => b.classList.toggle("active", i === 0));
+      if (window.PLFilters && panel()) PLFilters.clear(panel()); search();
     } else if (t.id === "listViewBtn" || t.id === "mapViewBtn") {
       const showMap = t.id === "mapViewBtn"; $("mapPanel").hidden = !showMap; $("listingGrid").hidden = showMap;
       $("listViewBtn").classList.toggle("active", !showMap); $("mapViewBtn").classList.toggle("active", showMap);
@@ -152,17 +177,18 @@
     }
   }, true);
 
+  document.addEventListener("plf:apply", search);
   document.addEventListener("submit", function (e) {
     const f = e.target;
     if (f.id === "locationForm") {
       e.preventDefault(); e.stopPropagation();
       const v = ($("manualLocation").value || "").trim(); if (!v) return;
-      setPlace(v); closeModal(); search();
+      setPlace(v); leavePlaces(); closeModal(); search();
     } else if (f.id === "nearSearchForm") {
       e.preventDefault(); e.stopPropagation();
       state.keyword = ($("keyword").value || "").trim(); state.category = $("searchCategory").value || ""; state.type = ($("nmType") || {}).value || "";
       document.querySelectorAll(".near-category").forEach((b) => b.classList.toggle("active", (b.dataset.category || "") === state.category));
-      const area = ($("areaSearch").value || "").trim(); if (area) setPlace(area);
+      const area = ($("areaSearch").value || "").trim(); if (area) { setPlace(area); leavePlaces(); }
       const rad = $("nmRadius"); if (rad) state.radius = +rad.value || state.radius;
       search();
     }
@@ -178,6 +204,8 @@
   document.addEventListener("DOMContentLoaded", function () { setTimeout(init, 0); });
   function init() {
     loadLoc();
+    const form = panel(); // number of listings on the Apply button while choosing
+    if (form) form.plfCountUrl = () => { const q = query(chosen(form)); if (!q) return null; q.set("per", "1"); return API + "?" + q; };
     const u = new URLSearchParams(location.search); // shareable links: near-me.php?place=500016&category=14&view=map
     if (u.get("place")) { state.place = u.get("place").trim(); state.lat = state.lng = null; }
     if (u.get("category")) state.category = u.get("category");

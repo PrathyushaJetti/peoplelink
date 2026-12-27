@@ -206,7 +206,7 @@ include 'header.php'; ?>
                     <p>Discover products and services recently added to the marketplace.</p>
                 </div>
 
-                <a href="marketplace-search.php" class="pl-market-text-link">
+                <a href="marketplace-search-results.php" class="pl-market-text-link">
                     Explore All <i class="fa-solid fa-arrow-right"></i>
                 </a>
             </div>
@@ -283,7 +283,7 @@ include 'header.php'; ?>
             </div>
 
             <div class="pl-market-location-actions">
-                <a href="marketplace-search.php" class="pl-market-btn pl-market-btn-primary">
+                <a href="marketplace-search-results.php" class="pl-market-btn pl-market-btn-primary">
                     Browse Locations <i class="fa-solid fa-arrow-right"></i>
                 </a>
 

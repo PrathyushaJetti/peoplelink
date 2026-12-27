@@ -2,20 +2,24 @@
 // Community Leadership (live: leaders_list / leaders_details) and Global Leadership (global-leadership.php sets $ldGlobal: global_leaders_*).
 // Leaders are added and ordered by the admin (Admin → Leadership). Contact details show only when the admin allows it.
 require_once __DIR__ . '/_web.php';
+require_once __DIR__ . '/_filters.php';
 $ldGlobal = !empty($ldGlobal);
 $ldE = pl_entity($ldGlobal ? 'global_leader' : 'community_leader');
 if (!$ldGlobal) { web_require_login(); web_require_community(); }
-$ldF = ['q' => trim((string)($_GET['q'] ?? '')), 'region' => trim((string)($_GET['region'] ?? '')), 'leadership_role' => trim((string)($_GET['role'] ?? ''))];
-if (!$ldGlobal) $ldF['city'] = trim((string)($_GET['city'] ?? ''));
-else { $ldF['country'] = trim((string)($_GET['country'] ?? '')); $ldF['position_type'] = trim((string)($_GET['position'] ?? '')); }
-$ldF['leader_level'] = in_array($_GET['level'] ?? '', pl_opts($ldE['fields']['leader_level']), true) ? (string)$_GET['level'] : '';
-$ldRes = pl_ent_list($ldE, $webCid, $ldF, $webUid, max(1, (int)($_GET['page'] ?? 1)), 24);
-$ldOpts = function (string $col) use ($ldE, $webCid) {
-    $a = []; $w = pl_ent_where($ldE, $webCid, $a);
-    return array_column(rows("SELECT DISTINCT t.$col v FROM leaders t WHERE $w AND t.$col IS NOT NULL AND t.$col<>'' ORDER BY t.$col", $a), 'v');
-};
+// older links: ?level=State, ?role=..., ?position=...
+foreach (['level' => 'leader_level', 'role' => 'leadership_role', 'position' => 'position_type'] as $old => $new) { if (!isset($_GET[$new]) && !empty($_GET[$old])) $_GET[$new] = $_GET[$old]; unset($_GET[$old]); }
+$ldQ = is_scalar($_GET['q'] ?? null) ? trim((string)$_GET['q']) : '';
+$ldGroups = [
+    ['title' => 'Leader', 'icon' => 'fa-user-tie', 'fields' => array_merge(['name'], $ldGlobal ? ['position_type', 'community'] : [], ['leader_level', 'leadership_role', 'designation', 'company' => ['Organisation', 'text', 'company', 'Any organisation'], 'with_photo'])],
+    ['title' => 'Location', 'icon' => 'fa-location-dot', 'fields' => ['country', 'state', 'district', 'mandal', 'village', 'city', 'region']],
+    ['title' => 'Added', 'icon' => 'fa-calendar-days', 'fields' => ['registered' => ['Added between', 'date']]],
+];
+$ldPage = max(1, (int)($_GET['page'] ?? 1));
+$ldRes = pl_ent_list($ldE, $webCid, $_GET, $webUid, $ldPage, 24);
+plf_count_reply((int)$ldRes['total']);
+$ldFiltered = $ldQ !== '' || plf_count($ldGroups, $_GET) > 0;
 // Founder / Chairman / President highlighted at the top of Global Leadership
-$ldTop = $ldGlobal && !array_filter($ldF) ? pl_ent_list($ldE, $webCid, [], $webUid, 1, 50, "t.position_type IN ('Founder','Co-Founder','Chairman','President')", [])['items'] : [];
+$ldTop = $ldGlobal && !$ldFiltered ? pl_ent_list($ldE, $webCid, [], $webUid, 1, 50, "t.position_type IN ('Founder','Co-Founder','Chairman','President')", [])['items'] : [];
 usort($ldTop, fn($a, $b) => array_search($a['position_type'], ['Founder', 'Co-Founder', 'Chairman', 'President']) <=> array_search($b['position_type'], ['Founder', 'Co-Founder', 'Chairman', 'President']));
 $ldOne = null;
 if (!empty($_GET['id'])) {
@@ -24,7 +28,7 @@ if (!empty($_GET['id'])) {
 }
 $ldPhoto = fn($l) => $l['photo'] ?: '/peoplelink/first/marketplace/images/no-photo.svg';
 $ldSelf = $ldGlobal ? 'global-leadership.php' : 'community-leadership.php';
-$ldFiltered = array_filter($ldF) !== [];
+$ldAction = '/peoplelink/first/' . $ldSelf;
 include('header.php'); ?>
 <link rel="stylesheet" href="/peoplelink/first/css/pl-live.css?v=1">
 <?= web_flash_html() ?>
@@ -282,7 +286,14 @@ include('header.php'); ?>
             </div>
 
 
-            <div class="pl-leader-card-grid">
+            <?php if ($ldPanel = $ldFiltered || $ldRes['total']): ?>
+            <div class="plf-layout">
+            <?= plf_panel($ldGroups, ['action' => $ldAction, 'total' => (int)$ldRes['total'], 'noun' => 'leaders', 'keep' => ['q'], 'title' => 'Filter Leaders']) ?>
+            <div class="plf-results">
+            <div class="plf-only-small"><?= plf_toggle($ldGroups) ?></div>
+            <?= plf_chips($ldGroups, $ldAction, $_GET, ['q']) ?>
+            <?php endif; ?>
+            <div class="pl-leader-card-grid"<?= $ldPanel ? ' style="grid-template-columns:repeat(auto-fill,minmax(250px,1fr))"' : '' ?>>
                 <?php if (!$ldRes['items']): ?>
                 <p style="grid-column:1/-1"><?= $ldFiltered ? 'No leaders match your search.' : 'Leader profiles will appear here once the admin adds them.' ?></p>
                 <?php endif; foreach ($ldRes['items'] as $l): ?>
@@ -306,6 +317,11 @@ include('header.php'); ?>
                 </div>
                 <?php endforeach; ?>
             </div>
+            <?php if ($ldPanel): ?>
+            <?= plf_pager($ldAction, $ldPage, (int)$ldRes['total_pages']) ?>
+            </div>
+            </div>
+            <?php endif; ?>
         </div>
     </section>
 
@@ -501,26 +517,12 @@ include('header.php'); ?>
                 </div>
 
 
-                <form class="pl-leader-search-form" method="get" action="<?= h($ldSelf) ?>#leaders"<?= $ldGlobal ? ' style="grid-template-columns:repeat(3,1fr)"' : '' ?>>
-                    <?php if ($ldGlobal): ?><style>@media (max-width:900px){.pl-leader-search-form{grid-template-columns:repeat(2,1fr)!important}}@media (max-width:560px){.pl-leader-search-form{grid-template-columns:1fr!important}}</style><?php endif; ?>
-                    <div class="pl-search-field"><i class="bi bi-globe2"></i>
-                        <select name="region"><option value="">Region</option><?php foreach ($ldOpts('region') as $o): ?><option<?= $ldF['region'] === $o ? ' selected' : '' ?>><?= h($o) ?></option><?php endforeach; ?></select></div>
-                    <?php if ($ldGlobal): ?>
-                    <div class="pl-search-field"><i class="bi bi-flag"></i>
-                        <select name="country"><option value="">Country</option><?php foreach ($ldOpts('country') as $o): ?><option<?= ($ldF['country'] ?? '') === $o ? ' selected' : '' ?>><?= h($o) ?></option><?php endforeach; ?></select></div>
-                    <div class="pl-search-field"><i class="bi bi-award"></i>
-                        <select name="position"><option value="">Position</option><?php foreach (pl_opts($ldE['fields']['position_type']) as $o): ?><option<?= ($ldF['position_type'] ?? '') === $o ? ' selected' : '' ?>><?= h($o) ?></option><?php endforeach; ?></select></div>
-                    <?php endif; ?>
-                    <?php if (!$ldGlobal): ?>
-                    <div class="pl-search-field"><i class="bi bi-map"></i>
-                        <select name="city"><option value="">City</option><?php foreach ($ldOpts('city') as $o): ?><option<?= ($ldF['city'] ?? '') === $o ? ' selected' : '' ?>><?= h($o) ?></option><?php endforeach; ?></select></div>
-                    <?php endif; ?>
-                    <div class="pl-search-field"><i class="bi bi-person-badge"></i>
-                        <select name="role"><option value="">Role</option><?php foreach ($ldOpts('leadership_role') as $o): ?><option<?= $ldF['leadership_role'] === $o ? ' selected' : '' ?>><?= h($o) ?></option><?php endforeach; ?></select></div>
+                <form class="pl-leader-search-form is-short" method="get" action="<?= h($ldSelf) ?>#leaders">
+                    <style>.pl-leader-search-form.is-short{grid-template-columns:minmax(0,1fr) auto auto!important}@media (max-width:700px){.pl-leader-search-form.is-short{grid-template-columns:1fr!important}}</style>
                     <div class="pl-search-field"><i class="bi bi-person"></i>
-                        <input type="text" name="q" value="<?= h($ldF['q']) ?>" placeholder="Name or organisation"></div>
-                    <?php if ($ldF['leader_level'] !== ''): ?><input type="hidden" name="level" value="<?= h($ldF['leader_level']) ?>"><?php endif; ?>
+                        <input type="text" name="q" value="<?= h($ldQ) ?>" placeholder="Name, role, organisation or city"></div>
                     <button type="submit" class="pl-leader-search-btn">Search Leaders <i class="bi bi-search"></i></button>
+                    <?php if ($ldPanel): ?><button type="button" class="pl-leader-search-btn" data-plf-open="plfPanel">All filters <i class="bi bi-sliders"></i></button><?php endif; ?>
                 </form>
 
             </div>

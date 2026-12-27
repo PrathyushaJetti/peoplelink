@@ -2,22 +2,28 @@
 // Global Advertisements: home + listing of approved, current advertisements shown to ALL communities
 // (visibility_type = global). Featured ads first; filter by category, city or keyword. Open to visitors.
 require_once dirname(__DIR__) . '/_web.php';
+require_once dirname(__DIR__) . '/_filters.php';
 $gaE = pl_entity('ad');
 $gaCats = pl_categories('ads');
-$gaF = ['q' => trim((string)($_GET['q'] ?? '')), 'advertiser_city' => trim((string)($_GET['city'] ?? ''))];
 $gaCat = null;
-foreach ($gaCats as $c) if ($c['slug'] === ($_GET['category'] ?? '')) { $gaCat = $c; $gaF['category_id'] = $c['id']; }
+foreach ($gaCats as $c) if ($c['slug'] === ($_GET['category'] ?? '')) $gaCat = $c;
+if (!$gaCat) unset($_GET['category']);
+$gaQ = is_scalar($_GET['q'] ?? null) ? trim((string)$_GET['q']) : '';
+$gaGroups = [
+    ['title' => 'Advertisement', 'icon' => 'fa-bullhorn', 'fields' => ['category' => ['Business type', 'select', array_column($gaCats, 'name', 'slug')], 'advertiser', 'ad_media', 'community' => ['Advertiser\'s community', 'text', 'community', 'Any community']]],
+    ['title' => 'Location', 'icon' => 'fa-location-dot', 'fields' => ['state', 'district', 'mandal', 'village', 'city', 'area']],
+    ['title' => 'Dates', 'icon' => 'fa-calendar-days', 'fields' => ['ad_between', 'registered' => ['Posted between', 'date']]],
+];
+$gaAction = '/peoplelink/first/events-ads/global-advertisements.php';
 $gaPage = max(1, (int)($_GET['page'] ?? 1));
-$gaRes = pl_ent_list($gaE, $webCid, $gaF, $webUid, $gaPage, 12, "t.visibility_type='global'", []);
+$gaRes = pl_ent_list($gaE, $webCid, $_GET, $webUid, $gaPage, 12, "t.visibility_type='global'", []);
+plf_count_reply((int)$gaRes['total']);
 $gaAds = array_map('web_ad_card', $gaRes['items']);
-$gaFiltered = array_filter($gaF) !== [];
+$gaFiltered = $gaQ !== '' || plf_count($gaGroups, $_GET) > 0;
 $gaFeatured = $gaFiltered ? [] : array_map('web_ad_card', pl_ent_list($gaE, $webCid, [], $webUid, 1, 3, "t.visibility_type='global' AND t.is_featured=1", [])['items']);
 // counts per category (current global ads only)
 $gaCount = [];
 foreach ($gaCats as $c) $gaCount[$c['id']] = (int)pl_ent_list($gaE, $webCid, ['category_id' => $c['id']], $webUid, 1, 1, "t.visibility_type='global'", [])['total'];
-$gaCities = array_column(rows("SELECT DISTINCT advertiser_city v FROM advertisements WHERE visibility_type='global' AND status='approved' AND is_active=1 AND advertiser_city IS NOT NULL AND advertiser_city<>'' ORDER BY v"), 'v');
-$gaPages = max(1, (int)ceil($gaRes['total'] / 12));
-$gaQs = fn(array $p) => '?' . http_build_query(array_filter($p + ['q' => $gaF['q'], 'city' => $gaF['advertiser_city'], 'category' => $gaCat['slug'] ?? ''], 'strlen'));
 $gaPost = 'post-event-ad.php?kind=advertisement&visibility=global';
 include 'header.php'; ?>
 <?= web_flash_html() ?>
@@ -50,9 +56,8 @@ include 'header.php'; ?>
   <section class="pl-events-search-panel" aria-label="Search global advertisements">
     <div class="pl-section-heading pl-section-heading--compact"><div><span class="pl-section-kicker">FIND AN OFFER</span><h2>Search global advertisements</h2></div></div>
     <form class="pl-events-search" action="global-advertisements.php#ga-list" method="get">
-      <label class="pl-search-field"><span>Keyword</span><span class="pl-search-input"><i class="fa-solid fa-magnifying-glass"></i><input type="search" name="q" value="<?= h($gaF['q']) ?>" placeholder="Business, product, offer..."></span></label>
+      <label class="pl-search-field"><span>Keyword</span><span class="pl-search-input"><i class="fa-solid fa-magnifying-glass"></i><input type="search" name="q" value="<?= h($gaQ) ?>" placeholder="Business, product, offer..."></span></label>
       <label class="pl-search-field"><span>Category</span><span class="pl-search-input"><i class="fa-solid fa-layer-group"></i><select name="category"><option value="">All categories</option><?php foreach ($gaCats as $c): ?><option value="<?= h($c['slug']) ?>"<?= ($gaCat['id'] ?? 0) === $c['id'] ? ' selected' : '' ?>><?= h($c['name']) ?></option><?php endforeach; ?></select></span></label>
-      <label class="pl-search-field"><span>City</span><span class="pl-search-input"><i class="fa-solid fa-location-dot"></i><select name="city"><option value="">Any city</option><?php foreach ($gaCities as $o): ?><option<?= $gaF['advertiser_city'] === $o ? ' selected' : '' ?>><?= h($o) ?></option><?php endforeach; ?></select></span></label>
       <button class="pl-btn pl-btn--primary" type="submit">Search <i class="fa-solid fa-arrow-right"></i></button>
     </form>
   </section>
@@ -81,6 +86,11 @@ include 'header.php'; ?>
       <div><span class="pl-section-kicker">ALL COMMUNITIES</span><h2><?= $gaFiltered ? (int)$gaRes['total'] . ' advertisement' . ($gaRes['total'] == 1 ? '' : 's') . ' found' : 'Global advertisements' ?></h2><p><?= $gaCat ? h($gaCat['name']) : 'Current, approved advertisements visible to every community.' ?></p></div>
       <?php if ($gaFiltered): ?><a class="pl-text-link" href="global-advertisements.php#ga-list">Clear filters <i class="fa-solid fa-xmark"></i></a><?php endif; ?>
     </div>
+    <div class="plf-layout">
+    <?= plf_panel($gaGroups, ['action' => $gaAction, 'total' => (int)$gaRes['total'], 'noun' => 'advertisements', 'keep' => ['q'], 'title' => 'Filter Advertisements']) ?>
+    <div class="plf-results">
+    <div class="plf-only-small"><?= plf_toggle($gaGroups) ?></div>
+    <?= plf_chips($gaGroups, $gaAction, $_GET, ['q']) ?>
     <div class="pl-listing-grid pl-listing-grid--ads">
       <?php if (!$gaAds): ?>
       <p class="pl-listing-empty"><?= $gaFiltered ? 'No global advertisements match your search.' : 'No global advertisements right now.' ?> <a href="<?= h($gaPost) ?>">Advertise to all communities</a>.</p>
@@ -88,11 +98,9 @@ include 'header.php'; ?>
       <article class="pl-ad-card"><a class="pl-ad-card__image" href="<?= h($a['url']) ?>"><img src="<?= h($a['image']) ?>" alt="<?= h($a['title']) ?>" loading="lazy"><span><?= !empty($a['is_featured']) ? '<i class="fa-solid fa-star"></i> ' : '' ?><?= h($a['category_text']) ?></span></a><div class="pl-ad-card__body"><div class="pl-ad-meta"><span><i class="fa-solid fa-store"></i> <?= h($a['advertiser']) ?></span><?php if ($a['valid_text']): ?><span class="pl-featured-tag"><?= h($a['valid_text']) ?></span><?php endif; ?></div><h3><a href="<?= h($a['url']) ?>"><?= h($a['title']) ?></a></h3><p><?= h(mb_strimwidth((string)$a['description'], 0, 120, '…')) ?></p><a class="pl-card-link" href="<?= h($a['url']) ?>">View advertisement <i class="fa-solid fa-arrow-right"></i></a></div></article>
       <?php endforeach; ?>
     </div>
-    <?php if ($gaPages > 1): ?>
-    <nav style="display:flex;gap:8px;justify-content:center;margin-top:24px" aria-label="Pages">
-      <?php for ($p = 1; $p <= $gaPages; $p++): ?><a class="pl-btn <?= $p === $gaPage ? 'pl-btn--primary' : 'pl-btn--outline' ?>" href="<?= h($gaQs(['page' => $p])) ?>#ga-list"><?= $p ?></a><?php endfor; ?>
-    </nav>
-    <?php endif; ?>
+    <?= plf_pager($gaAction, $gaPage, (int)$gaRes['total_pages']) ?>
+    </div>
+    </div>
   </section>
 
   <section class="pl-events-promo">

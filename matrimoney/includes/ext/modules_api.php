@@ -114,6 +114,26 @@ function pl_api_enquiry(array $E, array $x, array $r, string $kind = 'enquiry'):
     return ['message' => $kind === 'register' ? 'You are registered.' : 'Your enquiry has been sent.', 'enquiry_id' => $enqId];
 }
 
+/* The advanced filters of a module for the app: the same list as the website panel.
+   params: the request names; suggestions: the field for the master data suggestions; multiple: send param[] several times (or values joined with "|") */
+function pl_api_advanced(array $spec, array $fields = []): array {
+    require_once dirname(__DIR__, 3) . '/first/_filters.php'; // labels and fixed choices
+    $out = [];
+    foreach ($spec as $k => $s) {
+        $d = plf_def($k); $o = ['param' => $k, 'label' => $d[0]];
+        if (!empty($fields[$k]['label'])) $o['label'] = $fields[$k]['label'];
+        $own = array_values(pl_opts($fields[$k] ?? [])); // the choices of the module's own form come first
+        $list = $own ?: ($s[0] === 'cases' ? array_keys($s[1]) : ($s[0] === 'edu' ? array_keys(PL_EDU_LEVELS) : ($d[1] === 'checks' ? array_values($d[2]) : (pl_mat_choices()[$k] ?? []))));
+        if (in_array($s[0], ['age', 'min'], true)) $o += ['type' => 'range', 'params' => [$k . '_min', $k . '_max']];
+        elseif (in_array($s[0], ['date', 'period'], true)) $o += ['type' => 'date_range', 'params' => [$k . '_from', $k . '_to']];
+        elseif ($s[0] === 'flag') $o += ['type' => 'flag', 'value' => '1'];
+        elseif ($list) $o += ['type' => 'choice', 'multiple' => true, 'options' => $list];
+        else $o += ['type' => 'text', 'multiple' => true, 'suggestions' => $d[1] === 'text' && ($d[2] ?? 'off') !== 'off' ? $d[2] : null];
+        $out[] = $o;
+    }
+    return $out;
+}
+
 function pl_api_filters(array $E): array {
     $out = [];
     foreach ($E['fields'] as $c => $f) {
@@ -127,7 +147,14 @@ function pl_api_filters(array $E): array {
     $sorts = ['recent', 'oldest'];
     if (isset($E['fields']['price'])) array_push($sorts, 'price_asc', 'price_desc');
     if (isset($E['fields']['event_date'])) array_push($sorts, 'date', 'date_desc');
-    return ['filters' => $out, 'sort' => $sorts, 'categories' => $E['cat'] ? pl_categories($E['cat']) : []];
+    $more = pl_flt_for($E['key']);
+    if ($E['key'] === 'mp_listing' && !empty($_REQUEST['category']) && is_numeric($_REQUEST['category'])) $own = pl_flt_mp_category((int)$_REQUEST['category'], (int)($_REQUEST['subcategory'] ?? 0));
+    $adv = pl_api_advanced($more + ($own ?? []), $E['fields']);
+    if (!empty($own)) foreach (pl_mp_fields((int)$_REQUEST['category'], (int)($_REQUEST['subcategory'] ?? 0)) as $x) foreach ($adv as &$o) if ($o['param'] === 'x_' . $x['key']) { // the category's own fields
+        $o['label'] = $x['label']; if ($x['options'] && $x['type'] !== 'number') { $o['type'] = 'choice'; $o['options'] = array_values($x['options']); unset($o['suggestions']); }
+    }
+    unset($o);
+    return ['filters' => $out, 'advanced' => $adv, 'sort' => $sorts, 'categories' => $E['cat'] ? pl_categories($E['cat']) : []];
 }
 
 function pl_api_register(string $key): void {
@@ -269,19 +296,24 @@ function pl_near_me(array $x, array $f): array {
     $lat = is_numeric($f['lat'] ?? $f['latitude'] ?? null) ? (float)($f['lat'] ?? $f['latitude']) : null;
     $lng = is_numeric($f['lng'] ?? $f['longitude'] ?? null) ? (float)($f['lng'] ?? $f['longitude']) : null;
     $radius = min(max(1, (float)($f['radius'] ?? $f['distance'] ?? pl_setting('near_me_default_radius'))), max(1, pl_setting('near_me_max_radius')));
-    $place = trim((string)($f['place'] ?? $f['location'] ?? ''));
-    $pin = preg_match('/^\d{6}$/', trim((string)($f['pincode'] ?? ''))) ? trim((string)$f['pincode']) : (preg_match('/^\d{6}$/', $place) ? $place : '');
-    $city = trim((string)($f['city'] ?? '')); $area = trim((string)($f['area'] ?? ''));
-    if ($lat === null && $place === '' && $pin === '' && $city === '' && $area === '') return ['error' => 'Send your location (lat, lng), or a city, area or PIN code.', 'code' => 'VALIDATION_ERROR'];
+    $one = fn(string $k) => is_scalar($f[$k] ?? null) ? trim((string)$f[$k]) : '';
+    $place = $one('place') ?: $one('location');
+    $pin = preg_match('/^\d{6}$/', $one('pincode')) ? $one('pincode') : (preg_match('/^\d{6}$/', $place) ? $place : '');
+    $city = $one('city'); $area = $one('area');
+    // State / District / Mandal / Village / several cities chosen as filters: everything in those places, no distance
+    $byPlace = false;
+    foreach (['state', 'district', 'mandal', 'village', 'city'] as $k) if (($k !== 'city' || is_array($f['city'] ?? null)) && pl_flt_vals($f[$k] ?? null)) $byPlace = true;
+    $nowhere = $lat === null && $place === '' && $pin === '' && $city === '' && $area === '';
+    if ($nowhere && !$byPlace) return ['error' => 'Send your location (lat, lng), or a city, area or PIN code.', 'code' => 'VALIDATION_ERROR'];
     // manual location: look up its coordinates so results are still sorted by distance; otherwise match the text
     $center = null; $textWhere = ''; $ta = [];
-    if ($lat === null) {
+    if ($lat === null && !$nowhere) {
         $ll = pl_geocode_place($pin !== '' ? [$pin] : ($place !== '' ? [$place] : [$area, $city]));
         if ($ll) { [$lat, $lng] = $ll; $center = ['lat' => $lat, 'lng' => $lng, 'label' => $pin ?: ($place ?: trim("$area, $city", ', ')), 'source' => 'place']; unset($f['city'], $f['area']); }
         else {
             foreach (array_filter([$pin, $place]) as $v) { $textWhere .= ' AND (t.pincode=? OR t.city LIKE ? OR t.area LIKE ? OR t.state LIKE ?)'; array_push($ta, $v, "%$v%", "%$v%", "%$v%"); }
         }
-    } else $center = ['lat' => $lat, 'lng' => $lng, 'label' => 'Your location', 'source' => 'gps'];
+    } elseif ($lat !== null) $center = ['lat' => $lat, 'lng' => $lng, 'label' => 'Your location', 'source' => 'gps'];
     $extra = 't.near_me_visible=1' . $textWhere; $ea = $ta;
     $cats = array_filter(array_map('intval', explode(',', (string)pl_setting('near_me_categories'))));
     if ($cats) $extra .= ' AND t.category_id IN (' . implode(',', $cats) . ')';

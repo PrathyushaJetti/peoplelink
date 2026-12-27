@@ -15,18 +15,19 @@ foreach ($drCats as $c) { if (empty($c['parent_id'])) $drTop[(int)$c['id']] = $c
 $drCat = $g('category');
 if ($drCat !== '' && !ctype_digit($drCat)) { foreach ($drTop as $id => $n) if (strcasecmp($n, $drCat) === 0 || pl_slugify($n) === pl_slugify($drCat)) { $drCat = (string)$id; break; } }
 if ($drCat !== '') $_GET['category'] = $drCat;
-foreach ($drCats as $c) if (!empty($c['parent_id']) && isset($drTop[(int)$c['parent_id']]) && ($drCat === '' || (int)$c['parent_id'] === (int)$drCat)) $drSubs[(int)$c['id']] = ($drCat === '' ? $drTop[(int)$c['parent_id']] . ' › ' : '') . $c['name'];
+foreach ($drCats as $c) if ($drCat === '' || (int)$c['id'] === (int)$drCat) foreach ($c['subcategories'] as $s) $drSubs[(int)$s['id']] = ($drCat === '' ? $c['name'] . ' › ' : '') . $s['name'];
 if ($g('subcategory') !== '' && !isset($drSubs[(int)$g('subcategory')])) unset($_GET['subcategory']); // a sub-category of another category
 $drGroups = [
     ['title' => 'Listing', 'icon' => 'fa-layer-group', 'fields' => [
         'profile_type' => ['Profile type', 'select', ['Professional' => 'Professionals', 'Business' => 'Businesses']],
-        'category' => ['Business category', 'select', $drTop],
+        'category' => ['Business category', 'select', $drTop, '', 'reload'],
         'subcategory' => ['Sub-category', 'select', $drSubs],
+        'services', 'industry',
         'business_type' => ['Business type', 'text', 'off', 'e.g. Retail, Manufacturer'],
         'verified' => ['Verification', 'select', ['1' => 'Verified only']],
     ]],
     ['title' => 'Location', 'icon' => 'fa-location-dot', 'fields' => ['state', 'district', 'mandal', 'village', 'city', 'area', 'pincode']],
-    ['title' => 'Education & Experience', 'icon' => 'fa-graduation-cap', 'fields' => ['qualification', 'specialization', 'designation', 'experience']],
+    ['title' => 'Education & Experience', 'icon' => 'fa-graduation-cap', 'fields' => ['education_level', 'qualification', 'specialization', 'occupation', 'designation', 'company' => ['Company / Business name', 'text', 'company', 'Any company'], 'experience']],
     ['title' => 'More', 'icon' => 'fa-ellipsis', 'fields' => ['registered', 'with_photo', 'near_me']],
 ];
 $drSort = ['recent' => 'recent', 'name' => 'name'][$g('sort')] ?? '';
@@ -37,8 +38,8 @@ $drArgs = [];
 $drExtra = preg_replace('/^ AND /', '', pl_flt_sql(pl_flt_directory(), $_GET, $drArgs)) ?: null;
 $drLoc = $g('location');
 if ($drLoc !== '') { $drExtra = ($drExtra ? "$drExtra AND " : '') . '(t.city LIKE ? OR t.area LIKE ? OR t.state LIKE ? OR t.pincode LIKE ?)'; array_push($drArgs, ...array_fill(0, 4, '%' . addcslashes($drLoc, '%_\\') . '%')); }
-if ($g('verified') === '1') $drExtra = ($drExtra ? "$drExtra AND " : '') . 't.is_verified=1'; // Admin-verified profiles only
 $drRes = pl_ent_list(pl_entity('directory'), $webCid, $drFilters, $webUid, $drPage, 20, $drExtra, $drArgs);
+plf_count_reply((int)$drRes['total']);
 $drItems = array_map('web_dir_card', $drRes['items']);
 $drTotal = (int)$drRes['total'];
 $drKeep = ['keyword', 'name', 'location', 'sort'];

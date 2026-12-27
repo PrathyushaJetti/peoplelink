@@ -3,7 +3,7 @@
    (pl_ensure_schema runs again whenever PL_MIGRATIONS_VERSION changes). Every step is safe to run twice. */
 if (realpath($_SERVER['SCRIPT_FILENAME'] ?? '') === __FILE__) { http_response_code(404); exit; }
 
-const PL_MIGRATIONS_VERSION = 12;
+const PL_MIGRATIONS_VERSION = 13;
 // sign-up: surname and district are saved with the account
 pl_need_column('users', 'surname', 'VARCHAR(80) NULL');
 pl_need_column('users', 'district', 'VARCHAR(80) NULL');
@@ -24,14 +24,16 @@ pl_need_column('communities', 'gallery', 'TEXT NULL');
 const PL_COMMUNITY_ALIASES = ['rajaka' => 'chakali'];
 
 function pl_run_migrations(): void {
+    if (!scalar("SELECT GET_LOCK('pl_migrations', 90)")) return; // two visitors at once: the second one waits
     $done = (string)(rows("SELECT v FROM settings WHERE k='migrations_done'")[0]['v'] ?? '');
     $done = $done === '' ? [] : explode(',', $done);
-    foreach (['2026_11_communities' => 'pl_migrate_2026_11_communities', '2026_12_job_codes' => 'pl_migrate_2026_12_job_codes', '2026_12_master_prefill' => 'pl_migrate_2026_12_master_prefill', '2026_12_filter_lists' => 'pl_migrate_2026_12_filter_lists', '2026_12_reports' => 'pl_migrate_2026_12_reports', '2026_12_report_reasons' => 'pl_master_start_values', '2026_12_community_content' => 'pl_migrate_2026_12_community_content', '2026_12_leaders_live' => 'pl_migrate_2026_12_leaders_live', '2026_12_email_optional' => 'pl_migrate_2026_12_email_optional', '2026_12_ads_events' => 'pl_migrate_2026_12_ads_events', '2026_12_publish_notices' => 'pl_migrate_2026_12_publish_notices'] as $key => $fn) {
+    foreach (['2026_11_communities' => 'pl_migrate_2026_11_communities', '2026_12_job_codes' => 'pl_migrate_2026_12_job_codes', '2026_12_master_prefill' => 'pl_migrate_2026_12_master_prefill', '2026_12_filter_lists' => 'pl_migrate_2026_12_filter_lists', '2026_12_reports' => 'pl_migrate_2026_12_reports', '2026_12_report_reasons' => 'pl_master_start_values', '2026_12_community_content' => 'pl_migrate_2026_12_community_content', '2026_12_leaders_live' => 'pl_migrate_2026_12_leaders_live', '2026_12_email_optional' => 'pl_migrate_2026_12_email_optional', '2026_12_ads_events' => 'pl_migrate_2026_12_ads_events', '2026_12_publish_notices' => 'pl_migrate_2026_12_publish_notices', '2026_12_places' => 'pl_migrate_2026_12_places'] as $key => $fn) {
         if (in_array($key, $done, true)) continue;
         try { $fn(); $done[] = $key; }
         catch (Throwable $e) { error_log('PL migration ' . $key . ': ' . $e->getMessage()); continue; }
         db()->prepare("INSERT INTO settings (k, v) VALUES ('migrations_done', ?) ON DUPLICATE KEY UPDATE v=VALUES(v)")->execute([implode(',', $done)]);
     }
+    scalar("SELECT RELEASE_LOCK('pl_migrations')");
 }
 
 /* Chakali and Rajaka become one community "Chakali/Rajaka"; add Koya, Christian and Muslim. */
@@ -104,6 +106,15 @@ function pl_migrate_2026_12_master_prefill(): void {
 /* The new filter lists (Country, Industry) start with common values */
 function pl_migrate_2026_12_filter_lists(): void {
     if (function_exists('pl_master_start_values')) pl_master_start_values();
+}
+
+/* Every state, district, mandal, village and town, and the first education, work and gothram lists, for the filters */
+function pl_migrate_2026_12_places(): void {
+    pl_master_load_places();
+    pl_master_start_values();
+    // the marketplace fields every seller fills in (brand, model, year, area ...) can be searched too; the admin can switch any of them off
+    pl_mp_seed_fields();
+    db()->exec('UPDATE marketplace_category_fields SET show_in_filters=1 WHERE is_required=1');
 }
 
 /* "New ..." notifications go out from now on: whatever is already published, or was once approved, is marked as sent */

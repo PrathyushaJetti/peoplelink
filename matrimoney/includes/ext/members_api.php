@@ -55,10 +55,11 @@ pl_action('member_profile_save', function ($x) {
     $m = pl_entity_row($E, (int)$old['id']);
     return ['message' => ($cols['status'] ?? '') === 'pending' ? 'Profile updated and sent for approval.' : 'Profile updated.', 'profile' => pl_member_out($m, $x, true) + ['status' => $m['status']]];
 });
+pl_action('member_filters', fn($x) => ['advanced' => pl_api_advanced(pl_flt_members(), pl_entity('member')['fields'])], true, false);
 foreach (['member_search', 'member_list'] as $__a) pl_action($__a, function ($x) {
     $vis = $x['uid'] ? "COALESCE(t.profile_visibility, 'members') IN ('public','members')" : "t.profile_visibility='public'"; // empty = 'members' (the default)
-    // Name, surname, age, sub-caste, gothram, State > District > Mandal > Village, education, work ... (filters.php)
-    $fa = $x['uid'] ? [$x['uid']] : []; $fw = $vis . ($x['uid'] ? ' AND t.user_id<>?' : '') . pl_flt_sql(pl_flt_members(), $_GET + $_POST, $fa);
+    // the filters (name, age, gothram, State > District > Mandal > Village, education, work ...) come from filters.php
+    $fa = $x['uid'] ? [$x['uid']] : []; $fw = $vis . ($x['uid'] ? ' AND t.user_id<>?' : '');
     $r = pl_ent_list(pl_entity('member'), $x['cid'], $_GET + $_POST, $x['uid'], ...array_merge(pl_api_page(), [$fw, $fa]));
     $ids = array_column($r['items'], 'id');
     $rows = $ids ? array_column(rows('SELECT * FROM members WHERE id IN (' . implode(',', array_map('intval', $ids)) . ')'), null, 'id') : [];

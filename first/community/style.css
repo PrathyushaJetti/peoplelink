@@ -8645,3 +8645,8 @@ body.ms-modal-open {
 
 /* page text in the site font (never the browser serif) */
 body { font-family: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif; }
+
+/* back link on the dark page headings, and space between the requests */
+.pl-support-hero .pl-back-link, .pl-submit-hero .pl-back-link { display: inline-flex; min-height: 0; margin-right: 12px; padding: 8px 14px; border: 1px solid rgba(255, 255, 255, .35); border-radius: 8px; background: rgba(255, 255, 255, .14); color: #fff !important; font-size: 14px; font-weight: 600; }
+.pl-support-hero .pl-back-link:hover, .pl-submit-hero .pl-back-link:hover { background: rgba(255, 255, 255, .24); }
+.pl-request-list-section .pl-request-card + .pl-request-card { margin-top: 16px; }

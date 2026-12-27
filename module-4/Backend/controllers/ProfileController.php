@@ -76,7 +76,13 @@ pl_action('matrimony_filters', function ($x) {
     // a member with a profile only searches the opposite gender, so counts are for that gender
     $me = $x['uid'] ? pl_my_profile($x['uid'], (int)$x['cid'] ?: null) : null;
     $g = $me && !empty($me['gender']) ? (strtolower($me['gender'][0]) === 'f' ? 'Male' : 'Female') : null;
-    return ['filters' => mat_filters((int)$x['cid'], $g)];
+    // every filter of the search page for the app; joined: 1, 7 or 30 days
+    $c = pl_mat_choices(); $adv = pl_api_advanced(pl_flt_matrimony());
+    foreach (['marital_status' => 'Marital status', 'mother_tongue' => 'Mother tongue', 'religion' => 'Religion', 'star' => 'Star / Nakshatram', 'raasi' => 'Raasi / Moon sign', 'kuja_dosham' => 'Kuja dosham',
+        'annual_income' => 'Annual income', 'eating_habits' => 'Eating habits', 'smoking' => 'Smoking', 'drinking' => 'Drinking'] as $k => $l) $adv[] = ['param' => $k, 'label' => $l, 'type' => 'choice', 'multiple' => true, 'options' => $c[$k]];
+    array_push($adv, ['param' => 'age', 'label' => 'Age (years)', 'type' => 'range', 'params' => ['age_min', 'age_max']], ['param' => 'height', 'label' => 'Height (inches)', 'type' => 'range', 'params' => ['min_height_in', 'max_height_in']],
+        ['param' => 'joined', 'label' => 'Joined', 'type' => 'choice', 'multiple' => false, 'options' => ['1', '7', '30']], ['param' => 'with_photo', 'label' => 'Only with a photo', 'type' => 'flag', 'value' => '1']);
+    return ['filters' => mat_filters((int)$x['cid'], $g), 'advanced' => $adv];
 }, true, false);
 
 pl_action('matrimony_dashboard', function ($x) {

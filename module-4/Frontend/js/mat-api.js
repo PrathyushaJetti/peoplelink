@@ -20,7 +20,7 @@
   }
 
   async function get(action, params) {
-    const q = new URLSearchParams(Object.assign({ action: action }, params || {}));
+    const q = new URLSearchParams(params || {}); q.set("action", action);
     try { return await parse(await fetch(M.api + "?" + q.toString(), { credentials: "same-origin", headers: { Accept: "application/json" } })); }
     catch (e) { return { ok: false, error: "Network error. Check your connection and try again.", code: "NETWORK" }; }
   }

@@ -1,58 +1,55 @@
 <?php
-// Events & Ads listings (live: events_list / ads_list with the visitor's filters)
+// Events & Ads listings (live: approved events and advertisements, with the advanced filters)
 require_once dirname(__DIR__) . '/_web.php';
+require_once dirname(__DIR__) . '/_filters.php';
+$g = fn($k) => is_scalar($_GET[$k] ?? null) ? trim((string)$_GET[$k]) : '';
+$has = fn($k) => (bool)pl_flt_vals($_GET[$k] ?? null);
 
-$selectedType = isset($_GET['type']) ? trim($_GET['type']) : 'all';
-$selectedCategory = isset($_GET['category']) ? trim($_GET['category']) : '';
-$selectedLocation = isset($_GET['city']) ? trim($_GET['city']) : (isset($_GET['location']) ? trim($_GET['location']) : '');
-$selectedDate = isset($_GET['event_date']) ? trim($_GET['event_date']) : '';
-$selectedKeyword = isset($_GET['keyword']) ? trim($_GET['keyword']) : (isset($_GET['q']) ? trim($_GET['q']) : '');
-$selectedSort = isset($_GET['sort']) ? trim($_GET['sort']) : 'relevant';
-$selectedWhen = isset($_GET['when']) ? trim($_GET['when']) : 'upcoming';
-$elPage = max(1, (int)($_GET['page'] ?? 1));
-$elPer = 12;
+// links from the home page, menus and older searches keep working
+$elType = ['workshop' => 'event', 'announcement' => 'event', 'business' => 'advertisement', 'ad' => 'advertisement'][$g('type')] ?? $g('type');
+if (!$has('event_category') && $elType !== 'advertisement') $_GET['event_category'] = $g('category') ?: (['workshop' => 'Educational', 'announcement' => 'Community Meet'][$g('type')] ?? '');
+if (!$has('ad_category') && $elType === 'advertisement') $_GET['ad_category'] = $g('category');
+if (!$has('city')) $_GET['city'] = $g('location') ?: ($g('event_location') ?: $g('ad_location'));
+if ($g('keyword') === '') $_GET['keyword'] = $g('q') ?: $g('name');
+if ($g('event_date') !== '') $_GET['event_between_from'] = $_GET['event_between_to'] = $g('event_date');
+if (!$has('event_when')) $_GET['event_when'] = ['past' => 'Finished', 'completed' => 'Finished', 'ongoing' => 'Going on now', 'this-week' => 'This week', 'this-month' => 'This month'][$g('when')]
+    ?? ['completed' => 'Finished', 'ongoing' => 'Going on now'][$g('event_status')] ?? ['this-week' => 'This week', 'this-month' => 'This month'][$g('date_range')] ?? '';
+$_GET['type'] = in_array($elType, ['event', 'advertisement'], true) ? $elType : '';
+$_GET = array_filter(array_diff_key($_GET, array_flip(['category', 'location', 'event_location', 'ad_location', 'q', 'name', 'event_date', 'when', 'event_status', 'date_range'])), fn($v) => $v !== '');
+$elType = $g('type');
+
+$elCats = fn(string $m) => array_column(pl_categories($m), 'name', 'slug');
+$elEventCats = $elCats('events'); $elAdCats = $elCats('ads');
+foreach (['event_category' => $elEventCats, 'ad_category' => $elAdCats] as $k => $list) if ($g($k) !== '' && !isset($list[$g($k)])) $_GET[$k] = pl_slugify($g($k));
+$elGroups = array_values(array_filter([
+    ['title' => 'Listing', 'icon' => 'fa-layer-group', 'fields' => ['type' => ['Show', 'select', ['event' => 'Events', 'advertisement' => 'Advertisements'], '', 'reload'], 'community']],
+    $elType === 'advertisement' ? null : ['title' => 'Events', 'icon' => 'fa-calendar-days', 'open' => 1, 'fields' => ['event_category' => ['Event type', 'select', $elEventCats], 'event_when', 'event_between', 'event_time', 'event_mode', 'seats', 'organizer', 'with_photo']],
+    $elType === 'event' ? null : ['title' => 'Advertisements', 'icon' => 'fa-bullhorn', 'open' => $elType !== '', 'fields' => ['ad_category' => ['Business type', 'select', $elAdCats], 'advertiser', 'ad_media', 'ad_between']],
+    ['title' => 'Location', 'icon' => 'fa-location-dot', 'fields' => ['state', 'district', 'mandal', 'village', 'city', 'area']],
+    ['title' => 'Posted', 'icon' => 'fa-clock', 'fields' => ['registered' => ['Posted between', 'date']]],
+]));
+$elAction = '/peoplelink/first/events-ads/events-ads-listings.php';
+$elKeep = ['keyword', 'sort'];
+$elSort = in_array($g('sort'), ['latest', 'upcoming'], true) ? $g('sort') : '';
+$elPage = max(1, (int)$g('page')); $elPer = 12;
 
 function plListingEscape($value) { return htmlspecialchars((string)$value, ENT_QUOTES, 'UTF-8'); }
-function plListingDate($date) { $timestamp = strtotime($date); return $timestamp ? date('d M Y', $timestamp) : $date; }
 
-/* "type" from the home page cards: workshop / business / announcement -> an event category or ads */
-$elTypeCat = ['workshop' => 'Educational', 'announcement' => 'Community Meet'];
-$elWantEvents = in_array($selectedType, ['all', '', 'event', 'workshop', 'announcement'], true);
-$elWantAds = in_array($selectedType, ['all', '', 'advertisement', 'business'], true);
-$elCat = $selectedCategory !== '' ? $selectedCategory : ($elTypeCat[$selectedType] ?? '');
-$elSort = ['latest' => 'recent', 'recently-added' => 'recent', 'upcoming' => 'date'][$selectedSort] ?? '';
-
-$elEvents = ['items' => [], 'total' => 0, 'total_pages' => 0];
-$elAds = ['items' => [], 'total' => 0, 'total_pages' => 0];
-$selectedName = trim((string)($_GET['name'] ?? ''));
-if ($selectedKeyword === '' && $selectedName !== '') $selectedKeyword = $selectedName;
-if ($elCat === '' && !empty($_GET['event_category'])) $elCat = trim((string)$_GET['event_category']);
-if ($selectedLocation === '' && !empty($_GET['event_location'])) $selectedLocation = trim((string)$_GET['event_location']);
-$selectedStatus = (string)($_GET['event_status'] ?? '');
-if ($selectedStatus === 'completed') $selectedWhen = 'past';
-if ($elWantEvents) {
-    $f = ['q' => $selectedKeyword, 'city' => $selectedLocation, 'category' => $elCat, 'sort' => $elSort ?: ($selectedWhen === 'past' ? 'date_desc' : 'date')];
-    $w = [$selectedWhen === 'past' ? 'COALESCE(t.end_date, t.event_date) < CURDATE()' : ($selectedWhen === 'all' ? '1=1' : 'COALESCE(t.end_date, t.event_date) >= CURDATE()')];
-    $wa = [];
-    if ($selectedDate !== '' && strtotime($selectedDate)) { $w[] = '? BETWEEN t.event_date AND COALESCE(t.end_date, t.event_date)'; $wa[] = date('Y-m-d', strtotime($selectedDate)); }
-    if ($selectedStatus === 'ongoing') $w[] = 't.event_date <= CURDATE() AND COALESCE(t.end_date, t.event_date) >= CURDATE()';
-    $range = (string)($_GET['date_range'] ?? '');
-    if ($range === 'this-week') $w[] = 't.event_date BETWEEN CURDATE() AND CURDATE() + INTERVAL 7 DAY';
-    if ($range === 'this-month') $w[] = 't.event_date BETWEEN CURDATE() AND LAST_DAY(CURDATE())';
-    $times = ['morning' => "t.start_time < '12:00'", 'afternoon' => "t.start_time >= '12:00' AND t.start_time < '17:00'", 'evening' => "t.start_time >= '17:00' AND t.start_time < '21:00'", 'night' => "t.start_time >= '21:00'"];
-    if (isset($times[$_GET['event_time'] ?? ''])) $w[] = $times[$_GET['event_time']];
-    if (!empty($_GET['area'])) { $w[] = '(t.venue LIKE ? OR t.address LIKE ?)'; $wa[] = '%' . $_GET['area'] . '%'; $wa[] = '%' . $_GET['area'] . '%'; }
-    $elEvents = pl_ent_list(pl_entity('event'), $webCid, $f, $webUid, $elPage, $elPer, implode(' AND ', $w), $wa);
+// a filter that only events (or only ads) have leaves the other kind out
+$elOn = fn(array $keys) => (bool)array_filter($keys, fn($k) => $has($k) || $g($k . '_from') !== '' || $g($k . '_to') !== '');
+$elEventOnly = $elOn(['event_category', 'event_when', 'event_between', 'event_time', 'event_mode', 'seats', 'organizer', 'with_photo']);
+$elAdOnly = $elOn(['ad_category', 'advertiser', 'ad_media', 'ad_between']);
+$elEvents = $elAds = ['items' => [], 'total' => 0, 'total_pages' => 0];
+if ($elType !== 'advertisement' && !($elAdOnly && !$elEventOnly)) {
+    $any = $has('event_when') || $g('event_between_from') !== '' || $g('event_between_to') !== ''; // no date chosen: events that are not over
+    $elEvents = pl_ent_list(pl_entity('event'), $webCid, ['category' => $g('event_category'), 'sort' => $elSort === 'latest' ? 'recent' : ($g('event_when') === 'Finished' ? 'date_desc' : 'date')] + $_GET,
+        $webUid, $elPage, $elPer, $any ? null : 'COALESCE(t.end_date, t.event_date) >= CURDATE()');
 }
-$selectedAdLoc = trim((string)($_GET['ad_location'] ?? '')) ?: $selectedLocation;
-/* an event category filter does not apply to ads */
-if ($elWantAds && ($selectedCategory === '' || $selectedType === 'advertisement')) {
-    $aw = '1=1'; $aa = [];
-    if ($selectedAdLoc !== '') { $aw = '(t.description LIKE ? OR t.title LIKE ? OR t.advertiser LIKE ?)'; $aa = array_fill(0, 3, "%$selectedAdLoc%"); }
-    $elAds = pl_ent_list(pl_entity('ad'), $webCid, ['q' => $selectedKeyword, 'placement' => $_GET['placement'] ?? '', 'sort' => 'recent'], $webUid, $elPage, $elPer, $aw, $aa);
+if ($elType !== 'event' && !($elEventOnly && !$elAdOnly)) {
+    $elAds = pl_ent_list(pl_entity('ad'), $webCid, ['category' => $g('ad_category'), 'sort' => $elSort === 'latest' ? 'recent' : ''] + $_GET, $webUid, $elPage, $elPer);
 }
 $elTotal = $elEvents['total'] + $elAds['total'];
-$elMore = $elPage < max($elEvents['total_pages'], $elAds['total_pages']);
+plf_count_reply($elTotal);
 
 $visibleListings = [];
 foreach ($elEvents['items'] as $e) { $c = web_event_card($e); $visibleListings[] = [
@@ -65,6 +62,14 @@ foreach ($elAds['items'] as $a) { $c = web_ad_card($a); $visibleListings[] = [
     'description' => mb_strimwidth((string)$c['description'], 0, 160, '…')]; }
 include 'header.php';
 ?>
+<style>
+.pl-results-main .pl-results-grid:not(.is-list) { grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); }
+.el-search { display: flex; align-items: center; height: 44px; margin: 0; border: 1px solid #d3e0ea; border-radius: 12px; background: #fff; overflow: hidden; }
+.el-search:focus-within { border-color: #1261a8; box-shadow: 0 0 0 3px rgba(18, 97, 168, .13); }
+.el-search input[type=search] { width: 230px; min-width: 0; height: 100%; padding: 0 12px; border: 0; outline: 0; background: transparent; font: 500 14px Inter, sans-serif; color: #092B4C; }
+.el-search button { width: 44px; height: 100%; border: 0; background: #1261a8; color: #fff; cursor: pointer; }
+@media (max-width: 600px) { .el-search, .el-search input[type=search] { width: 100%; } }
+</style>
 <?= web_flash_html() ?>
 <main class="pl-results-page">
   <section class="pl-results-hero">
@@ -73,7 +78,7 @@ include 'header.php';
       <h1>Events &amp; Advertisements</h1>
       <p>Explore community events, local business promotions and opportunities that bring people together.</p>
       <div class="pl-results-hero__actions">
-        <a href="events-ads-search.php" class="pl-results-btn pl-results-btn--light"><i class="fa-solid fa-sliders"></i> Edit Filters</a>
+        <a href="#plfPanel" data-plf-open="plfPanel" class="pl-results-btn pl-results-btn--light"><i class="fa-solid fa-sliders"></i> Choose Filters</a>
         <a href="events-ads-home.php" class="pl-results-btn pl-results-btn--outline"><i class="fa-solid fa-house"></i> Explore Home</a>
       </div>
     </div>
@@ -90,20 +95,14 @@ include 'header.php';
     <div class="pl-results-summary">
       <div class="pl-results-count"><strong id="plVisibleCount"><?php echo (int)$elTotal; ?></strong><span><?php echo $elTotal === 1 ? 'Listing found' : 'Listings found'; ?></span></div>
       <div class="pl-results-selected">
-        <span><i class="fa-solid fa-layer-group"></i> <?php echo plListingEscape($selectedType === 'event' ? 'Events' : ($selectedType === 'advertisement' ? 'Advertisements' : 'All listings')); ?></span>
-        <?php if ($selectedCategory !== ''): ?><span><i class="fa-solid fa-shapes"></i> <?php echo plListingEscape($selectedCategory); ?></span><?php endif; ?>
-        <?php if ($selectedLocation !== ''): ?><span><i class="fa-solid fa-location-dot"></i> <?php echo plListingEscape($selectedLocation); ?></span><?php endif; ?>
-        <?php if ($selectedDate !== ''): ?><span><i class="fa-regular fa-calendar"></i> <?php echo plListingEscape($selectedDate); ?></span><?php endif; ?>
-        <?php if ($selectedKeyword !== ''): ?><span><i class="fa-solid fa-magnifying-glass"></i> <?php echo plListingEscape($selectedKeyword); ?></span><?php endif; ?>
+        <span><i class="fa-solid fa-layer-group"></i> <?php echo plListingEscape($elType === 'event' ? 'Events' : ($elType === 'advertisement' ? 'Advertisements' : 'All listings')); ?></span>
       </div>
     </div>
     <div class="pl-results-controls">
-      <a href="events-ads-search.php" class="pl-results-edit"><i class="fa-solid fa-pen-to-square"></i> Edit Filters</a>
+      <form class="el-search" method="get" action="<?= h($elAction) ?>" role="search"><input type="search" name="keyword" value="<?= h($g('keyword')) ?>" placeholder="Event, business or offer" aria-label="Search events and advertisements"><?php if ($elType !== ''): ?><input type="hidden" name="type" value="<?= h($elType) ?>"><?php endif; ?><button type="submit" aria-label="Search"><i class="fa-solid fa-magnifying-glass"></i></button></form>
       <label class="pl-results-sort"><span>Sort by</span><select id="plResultsSort" name="sort">
-        <option value="relevant" <?php echo $selectedSort === 'relevant' ? 'selected' : ''; ?>>Most Relevant</option>
-        <option value="latest" <?php echo $selectedSort === 'latest' ? 'selected' : ''; ?>>Latest</option>
-        <option value="upcoming" <?php echo $selectedSort === 'upcoming' ? 'selected' : ''; ?>>Upcoming First</option>
-        <option value="recently-added" <?php echo $selectedSort === 'recently-added' ? 'selected' : ''; ?>>Recently Added</option>
+        <option value="">Upcoming First</option>
+        <option value="latest"<?= $elSort === 'latest' ? ' selected' : '' ?>>Recently Added</option>
       </select></label>
     </div>
   </section>
@@ -117,6 +116,11 @@ include 'header.php';
       </div>
     </div>
 
+    <div class="plf-layout">
+    <?= plf_panel($elGroups, ['action' => $elAction, 'total' => $elTotal, 'noun' => 'listings', 'keep' => $elKeep, 'title' => 'Filter Listings']) ?>
+    <div class="plf-results">
+    <div class="plf-only-small"><?= plf_toggle($elGroups) ?></div>
+    <?= plf_chips($elGroups, $elAction, $_GET, $elKeep) ?>
     <?php if (count($visibleListings) > 0): ?>
     <div class="pl-results-grid" id="plResultsGrid">
       <?php foreach ($visibleListings as $index => $item): ?>
@@ -156,15 +160,17 @@ include 'header.php';
         <?php endif; ?>
       <?php endforeach; ?>
     </div>
-    <?php if ($elMore): ?><div class="pl-results-load-wrap"><a class="pl-results-load" href="<?php echo plListingEscape(web_qs(['page' => $elPage + 1])); ?>">Next page <i class="fa-solid fa-chevron-right"></i></a></div><?php endif; ?>
+    <?= plf_pager($elAction, $elPage, (int)max($elEvents['total_pages'], $elAds['total_pages'])) ?>
     <?php else: ?>
     <div class="pl-results-empty">
       <div class="pl-results-empty__art"><i class="fa-solid fa-magnifying-glass"></i><span><i class="fa-solid fa-calendar-days"></i></span></div>
       <h2>No events or advertisements found</h2>
       <p>We couldn't find listings matching your search. Try changing your keywords or filters.</p>
-      <div class="pl-results-empty__actions"><a href="events-ads-search.php" class="pl-results-btn pl-results-btn--primary"><i class="fa-solid fa-sliders"></i> Modify Filters</a><a href="events-ads-home.php" class="pl-results-btn pl-results-btn--soft">View All Events &amp; Ads</a></div>
+      <div class="pl-results-empty__actions"><a href="#plfPanel" data-plf-open="plfPanel" class="pl-results-btn pl-results-btn--primary"><i class="fa-solid fa-sliders"></i> Change Filters</a><a href="events-ads-home.php" class="pl-results-btn pl-results-btn--soft">View All Events &amp; Ads</a></div>
     </div>
     <?php endif; ?>
+    </div>
+    </div>
   </section>
 
   <section class="pl-results-bottom-cta">
