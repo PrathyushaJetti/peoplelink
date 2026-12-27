@@ -3,7 +3,10 @@
    (pl_ensure_schema runs again whenever PL_MIGRATIONS_VERSION changes). Every step is safe to run twice. */
 if (realpath($_SERVER['SCRIPT_FILENAME'] ?? '') === __FILE__) { http_response_code(404); exit; }
 
-const PL_MIGRATIONS_VERSION = 9;
+const PL_MIGRATIONS_VERSION = 10;
+// sign-up: surname and district are saved with the account
+pl_need_column('users', 'surname', 'VARCHAR(80) NULL');
+pl_need_column('users', 'district', 'VARCHAR(80) NULL');
 // leader level (State / District / Mandal / Local) for the Leadership page cards
 pl_need_column('leaders', 'leader_level', 'VARCHAR(30) NULL');
 pl_need_column('leaders', 'rejection_reason', 'VARCHAR(500) NULL');
@@ -23,7 +26,7 @@ const PL_COMMUNITY_ALIASES = ['rajaka' => 'chakali'];
 function pl_run_migrations(): void {
     $done = (string)(rows("SELECT v FROM settings WHERE k='migrations_done'")[0]['v'] ?? '');
     $done = $done === '' ? [] : explode(',', $done);
-    foreach (['2026_11_communities' => 'pl_migrate_2026_11_communities', '2026_12_job_codes' => 'pl_migrate_2026_12_job_codes', '2026_12_master_prefill' => 'pl_migrate_2026_12_master_prefill', '2026_12_filter_lists' => 'pl_migrate_2026_12_filter_lists', '2026_12_reports' => 'pl_migrate_2026_12_reports', '2026_12_report_reasons' => 'pl_master_start_values', '2026_12_community_content' => 'pl_migrate_2026_12_community_content', '2026_12_leaders_live' => 'pl_migrate_2026_12_leaders_live'] as $key => $fn) {
+    foreach (['2026_11_communities' => 'pl_migrate_2026_11_communities', '2026_12_job_codes' => 'pl_migrate_2026_12_job_codes', '2026_12_master_prefill' => 'pl_migrate_2026_12_master_prefill', '2026_12_filter_lists' => 'pl_migrate_2026_12_filter_lists', '2026_12_reports' => 'pl_migrate_2026_12_reports', '2026_12_report_reasons' => 'pl_master_start_values', '2026_12_community_content' => 'pl_migrate_2026_12_community_content', '2026_12_leaders_live' => 'pl_migrate_2026_12_leaders_live', '2026_12_email_optional' => 'pl_migrate_2026_12_email_optional'] as $key => $fn) {
         if (in_array($key, $done, true)) continue;
         try { $fn(); $done[] = $key; }
         catch (Throwable $e) { error_log('PL migration ' . $key . ': ' . $e->getMessage()); continue; }
@@ -57,6 +60,11 @@ function pl_migrate_2026_11_communities(): void {
         pl_audit('community:merged', 'communities', $to, 'Rajaka merged into Chakali/Rajaka', $to);
     }
     pl_seed_communities(); // adds Koya, Christian and Muslim (with their introduction text)
+}
+
+/* email is optional at sign-up (the mobile number is then the login); empty email is saved as NULL so the unique key still works */
+function pl_migrate_2026_12_email_optional(): void {
+    db()->exec('ALTER TABLE users MODIFY email VARCHAR(160) NULL');
 }
 
 /* leaders added by the admin before member submissions needed approval stay visible */

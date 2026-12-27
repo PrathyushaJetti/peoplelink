@@ -13,8 +13,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $gender = $in('gender', 30); $marital = $in('marital_status', 30); $pin = $in('pincode', 10);
     $dobRaw = $in('dob', 20); $dob = $dobRaw !== '' && ($t = strtotime($dobRaw)) ? date('Y-m-d', $t) : null;
     if ($name === '') $epErrors[] = 'Please enter your full name.';
-    if (!filter_var($email, FILTER_VALIDATE_EMAIL)) $epErrors[] = 'Please enter a valid email address.';
-    elseif ($email !== strtolower($acUser['email']) && scalar('SELECT COUNT(*) FROM users WHERE email=? AND id<>?', [$email, $acUid])) $epErrors[] = 'This email is already used by another account.';
+    if ($email !== '' && !filter_var($email, FILTER_VALIDATE_EMAIL)) $epErrors[] = 'Please enter a valid email address, or leave it empty.';
+    elseif ($email !== '' && $email !== strtolower((string)$acUser['email']) && scalar('SELECT COUNT(*) FROM users WHERE email=? AND id<>?', [$email, $acUid])) $epErrors[] = 'This email is already used by another account.';
     if (!preg_match('/^\+?\d{10,15}$/', $mobile)) $epErrors[] = 'Please enter a valid mobile number (10 digits).';
     if ($alt !== '' && !preg_match('/^\+?\d{10,15}$/', $alt)) $epErrors[] = 'Please check your alternate mobile number.';
     if ($pin !== '' && !preg_match('/^\d{6}$/', $pin)) $epErrors[] = 'Pincode must be 6 digits.';
@@ -32,7 +32,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!$epErrors) {
         $city = $in('city', 80) ?: $in('address_city', 80); $state = $in('state', 80);
         db()->prepare('UPDATE users SET name=?, email=?, phone=?, gender=?, dob=?, city=?, state=?, photo=?, phone_verified=IF(phone=?, phone_verified, 0), email_verified=IF(email=?, email_verified, 0) WHERE id=?')
-            ->execute([$name, $email, $mobile, in_array($gender, PL_GENDERS, true) ? $gender : null, $dob, $city, $state, $photo, $mobile, $email, $acUid]);
+            ->execute([$name, $email !== '' ? $email : null, $mobile, in_array($gender, PL_GENDERS, true) ? $gender : null, $dob, $city, $state, $photo, $mobile, $email, $acUid]);
         $p = $acPrefs;
         foreach (['show_mobile', 'show_email', 'show_city', 'show_professional'] as $k) $p[$k] = !empty($_POST[$k]);
         $p['mobile_visibility'] = $p['show_mobile'] ? 'members' : 'private'; $p['email_visibility'] = $p['show_email'] ? 'members' : 'private';
@@ -390,10 +390,10 @@ include __DIR__ . '/header.php';
                     </div>
 
                     <div class="ep-field ep-full-width">
-                        <label for="email">Email ID <span>*</span></label>
+                        <label for="email">Email ID</label>
                         <input type="email" id="email" name="email"
                                value="<?= epEscape($profile['email']) ?>"
-                               maxlength="190" autocomplete="email" required>
+                               maxlength="190" autocomplete="email">
                         <small>Email changes may require verification.</small>
                     </div>
                 </div>

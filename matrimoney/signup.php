@@ -1,8 +1,9 @@
 <?php
 require_once __DIR__ . '/includes/bridge.php';
 require_once __DIR__ . '/includes/password_reset.php';
+pl_ensure_schema(); // surname / district columns and optional email
 $error = ''; $next = safe_next($_POST['next'] ?? $_GET['next'] ?? null);
-// Community + sub-community chosen at sign-up. Sub-communities have no master list yet, so the box suggests the ones members already use.
+// Dropdown lists: sub-community and surname per community, state and district (Admin -> Master Data). "Other" lets a member type a new one.
 $suComms = rows('SELECT id, name, slug FROM communities WHERE is_active=1 ORDER BY sort_order, name');
 $suSubs = [];
 foreach ([['members', 'sub_community'], ['matrimony_profiles', 'sub_community']] as [$tbl, $key]) {
@@ -11,7 +12,20 @@ foreach ([['members', 'sub_community'], ['matrimony_profiles', 'sub_community']]
             if ($r['v'] !== '' && $r['v'] !== 'null') $suSubs[(int)$r['c']][strtolower($r['v'])] = $r['v'];
     } catch (Throwable $e) { /* table missing on an older install: no suggestions */ }
 }
-$suSubs = array_map(fn($a) => array_values($a), $suSubs);
+$suShow = pl_setting('master_values_need_approval') ? "('approved')" : "('approved','new')";
+$suSurnames = [];
+foreach (rows("SELECT field_key f, parent_id c, value v FROM master_values WHERE field_key IN ('sub_community','surname') AND status IN $suShow ORDER BY value") as $r) {
+    if ($r['f'] === 'surname') $suSurnames[(int)$r['c']][strtolower($r['v'])] = $r['v'];
+    else $suSubs[(int)$r['c']][strtolower($r['v'])] = $r['v'];
+}
+$suSort = function (array $a) { $a = array_values($a); natcasesort($a); return array_values($a); };
+$suSubs = array_map($suSort, $suSubs);
+$suSurnames = array_map($suSort, $suSurnames);
+$suStates = pl_master_values('state', '', 0, '', 200); natcasesort($suStates); $suStates = array_values($suStates);
+$suDistricts = [];
+foreach (rows("SELECT d.value d, s.value s FROM master_values d JOIN master_values s ON s.id=d.parent_id AND s.field_key='state' WHERE d.field_key='district' AND d.status IN $suShow ORDER BY d.value") as $r) $suDistricts[$r['s']][] = $r['d'];
+// a dropdown value, or the text typed under "Other"
+$suVal = fn(string $k) => ($_POST[$k] ?? '') === '__other' ? trim(preg_replace('/\s+/', ' ', (string)($_POST[$k . '_other'] ?? ''))) : trim((string)($_POST[$k] ?? ''));
 $suPick = (int)($_POST['community_id'] ?? 0) ?: (int)(current_community()['id'] ?? 0);
 // "Join the [Community] Family" - the community picked on the Join the Community page (?c=slug) is selected automatically
 $suJoinSlug = trim((string)($_POST['c'] ?? $_GET['c'] ?? ''));
@@ -24,28 +38,34 @@ $suChange = FRONTEND_URL . 'community-page.php?join=1';
 $suOtp = pl_signup_otp_required(); // The mobile number is verified with an SMS OTP before the account is made
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_check();
-    $name = trim($_POST['name'] ?? ''); $email = strtolower(trim($_POST['email'] ?? ''));
+    $name = trim(preg_replace('/\s+/', ' ', (string)($_POST['name'] ?? ''))); $email = strtolower(trim($_POST['email'] ?? ''));
+    $suSub = $suVal('sub_community'); $suSur = $suVal('surname'); $suState = $suVal('state'); $suDist = $suVal('district');
+    $suComm = array_values(array_filter($suComms, fn($c) => (int)$c['id'] === (int)($_POST['community_id'] ?? 0)))[0] ?? null;
     $phone = preg_replace('/\D/', '', (string)($_POST['phone'] ?? '')); $pw = $_POST['password'] ?? '';
     if (strlen($phone) === 12 && str_starts_with($phone, '91')) $phone = substr($phone, 2);
-    if (mb_strlen($name) < 2 || mb_strlen($name) > 100) $error = 'Please enter your full name.';
-    elseif (!filter_var($email, FILTER_VALIDATE_EMAIL)) $error = 'Please enter a valid email address.';
+    $suWord = '/^[\p{L}][\p{L} .\'-]{1,59}$/u';
+    if (!$suComm) $error = 'Please select your community.';
+    elseif ($suSub === '' || mb_strlen($suSub) > 120) $error = 'Please select your sub-community.';
+    elseif (!preg_match($suWord, $name)) $error = 'Please enter your name (letters only).';
+    elseif (!preg_match($suWord, $suSur)) $error = 'Please select your surname.';
     elseif (!preg_match('/^[6-9]\d{9}$/', $phone)) $error = 'Please enter a valid 10-digit mobile number.';
-    elseif (!($suComm = array_values(array_filter($suComms, fn($c) => (int)$c['id'] === (int)($_POST['community_id'] ?? 0)))[0] ?? null)) $error = 'Please select your community.';
-    elseif (mb_strlen($suSub = trim((string)($_POST['sub_community'] ?? ''))) > 120) $error = 'Sub-community is too long.';
+    elseif ($email !== '' && !filter_var($email, FILTER_VALIDATE_EMAIL)) $error = 'Please enter a valid email address, or leave it empty.';
+    elseif (!in_array($suState, $suStates, true)) $error = 'Please select your state.';
+    elseif ($suDist === '' || mb_strlen($suDist) > 80 || (!empty($suDistricts[$suState]) && ($_POST['district'] ?? '') !== '__other' && !in_array($suDist, $suDistricts[$suState], true))) $error = 'Please select your district.';
     elseif ($p = pl_password_problem($pw, (string)($_POST['confirm'] ?? ''))) $error = $p;
     else {
-        $chk = db()->prepare('SELECT id FROM users WHERE email = ?'); $chk->execute([$email]);
-        if ($chk->fetch()) $error = 'This email is already registered. Please login, or use Forgot password.';
+        if ($email !== '' && scalar('SELECT id FROM users WHERE email = ?', [$email])) $error = 'This email is already registered. Please login, or use Forgot password.';
+        elseif (scalar("SELECT id FROM users WHERE phone<>'' AND RIGHT(REGEXP_REPLACE(phone, '[^0-9]', ''), 10)=? LIMIT 1", [$phone])) $error = 'This mobile number is already registered. Please login, or use Forgot password.';
         elseif ($suOtp && !empty($otpErr = pl_phone_otp_verify($phone, (string)($_POST['otp'] ?? ''), 'signup')['error'] ?? null)) $error = $otpErr;
         else {
             // the account belongs to the chosen community; the sub-community is kept with the account until the member profile is saved
             $isMember = SIGNUP_ROLE === 'member';
-            db()->prepare('INSERT INTO users (name,email,phone,password_hash,role,community_id,prefs) VALUES (?,?,?,?,?,?,?)')
-                ->execute([$name, $email, $phone, password_hash($pw, PASSWORD_DEFAULT), SIGNUP_ROLE, $isMember ? (int)$suComm['id'] : null, json_encode($suSub !== '' ? ['sub_community' => $suSub] : [], JSON_UNESCAPED_UNICODE)]);
+            db()->prepare('INSERT INTO users (name,surname,email,phone,state,district,password_hash,role,community_id,prefs) VALUES (?,?,?,?,?,?,?,?,?,?)')
+                ->execute([$name . ' ' . $suSur, $suSur, $email !== '' ? $email : null, $phone, $suState, $suDist, password_hash($pw, PASSWORD_DEFAULT), SIGNUP_ROLE, $isMember ? (int)$suComm['id'] : null, json_encode($suSub !== '' ? ['sub_community' => $suSub] : [], JSON_UNESCAPED_UNICODE)]);
             $newId = (int)db()->lastInsertId();
             if ($isMember) pl_reg_fee_mark_new($newId); // registration completes after the one-time fee
-            admin_notify('user', 'New user registration', $name . ' (' . $email . ') joined the ' . $suComm['name'] . ' community.', 'admin/users.php?view=' . $newId, (int)$suComm['id'], 'users', $newId);
-            if ($suSub !== '') pl_master_learn(['sub_community' => $suSub], (int)$suComm['id'], $newId); // reused by the next member
+            admin_notify('user', 'New user registration', $name . ' (' . ($email ?: $phone) . ') joined the ' . $suComm['name'] . ' community.', 'admin/users.php?view=' . $newId, (int)$suComm['id'], 'users', $newId);
+            pl_master_learn(['sub_community' => $suSub, 'surname' => $suSur, 'state' => $suState, 'district' => $suDist], (int)$suComm['id'], $newId); // reused by the next member
             pl_session_login(['id' => $newId, 'role' => SIGNUP_ROLE]);
             if ($isMember) $_SESSION['community_slug'] = $suComm['slug'];
             $go = $next ?: ($isMember ? FRONTEND_URL . 'community-home.php?c=' . urlencode($suComm['slug']) : 'select-community.php');
@@ -74,24 +94,32 @@ $pageTitle = $suJoin ? 'Join the ' . $suJoin['name'] . ' Family' : 'Sign up'; in
 <?php if ($error): ?><div class="alert error"><?= e($error) ?></div><?php endif; ?>
 <form method="post" id="signupForm"><input type="hidden" name="csrf" value="<?= csrf_token() ?>"><input type="hidden" name="next" value="<?= e($next) ?>"><?php if ($suJoin): ?><input type="hidden" name="c" value="<?= e($suJoin['slug']) ?>"><?php endif; ?>
   <div class="su-grid"><!-- two fields per row on large screens, one per row on tablets and phones -->
-  <div class="su-f"><label for="suName">Full name</label><input name="name" id="suName" required maxlength="100" autocomplete="name" value="<?= e($_POST['name'] ?? '') ?>"></div>
-  <div class="su-f"><label for="suPhone">Mobile number</label><?php if ($suOtp): ?><div class="su-otp-row"><?php endif; ?><input type="tel" name="phone" id="suPhone" required inputmode="numeric" maxlength="10" pattern="[6-9][0-9]{9}" placeholder="10-digit mobile number" title="10-digit mobile number" autocomplete="tel" value="<?= e($_POST['phone'] ?? '') ?>"><?php if ($suOtp): ?><button type="button" class="su-otp-btn" id="suOtpSend">Send OTP</button></div><?php endif; ?></div>
-  <?php if ($suOtp): ?><div class="su-f su-wide su-otp" id="suOtpBox"<?= !empty($_POST['otp']) || pl_phone_verified((string)($_POST['phone'] ?? '')) ? '' : ' hidden' ?>><label for="suOtp">Enter the OTP sent to your mobile</label><input name="otp" id="suOtp" inputmode="numeric" maxlength="6" pattern="[0-9]{6}" autocomplete="one-time-code" placeholder="6-digit OTP" value="<?= e($_POST['otp'] ?? '') ?>"><small class="auth-hint" id="suOtpMsg">The OTP is valid for 10 minutes.</small></div><?php endif; ?>
-  <div class="su-f su-wide"><label for="suEmail">Email</label><input type="email" name="email" id="suEmail" required autocomplete="email" value="<?= e($_POST['email'] ?? '') ?>"></div>
-  <?php if ($suJoin): /* community already chosen: no need to pick it again */ ?>
+  <?php $suOld = fn($k) => e($_POST[$k] ?? ''); $suOther = fn($k) => ($_POST[$k] ?? '') === '__other'; ?>
+  <?php if ($suJoin): /* community already chosen on the Join page */ ?>
   <input type="hidden" name="community_id" id="suComm" value="<?= (int)$suJoin['id'] ?>">
-  <div class="su-f su-wide">
   <?php else: ?>
-  <div class="su-f"><label for="suComm">Community</label><select name="community_id" id="suComm" required>
+  <div class="su-f"><label for="suComm">Community <b class="su-req">*</b></label><select name="community_id" id="suComm" required>
     <option value="">Select your community</option>
     <?php foreach ($suComms as $c): ?><option value="<?= (int)$c['id'] ?>"<?= (int)$c['id'] === $suPick ? ' selected' : '' ?>><?= e($c['name']) ?></option><?php endforeach; ?>
   </select></div>
-  <div class="su-f">
-  <?php endif; ?><label for="suSub">Sub-community <span class="auth-opt">(optional)</span></label><input name="sub_community" id="suSub" maxlength="120" list="suSubList" autocomplete="off" placeholder="Type or choose your sub-community" value="<?= e($_POST['sub_community'] ?? '') ?>">
-  <datalist id="suSubList"></datalist></div>
-  <div class="su-f"><label for="suPw">Password</label><input type="password" name="password" id="suPw" required minlength="8" autocomplete="new-password">
+  <?php endif; ?>
+  <div class="su-f<?= $suJoin ? ' su-wide' : '' ?>"><label for="suSub">Sub-community <b class="su-req">*</b></label><select name="sub_community" id="suSub" required data-old="<?= $suOld('sub_community') ?>"><option value="">Select your sub-community</option></select>
+    <input name="sub_community_other" id="suSubOther" class="su-other" maxlength="120" placeholder="Type your sub-community" value="<?= $suOld('sub_community_other') ?>"<?= $suOther('sub_community') ? '' : ' hidden' ?>></div>
+  <div class="su-f"><label for="suName">Name <b class="su-req">*</b></label><input name="name" id="suName" required maxlength="60" autocomplete="given-name" placeholder="Your first name" value="<?= $suOld('name') ?>"></div>
+  <div class="su-f"><label for="suSur">Surname <b class="su-req">*</b></label><select name="surname" id="suSur" required data-old="<?= $suOld('surname') ?>"><option value="">Select your surname</option></select>
+    <input name="surname_other" id="suSurOther" class="su-other" maxlength="60" autocomplete="family-name" placeholder="Type your surname" value="<?= $suOld('surname_other') ?>"<?= $suOther('surname') ? '' : ' hidden' ?>></div>
+  <div class="su-f"><label for="suPhone">Phone number <b class="su-req">*</b></label><?php if ($suOtp): ?><div class="su-otp-row"><?php endif; ?><input type="tel" name="phone" id="suPhone" required inputmode="numeric" maxlength="10" pattern="[6-9][0-9]{9}" placeholder="10-digit mobile number" title="10-digit mobile number" autocomplete="tel" value="<?= $suOld('phone') ?>"><?php if ($suOtp): ?><button type="button" class="su-otp-btn" id="suOtpSend">Send OTP</button></div><?php endif; ?></div>
+  <div class="su-f"><label for="suEmail">Email <span class="auth-opt">(optional)</span></label><input type="email" name="email" id="suEmail" autocomplete="email" placeholder="name@example.com" value="<?= $suOld('email') ?>"></div>
+  <?php if ($suOtp): ?><div class="su-f su-wide su-otp" id="suOtpBox"<?= !empty($_POST['otp']) || pl_phone_verified((string)($_POST['phone'] ?? '')) ? '' : ' hidden' ?>><label for="suOtp">Enter the OTP sent to your mobile</label><input name="otp" id="suOtp" inputmode="numeric" maxlength="6" pattern="[0-9]{6}" autocomplete="one-time-code" placeholder="6-digit OTP" value="<?= $suOld('otp') ?>"><small class="auth-hint" id="suOtpMsg">The OTP is valid for 10 minutes.</small></div><?php endif; ?>
+  <div class="su-f"><label for="suState">State <b class="su-req">*</b></label><select name="state" id="suState" required>
+    <option value="">Select your state</option>
+    <?php foreach ($suStates as $s): ?><option<?= ($_POST['state'] ?? '') === $s ? ' selected' : '' ?>><?= e($s) ?></option><?php endforeach; ?>
+  </select></div>
+  <div class="su-f"><label for="suDist">District <b class="su-req">*</b></label><select name="district" id="suDist" required data-old="<?= $suOld('district') ?>"><option value="">Select your state first</option></select>
+    <input name="district_other" id="suDistOther" class="su-other" maxlength="80" placeholder="Type your district" value="<?= $suOld('district_other') ?>"<?= $suOther('district') ? '' : ' hidden' ?>></div>
+  <div class="su-f"><label for="suPw">Password <b class="su-req">*</b></label><input type="password" name="password" id="suPw" required minlength="8" autocomplete="new-password">
   <small class="auth-hint">At least 8 characters, with letters and numbers.</small></div>
-  <div class="su-f"><label for="suPw2">Confirm password</label><input type="password" name="confirm" id="suPw2" required autocomplete="new-password">
+  <div class="su-f"><label for="suPw2">Confirm password <b class="su-req">*</b></label><input type="password" name="confirm" id="suPw2" required autocomplete="new-password">
   <small class="auth-hint" id="pwMatch" hidden></small></div>
   </div>
   <button class="btn btn-primary btn-block">Sign up</button>
@@ -109,7 +137,7 @@ $pageTitle = $suJoin ? 'Join the ' . $suJoin['name'] . ' Family' : 'Sign up'; in
 .su-comm-change:hover{background:#eef5fc}
 @media(max-width:560px){.su-comm{grid-template-columns:auto 1fr}.su-comm-change{grid-column:1/-1;justify-self:start}}
 </style>
-<style>.su-fee{border:1px solid #d7e6f3;border-radius:14px;overflow:hidden;margin:0 0 18px}.su-fee-top{display:flex;align-items:center;gap:12px;padding:10px 14px;background:linear-gradient(120deg,#07579D,#1689CF);color:#fff}.su-fee-amt{font:800 1.6rem Manrope,Inter,sans-serif;line-height:1}.su-fee-top b{display:block;font-size:.92rem}.su-fee-top small{display:block;font-size:.76rem;opacity:.9}.su-fee-free{padding:10px 14px;background:#f2fbf6}.su-free-tag{display:inline-flex;align-items:center;gap:6px;background:#1fa37a;color:#fff;border-radius:20px;padding:3px 10px;font-size:.74rem;font-weight:700}.su-fee-free ul{list-style:none;margin:8px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:6px}.su-fee-free li{font-size:.78rem;color:#13563f;background:#fff;border:1px solid #cdeedd;border-radius:20px;padding:3px 9px}.su-fee-free li i{color:#1fa37a;margin-right:3px}@media (min-width:1180px){.auth-card:has(#signupForm){max-width:600px}.su-grid{display:grid;grid-template-columns:1fr 1fr;column-gap:16px;align-items:start}.su-wide{grid-column:1/-1}}.su-f select,.su-f input{width:100%}.auth-opt{font-weight:400;color:#64748b;font-size:.85em}select#suComm{width:100%}.auth-hint{display:block;margin:6px 0 12px;color:#64748b;font-size:.82rem}.auth-hint.bad{color:#c0264f}.auth-hint.ok{color:#15803d}.su-otp-row{display:flex;gap:8px}.su-otp-row input{flex:1;min-width:0}.su-otp-btn{flex:none;border:1px solid var(--blue,#07579D);background:#fff;color:var(--blue,#07579D);font-weight:700;border-radius:10px;padding:0 14px;cursor:pointer;white-space:nowrap}.su-otp-btn:disabled{opacity:.6;cursor:default}.su-otp input{letter-spacing:.3em;font-weight:700}</style>
+<style>.su-fee{border:1px solid #d7e6f3;border-radius:14px;overflow:hidden;margin:0 0 18px}.su-fee-top{display:flex;align-items:center;gap:12px;padding:10px 14px;background:linear-gradient(120deg,#07579D,#1689CF);color:#fff}.su-fee-amt{font:800 1.6rem Manrope,Inter,sans-serif;line-height:1}.su-fee-top b{display:block;font-size:.92rem}.su-fee-top small{display:block;font-size:.76rem;opacity:.9}.su-fee-free{padding:10px 14px;background:#f2fbf6}.su-free-tag{display:inline-flex;align-items:center;gap:6px;background:#1fa37a;color:#fff;border-radius:20px;padding:3px 10px;font-size:.74rem;font-weight:700}.su-fee-free ul{list-style:none;margin:8px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:6px}.su-fee-free li{font-size:.78rem;color:#13563f;background:#fff;border:1px solid #cdeedd;border-radius:20px;padding:3px 9px}.su-fee-free li i{color:#1fa37a;margin-right:3px}@media (min-width:1180px){.auth-card:has(#signupForm){max-width:600px}.su-grid{display:grid;grid-template-columns:1fr 1fr;column-gap:16px;align-items:start}.su-wide{grid-column:1/-1}}.su-f select,.su-f input{width:100%}.auth-opt{font-weight:400;color:#64748b;font-size:.85em}select#suComm{width:100%}.auth-hint{display:block;margin:6px 0 12px;color:#64748b;font-size:.82rem}.auth-hint.bad{color:#c0264f}.auth-hint.ok{color:#15803d}.su-otp-row{display:flex;gap:8px}.su-otp-row input{flex:1;min-width:0}.su-otp-btn{flex:none;border:1px solid var(--blue,#07579D);background:#fff;color:var(--blue,#07579D);font-weight:700;border-radius:10px;padding:0 14px;cursor:pointer;white-space:nowrap}.su-otp-btn:disabled{opacity:.6;cursor:default}.su-otp input{letter-spacing:.3em;font-weight:700}.su-req{color:#c0264f;font-weight:700}.su-other{margin-top:8px}.su-other[hidden]{display:none}.su-f select:disabled{background:#f1f5f9;color:#64748b;cursor:not-allowed}</style>
 <script>
 (function () {
   var f = document.getElementById('signupForm'); if (!f) return;
@@ -123,13 +151,33 @@ $pageTitle = $suJoin ? 'Join the ' . $suJoin['name'] . ' Family' : 'Sign up'; in
   }
   pw.addEventListener('input', check); cf.addEventListener('input', check);
   f.phone.addEventListener('input', function () { this.value = this.value.replace(/\D/g, '').slice(0, 10); });
-  var subs = <?= json_encode($suSubs, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG) ?>, dl = document.getElementById('suSubList');
-  function fillSubs() {
-    var list = subs[f.community_id.value] || [];
-    dl.innerHTML = list.map(function (s) { var o = document.createElement('option'); o.value = s; return o.outerHTML; }).join('');
-    f.sub_community.placeholder = f.community_id.value ? (list.length ? 'Type or choose your sub-community' : 'Type your sub-community') : 'Select your community first';
+  var lists = { sub: <?= json_encode($suSubs, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG) ?>, sur: <?= json_encode($suSurnames, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG) ?>, dist: <?= json_encode($suDistricts, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG) ?> };
+  // fill a dropdown, keep the earlier choice, and add "Other" so a missing value can be typed
+  function fill(sel, other, items, empty, first) {
+    var keep = sel.value || sel.getAttribute('data-old') || ''; sel.removeAttribute('data-old');
+    sel.innerHTML = '';
+    var add = function (v, t) { var o = document.createElement('option'); o.value = v; o.textContent = t; sel.appendChild(o); };
+    add('', first ? empty : 'Select ' + empty);
+    if (first) { sel.disabled = true; other.hidden = true; return; }
+    sel.disabled = false;
+    items.forEach(function (v) { add(v, v); });
+    add('__other', items.length ? 'Other (type it)' : 'Type it below');
+    if (keep && Array.prototype.some.call(sel.options, function (o) { return o.value === keep; })) sel.value = keep;
+    else if (!items.length) sel.value = '__other';
+    toggle(sel, other);
   }
-  if (f.community_id.tagName === 'SELECT') f.community_id.addEventListener('change', fillSubs); fillSubs();
+  function toggle(sel, other) { other.hidden = sel.value !== '__other'; other.required = !other.hidden; if (!other.hidden && document.activeElement === sel) other.focus(); }
+  var comm = f.community_id, sub = f.sub_community, subO = f.sub_community_other, sur = f.surname, surO = f.surname_other, st = f.state, dist = f.district, distO = f.district_other;
+  function byComm() {
+    var c = comm.value;
+    fill(sub, subO, lists.sub[c] || [], c ? 'your sub-community' : 'Select your community first', !c);
+    fill(sur, surO, lists.sur[c] || [], c ? 'your surname' : 'Select your community first', !c);
+  }
+  function byState() { fill(dist, distO, lists.dist[st.value] || [], st.value ? 'your district' : 'Select your state first', !st.value); }
+  if (comm.tagName === 'SELECT') comm.addEventListener('change', byComm);
+  st.addEventListener('change', byState);
+  [[sub, subO], [sur, surO], [dist, distO]].forEach(function (p) { p[0].addEventListener('change', function () { toggle(p[0], p[1]); }); });
+  byComm(); byState();
   // Send OTP / Resend OTP (30 s wait), 10-minute validity
   var send = document.getElementById('suOtpSend'); if (!send) return;
   var box = document.getElementById('suOtpBox'), om = document.getElementById('suOtpMsg'), timer = null;

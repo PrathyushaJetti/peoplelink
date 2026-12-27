@@ -18,7 +18,7 @@ $GLOBALS['PL_SETTINGS']['master_values_need_approval'] = ['Master data: values t
 /* field => [label, parent field ('community' = the member's community)] */
 const PL_MASTER_FIELDS = [
     'state' => ['State', null], 'district' => ['District', 'state'], 'mandal' => ['Mandal', 'district'], 'village' => ['Village', 'mandal'],
-    'city' => ['City / Town', null], 'sub_community' => ['Sub-community / Sub-caste', 'community'], 'gothram' => ['Gothram', null], 'native_place' => ['Native place', null],
+    'city' => ['City / Town', null], 'sub_community' => ['Sub-community / Sub-caste', 'community'], 'surname' => ['Surname', 'community'], 'gothram' => ['Gothram', null], 'native_place' => ['Native place', null],
     'qualification' => ['Qualification / Degree / Course', null], 'occupation' => ['Occupation / Profession', null], 'designation' => ['Designation', null], 'company' => ['Company / Business', null],
     // More central lists
     'country' => ['Country', null], 'specialization' => ['Specialization', null], 'industry' => ['Industry', null],
@@ -28,7 +28,7 @@ const PL_MASTER_FIELDS = [
 const PL_MASTER_ALIASES = [
     'state' => 'state', 'address_state' => 'state', 'district' => 'district', 'address_district' => 'district', 'mandal' => 'mandal', 'address_mandal' => 'mandal',
     'village' => 'village', 'address_village' => 'village', 'city' => 'city', 'address_city' => 'city', 'current_city' => 'city', 'event_city' => 'city', 'ad_city' => 'city', 'work_location' => 'city',
-    'sub_community' => 'sub_community', 'subcommunity' => 'sub_community', 'gothram' => 'gothram', 'gotram' => 'gothram', 'community_gotram' => 'gothram',
+    'sub_community' => 'sub_community', 'subcommunity' => 'sub_community', 'surname' => 'surname', 'gothram' => 'gothram', 'gotram' => 'gothram', 'community_gotram' => 'gothram',
     'native_place' => 'native_place', 'family_location' => 'native_place', 'birth_place' => 'native_place',
     'qualification' => 'qualification', 'education' => 'qualification', 'education_detail' => 'qualification', 'primary_education' => 'qualification',
     'occupation' => 'occupation', 'profession' => 'occupation', 'primary_occupation' => 'occupation', 'designation' => 'designation', 'company' => 'company', 'company_name' => 'company',
@@ -94,6 +94,7 @@ function pl_master_learn(array $in, int $cid = 0, ?int $uid = null): void {
         $mid = isset($v['mandal']) ? pl_master_remember('mandal', $v['mandal'], $did, $uid)[0] : 0;
         if (isset($v['village'])) pl_master_remember('village', $v['village'], $mid, $uid);
         if (isset($v['sub_community']) && $cid) pl_master_remember('sub_community', $v['sub_community'], $cid, $uid);
+        if (isset($v['surname']) && $cid) pl_master_remember('surname', $v['surname'], $cid, $uid);
         foreach (['city', 'gothram', 'native_place', 'qualification', 'occupation', 'designation', 'company', 'country', 'specialization', 'industry'] as $f) if (isset($v[$f])) pl_master_remember($f, $v[$f], 0, $uid);
     } catch (Throwable $e) { error_log('PL master learn: ' . $e->getMessage()); }
 }
