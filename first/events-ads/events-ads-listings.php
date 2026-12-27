@@ -32,9 +32,9 @@ $selectedStatus = (string)($_GET['event_status'] ?? '');
 if ($selectedStatus === 'completed') $selectedWhen = 'past';
 if ($elWantEvents) {
     $f = ['q' => $selectedKeyword, 'city' => $selectedLocation, 'category' => $elCat, 'sort' => $elSort ?: ($selectedWhen === 'past' ? 'date_desc' : 'date')];
-    $w = [$selectedWhen === 'past' ? 't.event_date < CURDATE()' : ($selectedWhen === 'all' ? '1=1' : 't.event_date >= CURDATE()')];
+    $w = [$selectedWhen === 'past' ? 'COALESCE(t.end_date, t.event_date) < CURDATE()' : ($selectedWhen === 'all' ? '1=1' : 'COALESCE(t.end_date, t.event_date) >= CURDATE()')];
     $wa = [];
-    if ($selectedDate !== '' && strtotime($selectedDate)) { $w[] = 't.event_date=?'; $wa[] = date('Y-m-d', strtotime($selectedDate)); }
+    if ($selectedDate !== '' && strtotime($selectedDate)) { $w[] = '? BETWEEN t.event_date AND COALESCE(t.end_date, t.event_date)'; $wa[] = date('Y-m-d', strtotime($selectedDate)); }
     if ($selectedStatus === 'ongoing') $w[] = 't.event_date <= CURDATE() AND COALESCE(t.end_date, t.event_date) >= CURDATE()';
     $range = (string)($_GET['date_range'] ?? '');
     if ($range === 'this-week') $w[] = 't.event_date BETWEEN CURDATE() AND CURDATE() + INTERVAL 7 DAY';

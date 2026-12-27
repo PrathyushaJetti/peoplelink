@@ -26,8 +26,10 @@ $chJobs = $chSafe("SELECT id, job_title, company_name, location, city, experienc
 $chUpdates = [];
 foreach ($chSafe("SELECT title, message, created_at FROM user_notifications WHERE user_id IS NULL AND community_id=? ORDER BY id DESC LIMIT 3", [$chCid]) as $n)
     $chUpdates[] = ['tag' => 'ANNOUNCEMENT', 'date' => $n['created_at'], 'title' => $n['title'], 'text' => $n['message'], 'url' => $U['events'], 'img' => null];
-foreach ($chSafe("SELECT id, title, description, event_date, image FROM events WHERE status='approved' AND is_active=1 AND community_id=? AND event_date >= CURDATE() ORDER BY event_date LIMIT 3", [$chCid]) as $ev)
-    $chUpdates[] = ['tag' => 'EVENT', 'date' => $ev['event_date'], 'title' => $ev['title'], 'text' => $ev['description'], 'url' => 'event-details.php?id=' . (int)$ev['id'], 'img' => $ev['image'] ?: null];
+$chEvents = $chSafe("SELECT id, title, description, event_date, image FROM events WHERE status='approved' AND is_active=1 AND community_id=? AND COALESCE(end_date, event_date) >= CURDATE() ORDER BY event_date LIMIT 3", [$chCid]);
+$chEvPics = pl_ent_covers(pl_entity('event'), array_column($chEvents, 'id'));
+foreach ($chEvents as $ev)
+    $chUpdates[] = ['tag' => 'EVENT', 'date' => $ev['event_date'], 'title' => $ev['title'], 'text' => $ev['description'], 'url' => 'event-details.php?id=' . (int)$ev['id'], 'img' => $ev['image'] ?: ($chEvPics[$ev['id']] ?? null)];
 foreach (array_slice($chJobs, 0, 3) as $j)
     $chUpdates[] = ['tag' => 'NEW JOB', 'date' => null, 'title' => $j['job_title'] . ' at ' . $j['company_name'], 'text' => 'A new job was shared in the ' . $chName . ' community.', 'url' => 'job/job-details.php?id=' . (int)$j['id'], 'img' => null];
 $chUpdates = array_slice($chUpdates, 0, 3);
@@ -273,6 +275,8 @@ echo '<style>/* the community\'s own pictures */.leader-image{position:relative}
 
     </section>
 
+
+    <?php include __DIR__ . '/_ads_slider.php'; ?>
 
     <!-- ======================================================
          QUICK COMMUNITY NAVIGATION

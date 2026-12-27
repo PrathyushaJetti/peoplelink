@@ -1,206 +1,262 @@
 <?php
-// Post / Edit Event or Advertisement (live: events_create / events_update, ads_create / ads_update; admin approves before it is public)
+// Post / edit an event or an advertisement. Saved through the shared actions (events_create / ads_create ...);
+// a fee, when it applies, is paid on pay-post.php before the admin checks the post.
 require_once dirname(__DIR__) . '/_web.php';
 web_require_login();
 web_require_community();
-$peKind = ($_GET['kind'] ?? $_POST['post_type'] ?? 'event') === 'advertisement' ? 'advertisement' : 'event';
-$peEditId = (int)($_GET['edit'] ?? $_POST['edit_id'] ?? 0);
-$peE = pl_entity($peKind === 'advertisement' ? 'ad' : 'event');
-$peEdit = $peEditId ? pl_api_own($peE, $peEditId, $webUid) : null;
-if ($peEditId && !$peEdit) { flash('Listing not found.', 'error'); header('Location: my-events-ads.php'); exit; }
+$paAd = ($_GET['kind'] ?? $_POST['kind'] ?? 'event') === 'advertisement';
+$paKind = $paAd ? 'ad' : 'event';
+$paE = pl_entity($paKind);
+$paId = (int)($_GET['edit'] ?? $_POST['edit_id'] ?? 0);
+$paRow = $paId ? pl_api_own($paE, $paId, $webUid) : null;
+if ($paId && !$paRow) { flash('Listing not found.', 'error'); header('Location: my-events-ads.php'); exit; }
+if ($paRow && $paAd && $paRow['status'] === 'expired') { header('Location: pay-post.php?kind=ad&renew=1&id=' . $paId); exit; }
+
+$paMainImg = $paAd ? 'banner' : 'image';
+$paMax = (int)$paE['gallery'];
+$paPhotos = $paRow ? pl_media($paE, $paId, 'image') : [];
+if (!empty($paRow[$paMainImg])) array_unshift($paPhotos, ['id' => 'main', 'url' => $paRow[$paMainImg], 'thumbnail_url' => pl_thumb($paRow[$paMainImg])]);
+$paFee = pl_ads_fee_on($paKind);
+$paPackages = $paAd ? pl_ads_packages() : [];
+$paDayFee = $paAd ? 0 : (float)(pl_event_fee()['price'] ?? 0);
+$paLocked = $paAd && $paRow && !empty($paRow['approved_by']);                 // dates and package are fixed once the ad was live
+$paPaid = $paRow && ($paRow['payment_status'] ?? '') === 'paid';
+$paBytes = fn($v) => (int)$v * ['k' => 1024, 'm' => 1048576, 'g' => 1073741824][strtolower(substr(trim((string)$v), -1)) ?: 'm'];
+$paPostMax = $paBytes(ini_get('post_max_size')) ?: 8 * 1048576;
+$paVideoMb = min((int)pl_setting('ads_video_mb'), (int)floor($paBytes(ini_get('upload_max_filesize')) / 1048576), (int)floor($paPostMax / 1048576) - 1);
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     header('Content-Type: application/json; charset=utf-8');
-    if (!hash_equals((string)($_SESSION['csrf'] ?? ''), (string)($_POST['csrf'] ?? ''))) { echo json_encode(['ok' => false, 'error' => 'Your session expired. Please refresh the page and try again.']); exit; }
-    $in = $_POST;
-    $join = fn(...$p) => trim(implode("\n\n", array_filter(array_map(fn($x) => trim((string)$x), $p), 'strlen')));
-    if ($peKind === 'event') {
-        $reg = ($in['registration_required'] ?? 'yes') === 'yes';
-        $dl = trim((string)($in['registration_closing_date'] ?? ''));
-        if ($reg && $dl !== '' && !empty($in['event_date']) && $dl > $in['event_date']) { echo json_encode(['ok' => false, 'error' => 'The registration closing date must be on or before the event date.']); exit; }
-        $map = [
-            'title' => $in['event_name'] ?? '', 'category_id' => $in['event_category'] ?? '', 'organizer' => $in['organiser_name'] ?? '',
-            'description' => $join($in['event_short_description'] ?? '', $in['event_description'] ?? ''),
-            'event_date' => $in['event_date'] ?? '', 'end_date' => $in['end_date'] ?? '', 'start_time' => $in['start_time'] ?? '', 'end_time' => $in['end_time'] ?? '',
-            'venue' => $in['venue_name'] ?? '', 'city' => $in['event_city'] ?? '', 'address' => $in['event_address'] ?? '',
-            'contact_phone' => $in['mobile_number'] ?? '', 'contact_email' => $in['email'] ?? '', 'live_link' => $in['live_link'] ?? '',
-            'registration_link' => $in['registration_link'] ?? '', 'max_registrations' => $reg ? ($in['max_participants'] ?? '') : '',
-            'registration_open' => $reg ? 1 : 0, 'registration_deadline' => $reg ? $dl : '',
-            'registration_details' => $join(
-                $reg ? 'Registration required.' : 'No registration needed — just come along.',
-                ($in['entry_type'] ?? 'free') === 'paid' ? 'Entry fee: ₹' . ($in['entry_fee'] ?? '') : 'Free entry.',
-                !empty($in['registration_closing_date']) ? 'Registrations close on ' . date('d M Y', strtotime($in['registration_closing_date'])) . '.' : ''),
-            // extras kept in details
-            'contact_person' => $in['contact_person'] ?? '', 'whatsapp' => $in['whatsapp_number'] ?? '', 'entry_type' => $in['entry_type'] ?? 'free', 'entry_fee' => $in['entry_fee'] ?? '',
-            'registration_required' => $reg ? 'yes' : 'no', 'registration_closing_date' => $in['registration_closing_date'] ?? '', 'short_description' => $in['event_short_description'] ?? '',
-        ];
-        $files = !empty($_FILES['event_image']['name']) ? ['image' => $_FILES['event_image']] : [];
-    } else {
-        $map = [
-            'title' => $in['ad_title'] ?? '', 'advertiser' => $in['advertiser_name'] ?? '',
-            'description' => $join($in['ad_short_description'] ?? '', $in['ad_description'] ?? '', !empty($in['product_service_name']) ? 'Product / service: ' . $in['product_service_name'] : '',
-                !empty($in['ad_price']) ? 'Price: ₹' . $in['ad_price'] : '', !empty($in['offer_details']) ? 'Offer: ' . $in['offer_details'] : '',
-                trim(implode(', ', array_filter([$in['ad_address'] ?? '', $in['ad_area'] ?? '', $in['ad_city'] ?? ''])), ', ') !== '' ? 'Location: ' . trim(implode(', ', array_filter([$in['ad_address'] ?? '', $in['ad_area'] ?? '', $in['ad_city'] ?? ''])), ', ') : ''),
-            'category_id' => $in['ad_category'] ?? '', 'cta_label' => $in['cta_label'] ?? 'Learn More', 'advertiser_city' => $in['ad_city'] ?? '', 'advertiser_about' => $in['advertiser_about'] ?? '',
-            'link' => $in['ad_website'] ?? '', 'placement' => 'Module banner', 'start_date' => $in['ad_start_date'] ?? '', 'end_date' => $in['ad_end_date'] ?? '',
-            'contact_phone' => $in['mobile_number'] ?? '', 'contact_email' => $in['email'] ?? '',
-            // extras kept in details
-            'ad_category' => $in['ad_category'] ?? '', 'short_description' => $in['ad_short_description'] ?? '', 'product_service_name' => $in['product_service_name'] ?? '',
-            'ad_price' => $in['ad_price'] ?? '', 'offer_details' => $in['offer_details'] ?? '', 'ad_city' => $in['ad_city'] ?? '', 'ad_area' => $in['ad_area'] ?? '', 'ad_address' => $in['ad_address'] ?? '',
-            'contact_person' => $in['contact_person'] ?? '', 'whatsapp' => $in['whatsapp_number'] ?? '',
-        ];
-        $files = !empty($_FILES['ad_image']['name']) ? ['banner' => $_FILES['ad_image']] : [];
+    $fail = function (string $m, string $field = '') { echo json_encode(['ok' => false, 'error' => $m, 'field' => $field]); exit; };
+    if (!$_POST && (int)($_SERVER['CONTENT_LENGTH'] ?? 0) > 0) $fail('The photos and video are too large together. Remove some and try again.');
+    if (!hash_equals((string)($_SESSION['csrf'] ?? ''), (string)($_POST['csrf'] ?? ''))) $fail('Your session expired. Please refresh the page and try again.');
+    $in = array_map(fn($v) => is_string($v) ? trim($v) : $v, $_POST);
+    $v = function (string $k) use (&$in) { return is_string($in[$k] ?? null) ? $in[$k] : ''; };
+    $need = $paAd
+        ? ['advertiser' => 'Business name', 'category_id' => 'Category', 'title' => 'Advertisement title', 'description' => 'Description', 'contact_phone' => 'Mobile number', 'city' => 'City']
+        : ['category_id' => 'Event type', 'title' => 'Event title', 'organizer' => 'Hosted by', 'description' => 'Description', 'event_date' => 'Event date', 'contact_phone' => 'Mobile number'];
+    foreach ($need as $k => $label) if ($v($k) === '') $fail("$label is required.", $k);
+    foreach (['contact_phone' => 'mobile', 'whatsapp' => 'WhatsApp'] as $k => $label) {
+        if ($v($k) === '') continue;
+        $in[$k] = preg_replace('/[\s-]/', '', $v($k));
+        if (!preg_match('/^(\+?91)?[6-9]\d{9}$/', $in[$k])) $fail("Enter a valid 10-digit $label number.", $k);
     }
-    $map['visibility_type'] = ($in['visibility'] ?? '') === 'global' ? 'global' : 'community';
-    if ($peEdit) $map['id'] = $peEdit['id'];
-    $saveFiles = $_FILES; $_FILES = $files; $_POST = [];
-    $r = web_call(($peKind === 'event' ? 'events' : 'ads') . ($peEdit ? '_update' : '_create'), $map, true);
-    $_FILES = $saveFiles;
-    if (!empty($r['error'])) { echo json_encode(['ok' => false, 'error' => $r['error']]); exit; }
-    flash($peEdit ? ($r['message'] ?? 'Updated.') : ($peKind === 'event' ? 'Event' : 'Advertisement') . ' submitted. It will appear after admin approval.', 'success');
-    echo json_encode(['ok' => true, 'message' => $r['message'] ?? 'Saved.', 'redirect' => 'my-events-ads.php']); exit;
+    if ($v('link') !== '' && !preg_match('~^https?://~i', $v('link'))) $in['link'] = 'https://' . $v('link');
+    if ($v('live_link') !== '' && !preg_match('~^https?://~i', $v('live_link'))) $in['live_link'] = 'https://' . $v('live_link');
+    if ($paAd && $v('video_link') !== '' && !pl_video_embed($v('video_link'))) $fail('Paste a YouTube video link, for example https://youtu.be/…', 'video_link');
+
+    // photos: new ones from the picker, old ones taken off by the member
+    $drop = array_map('strval', (array)($_POST['remove_photo'] ?? []));
+    $kept = count(array_filter($paPhotos, fn($m) => !in_array((string)$m['id'], $drop, true)));
+    $new = count(pl_files_list(['photos' => $_FILES['photos'] ?? []]));
+    if ($paAd && !$kept && !$new) $fail('Add at least one photo.');
+    if ($kept + $new > $paMax) $fail("You can add up to $paMax photos.");
+
+    $keys = $paAd ? ['advertiser', 'category_id', 'title', 'description', 'video_link', 'contact_phone', 'whatsapp', 'contact_email', 'link', 'address', 'contact_person', 'start_date', 'package_id']
+        : ['category_id', 'title', 'organizer', 'description', 'event_date', 'end_date', 'start_time', 'end_time', 'venue', 'city', 'live_link', 'contact_phone', 'contact_email'];
+    $map = [];
+    foreach ($keys as $k) if (array_key_exists($k, $in)) $map[$k] = $v($k);
+    if ($paAd) {
+        $map += ['advertiser_city' => $v('city'), 'placement' => 'Home banner'];
+        if (!empty($in['remove_video'])) $map['remove_video_file'] = 1;
+    } else {
+        $open = !empty($in['registration_open']);
+        $map += ['visibility_type' => $v('visibility_type') === 'global' ? 'global' : 'community', 'registration_open' => $open ? 1 : 0,
+            'max_registrations' => $open ? $v('max_registrations') : '', 'registration_deadline' => $open ? $v('registration_deadline') : ''];
+        if ($open && $v('registration_deadline') !== '' && $v('registration_deadline') > ($v('end_date') ?: $v('event_date'))) $fail('Registration must close on or before the event date.', 'registration_deadline');
+    }
+    if ($paRow) $map['id'] = $paId;
+
+    $files = $_FILES;
+    $video = !empty($files['video_file']['name']) ? ['video_file' => $files['video_file']] : [];
+    // new post: photos go with it. Edit: photos are changed after the text is saved
+    $_FILES = $paRow ? $video : $video + ($new ? ['photos' => $files['photos']] : []);
+    if ($paRow && $new) foreach (pl_files_list(['photos' => $files['photos']]) as $f) if ($e = pl_upload_error($f, false, (int)pl_setting('ads_photo_mb'))) $fail($e);
+    $_POST = ['csrf' => $in['csrf']];
+    $r = web_call(($paAd ? 'ads' : 'events') . ($paRow ? '_update' : '_create'), $map, true);
+    if (!empty($r['error'])) $fail($r['error']);
+    $id = (int)($r['id'] ?? $r['item']['id'] ?? $paId);
+    $warn = $r['upload_error'] ?? null;
+    if ($paRow) {
+        foreach ($drop as $d) {
+            if ($d !== 'main') { pl_media_delete($paE, $id, (int)$d); continue; }
+            pl_entity_update($paE, $id, [$paMainImg => null]); pl_delete_file($paRow[$paMainImg]);
+        }
+        if ($new) $warn = pl_media_add($paE, $id, ['photos' => $files['photos']], $webUid)['error'] ?? null;
+    }
+    echo json_encode(['ok' => true, 'message' => $r['message'] ?? 'Saved.', 'upload_error' => $warn, 'pay_url' => !empty($r['payment_required']) ? $r['payment']['pay_url'] : null]); exit;
 }
 
-/* edit: fill the form from the saved listing */
-$peFill = null;
-if ($peEdit) {
-    $o = pl_ent_out($peE, $peEdit, $webUid, true); $d = (array)$o['details'];
-    $peFill = $peKind === 'event' ? [
-        'event_name' => $o['title'], 'event_category' => (string)$o['category_id'], 'organiser_name' => $o['organizer'], 'event_short_description' => $d['short_description'] ?? '',
-        'event_description' => trim(str_replace($d['short_description'] ?? "\0", '', (string)$o['description'])), 'event_date' => $o['event_date'], 'end_date' => $o['end_date'],
-        'start_time' => $o['start_time'], 'end_time' => $o['end_time'], 'venue_name' => $o['venue'], 'event_city' => $o['city'], 'event_address' => $o['address'],
-        'mobile_number' => $o['contact_phone'], 'email' => $o['contact_email'], 'live_link' => $o['live_link'], 'registration_link' => $o['registration_link'], 'max_participants' => $o['max_registrations'],
-        'contact_person' => $d['contact_person'] ?? '', 'whatsapp_number' => $d['whatsapp'] ?? '', 'entry_type' => $d['entry_type'] ?? 'free', 'entry_fee' => $d['entry_fee'] ?? '',
-        'registration_required' => isset($peEdit['registration_open']) ? ($peEdit['registration_open'] ? 'yes' : 'no') : ($d['registration_required'] ?? 'yes'),
-        'registration_closing_date' => (string)($peEdit['registration_deadline'] ?? '') ?: ($d['registration_closing_date'] ?? ''), 'visibility' => $o['visibility_type'],
-    ] : [
-        'ad_title' => $o['title'], 'advertiser_name' => $o['advertiser'], 'ad_short_description' => $d['short_description'] ?? '', 'ad_description' => (string)$o['description'],
-        'ad_website' => $o['link'], 'ad_start_date' => $o['start_date'], 'ad_end_date' => $o['end_date'], 'mobile_number' => $o['contact_phone'], 'email' => $o['contact_email'],
-        'ad_category' => $o['category_name'] ?? ($d['ad_category'] ?? ''), 'cta_label' => $o['cta_label'] ?? 'Learn More', 'advertiser_about' => $o['advertiser_about'] ?? '', 'product_service_name' => $d['product_service_name'] ?? '', 'ad_price' => $d['ad_price'] ?? '', 'offer_details' => $d['offer_details'] ?? '',
-        'ad_city' => $d['ad_city'] ?? '', 'ad_area' => $d['ad_area'] ?? '', 'ad_address' => $d['ad_address'] ?? '', 'contact_person' => $d['contact_person'] ?? '', 'whatsapp_number' => $d['whatsapp'] ?? '',
-        'visibility' => $o['visibility_type'],
-    ];
-    if ($peKind === 'advertisement') $peFill['ad_description'] = preg_replace('/^' . preg_quote((string)($d['short_description'] ?? ''), '/') . '\s*/', '', (string)$o['description']);
-    $peFill['_image'] = $peKind === 'event' ? ($o['image'] ?? null) : ($o['banner'] ?? null);
-}
-$peCats = pl_categories('events');
-$peUser = $webUser;
+$paDet = $paRow ? (json_decode((string)($paRow['details'] ?? ''), true) ?: []) : [];
+$paFill = $paRow ? $paRow + $paDet : ['contact_phone' => $webUser['phone'] ?? '', 'contact_email' => str_ends_with((string)$webUser['email'], '.local') ? '' : (string)$webUser['email'], 'start_date' => date('Y-m-d'),
+    'contact_person' => $webUser['name'] ?? '', 'organizer' => $webUser['name'] ?? ''];
+if ($paRow && $paAd) $paFill['city'] = $paRow['advertiser_city'];
+$val = fn(string $k) => h((string)($paFill[$k] ?? ''));
+$paCats = pl_categories($paAd ? 'ads' : 'events');
+$paLiveCat = 0; foreach ($paCats as $c) if ($c['name'] === 'Live Streaming Events') $paLiveCat = (int)$c['id'];
+$paComms = (int)scalar('SELECT COUNT(*) FROM communities WHERE is_active=1');
+$paPkSel = (int)($paRow['package_id'] ?? 0) ?: (int)($paPackages[0]['id'] ?? 0);
+$paFrom = $paPackages ? (float)$paPackages[0]['price'] : 0;
+/* one form row: label + control */
+$paField = function (string $name, string $label, string $control, bool $req = false, string $help = '', string $cls = '') {
+    return '<div class="pa-field ' . $cls . '"><label for="pa_' . $name . '">' . $label . ($req ? ' <b aria-hidden="true">*</b>' : ' <i>optional</i>') . '</label>' . $control . ($help !== '' ? '<small>' . $help . '</small>' : '') . '</div>';
+};
+$paIn = fn(string $name, string $type = 'text', string $ph = '', bool $req = false, string $more = '') =>
+    '<input id="pa_' . $name . '" name="' . $name . '" type="' . $type . '" value="' . h(str_contains($type, 'time') ? substr((string)($paFill[$name] ?? ''), 0, 5) : (string)($paFill[$name] ?? '')) . '" placeholder="' . h($ph) . '"' . ($req ? ' required' : '') . ' ' . $more . '>';
 include 'header.php';
 ?>
-<?= web_js_boot() ?>
- 
-<main class="pl-post-page">
-  <section class="pl-post-hero"><div class="pl-wrap pl-hero-inner">
-    <div><span class="pl-eyebrow"><i class="fa-solid fa-calendar-check"></i> PEOPLELINK COMMUNITY</span>
-      <h1>Bring your <span>event</span> or offer to the community.</h1>
-      <p>Create an event announcement or share a business offer with the right audience. Submit your details for review and keep your community informed.</p>
-      <div class="pl-hero-points"><span><i class="fa-solid fa-circle-check"></i> Easy submission</span><span><i class="fa-solid fa-shield-halved"></i> Approval-ready</span><span><i class="fa-solid fa-people-group"></i> Community-first</span></div>
+<link rel="stylesheet" href="ads.css?v=<?= @filemtime(__DIR__ . '/ads.css') ?>">
+<main class="pa">
+  <header class="pa-hero">
+    <div class="pa-wrap">
+      <a class="pa-back" href="events-ads-home.php"><i class="fa-solid fa-arrow-left"></i> Events and advertisements</a>
+      <h1><?= $paRow ? ($paAd ? 'Edit your advertisement' : 'Edit your event') : ($paAd ? 'Post an advertisement' : 'Post an event') ?></h1>
+      <p><?= $paAd ? 'Your advertisement is shown in all ' . $paComms . ' communities and in the scrolling banner on the homepage.' : 'Birthdays, anniversaries, weddings, family functions, live streams and other celebrations.' ?></p>
     </div>
-    <div class="pl-hero-art"><div class="pl-art-back"><i class="fa-solid fa-bullhorn"></i> Share an offer</div><div class="pl-art-front"><div class="pl-art-icon"><i class="fa-solid fa-calendar-days"></i></div><strong>Make it happen.</strong><small>Events • People • Community</small><div class="pl-art-dots"><b></b><b></b><b></b><b></b></div></div></div>
-  </div></section>
-  <section class="pl-wrap pl-main">
-    <div class="pl-intro"><div><span class="pl-kicker">CREATE A NEW POST</span><h2><?= $peEdit ? 'Edit ' . ($peKind === 'event' ? 'Event' : 'Advertisement') : 'Post Event / Advertisement' ?></h2><p>Choose a type, complete the relevant details, and preview before submitting.</p></div><div class="pl-step"><b>01</b><span><strong>One simple form</strong><small>Only relevant fields are shown</small></span></div></div>
-    <form id="plPostForm" enctype="multipart/form-data" novalidate method="post"><input type="hidden" name="csrf" value="<?= h(csrf_token()) ?>"><input type="hidden" name="edit_id" value="<?= (int)($peEdit['id'] ?? 0) ?>">
-      <section class="pl-card">
-        <div class="pl-card-title"><span class="pl-title-icon"><i class="fa-solid fa-layer-group"></i></span><div><h3>What would you like to post?</h3><p>Select a post type to display the right fields.</p></div></div>
-        <div class="pl-type-grid">
-          <label class="pl-type-option<?= $peKind === 'event' ? ' is-selected' : '' ?>"<?= $peEdit && $peKind !== 'event' ? ' hidden' : '' ?>><input type="radio" name="post_type" value="event"<?= $peKind === 'event' ? ' checked' : '' ?>><span class="pl-type-icon"><i class="fa-solid fa-calendar-days"></i></span><span><strong>Event</strong><small>Meetups, functions, programs and community gatherings</small></span><b class="pl-check"><i class="fa-solid fa-check"></i></b></label>
-          <label class="pl-type-option<?= $peKind === 'advertisement' ? ' is-selected' : '' ?>"<?= $peEdit && $peKind !== 'advertisement' ? ' hidden' : '' ?>><input type="radio" name="post_type" value="advertisement"<?= $peKind === 'advertisement' ? ' checked' : '' ?>><span class="pl-type-icon pl-ad-icon"><i class="fa-solid fa-bullhorn"></i></span><span><strong>Advertisement</strong><small>Promote a business, product, service or special offer</small></span><b class="pl-check"><i class="fa-solid fa-check"></i></b></label>
+  </header>
+
+  <div class="pa-wrap pa-body">
+    <?php if (!$paRow): ?>
+    <nav class="pa-kinds" aria-label="What do you want to post?">
+      <a href="?kind=event"<?= !$paAd ? ' class="is-on" aria-current="page"' : '' ?>><i class="fa-solid fa-cake-candles"></i><span><b>Event</b><?= $paAd ? '₹' . number_format((float)(pl_event_fee()['price'] ?? PL_EVENT_FEE)) : '₹' . number_format($paDayFee) ?> for each day</span></a>
+      <a href="?kind=advertisement"<?= $paAd ? ' class="is-on" aria-current="page"' : '' ?>><i class="fa-solid fa-bullhorn"></i><span><b>Advertisement</b>from ₹<?= number_format($paAd ? $paFrom : (float)(pl_ads_packages()[0]['price'] ?? 199)) ?> a month</span></a>
+    </nav>
+    <?php endif; ?>
+
+    <div class="pa-done" id="paDone" hidden>
+      <i class="fa-solid fa-circle-check"></i>
+      <h2 id="paDoneTitle"><?= $paRow ? 'Changes saved' : 'Sent for approval' ?></h2>
+      <p id="paDoneText"></p>
+      <div><a class="pa-btn" href="my-events-ads.php">View my posts</a><a class="pa-btn pa-btn--line" href="post-event-ad.php?kind=<?= $paAd ? 'advertisement' : 'event' ?>">Post another</a></div>
+    </div>
+
+    <form id="paForm" enctype="multipart/form-data" novalidate>
+      <?= web_csrf_field() ?>
+      <input type="hidden" name="kind" value="<?= $paAd ? 'advertisement' : 'event' ?>">
+      <?php if ($paRow): ?><input type="hidden" name="edit_id" value="<?= $paId ?>"><?php endif; ?>
+      <?php if ($paRow && $paRow['status'] === 'rejected' && trim((string)$paRow['rejection_reason']) !== ''): ?><p class="pa-note pa-note--warn"><b>Changes asked by the admin:</b> <?= h($paRow['rejection_reason']) ?></p><?php endif; ?>
+      <p class="pa-error" id="paError" role="alert" hidden></p>
+
+      <fieldset>
+        <legend><?= $paAd ? 'Your business' : 'The event' ?></legend>
+        <div class="pa-grid">
+          <?php $paCatSel = '<select id="pa_category_id" name="category_id" required><option value="">Choose</option>' . implode('', array_map(fn($c) => '<option value="' . (int)$c['id'] . '"' . ((int)$c['id'] === (int)($paFill['category_id'] ?? 0) ? ' selected' : '') . '>' . h($c['name']) . '</option>', $paCats)) . '</select>'; ?>
+          <?php if ($paAd): ?>
+          <?= $paField('advertiser', 'Business or organisation name', $paIn('advertiser', 'text', 'e.g. Sri Sai Multispeciality Hospital', true, 'maxlength="150"'), true) ?>
+          <?= $paField('category_id', 'Category', $paCatSel, true) ?>
+          <?= $paField('title', 'Advertisement title', $paIn('title', 'text', 'e.g. Free health check-up camp this month', true, 'maxlength="150"'), true, '', 'is-wide') ?>
+          <?= $paField('description', 'Description', '<textarea id="pa_description" name="description" rows="5" maxlength="5000" required placeholder="What you offer, timings, prices and offers">' . $val('description') . '</textarea>', true, '', 'is-wide') ?>
+          <?php else: ?>
+          <?= $paField('category_id', 'Event type', $paCatSel, true) ?>
+          <?= $paField('organizer', 'Hosted by', $paIn('organizer', 'text', 'Family or organisation name', true, 'maxlength="150"'), true) ?>
+          <?= $paField('title', 'Event title', $paIn('title', 'text', 'e.g. Ananya’s 1st birthday', true, 'maxlength="150"'), true, '', 'is-wide') ?>
+          <?= $paField('description', 'Description', '<textarea id="pa_description" name="description" rows="4" maxlength="5000" required placeholder="Invitation message and anything guests should know">' . $val('description') . '</textarea>', true, '', 'is-wide') ?>
+          <?php endif; ?>
         </div>
-      </section>
-      <div class="pl-layout"><div>
-        <section class="pl-card pl-section" data-section="event">
-          <div class="pl-card-title"><span class="pl-title-icon"><i class="fa-solid fa-calendar-plus"></i></span><div><h3>Basic event information</h3><p>Introduce your event and organiser.</p></div></div>
-          <div class="pl-grid">
-            <div class="pl-field full"><label>Event name *</label><input name="event_name" data-required placeholder="e.g. Annual Community Celebration"><small class="pl-error"></small></div>
-            <div class="pl-field"><label>Event category *</label><select name="event_category" data-required><option value="">Select category</option><?php foreach ($peCats as $pc): ?><option value="<?= (int)$pc['id'] ?>"><?= h($pc['name']) ?></option><?php endforeach; ?></select><small class="pl-error"></small></div>
-            <div class="pl-field"><label>Organiser name *</label><input name="organiser_name" data-required placeholder="Organisation or organiser"><small class="pl-error"></small></div>
-            <div class="pl-field"><label>End date <i>Optional</i></label><input type="date" name="end_date"><small class="pl-help">For events running more than one day.</small></div>
-            <div class="pl-field full"><label>Short description *</label><textarea name="event_short_description" rows="2" maxlength="220" data-required placeholder="Quick introduction (max 220 characters)"></textarea><small class="pl-error"></small></div>
-            <div class="pl-field full"><label>Detailed description *</label><textarea name="event_description" rows="4" data-required placeholder="Purpose, activities, audience and important instructions"></textarea><small class="pl-error"></small></div>
-            <div class="pl-field full"><label>Event image / banner <i>Optional</i></label><label class="pl-upload"><input type="file" name="event_image" accept="image/*" data-image="event"><i class="fa-solid fa-cloud-arrow-up"></i><span><strong>Upload event banner</strong><small>JPG, PNG or WebP. Recommended landscape image.</small><em data-filename="event">Choose file</em></span></label><div class="pl-image-preview" data-preview-image="event"></div></div>
+      </fieldset>
+
+      <?php if (!$paAd): ?>
+      <fieldset>
+        <legend>When and where</legend>
+        <div class="pa-grid pa-grid--4">
+          <?php $paMin = 'min="' . date('Y-m-d') . '"'; ?>
+          <?= $paField('event_date', 'Event date', $paIn('event_date', 'date', '', true, $paRow ? '' : $paMin), true) ?>
+          <?= $paField('end_date', 'Last day', $paIn('end_date', 'date', '', false, $paRow ? '' : $paMin), false, 'Only if it runs for more than one day.') ?>
+          <?= $paField('start_time', 'Start time', $paIn('start_time', 'time')) ?>
+          <?= $paField('end_time', 'End time', $paIn('end_time', 'time')) ?>
+        </div>
+        <div class="pa-grid">
+          <?= $paField('venue', 'Venue', $paIn('venue', 'text', 'e.g. Sri Krishna Function Hall, Dilsukhnagar', false, 'maxlength="200"')) ?>
+          <?= $paField('city', 'City', $paIn('city', 'text', 'e.g. Hyderabad', false, 'maxlength="100"')) ?>
+          <?= $paField('live_link', 'Live stream link', $paIn('live_link', 'text', 'YouTube, Facebook or Zoom link', false, 'inputmode="url"'), false, 'Members can watch from the event page.', 'is-wide') ?>
+        </div>
+      </fieldset>
+      <?php endif; ?>
+
+      <fieldset>
+        <legend><?= $paAd ? 'Photos and video' : 'Photos' ?></legend>
+        <p class="pa-help"><?= $paAd ? 'Posters and phone photos of any size work. The first photo is used in the homepage banner.' : 'Add the invitation card or family photos, any size. The first photo is the cover.' ?> Up to <?= $paMax ?> photos.</p>
+        <div class="pa-photos" id="paPhotos">
+          <?php foreach ($paPhotos as $m): ?>
+          <div class="pa-photo" data-saved="<?= h($m['id']) ?>"><img src="<?= h($m['thumbnail_url'] ?: $m['url']) ?>" alt=""><button type="button" aria-label="Remove photo"><i class="fa-solid fa-xmark"></i></button></div>
+          <?php endforeach; ?>
+          <label class="pa-add"><i class="fa-solid fa-images"></i><b>Add photos</b><input type="file" id="paPhotoInput" accept="image/*" multiple></label>
+        </div>
+        <?php if ($paAd): ?>
+        <div class="pa-grid pa-gap">
+          <?= $paField('video_link', 'YouTube video link', $paIn('video_link', 'text', 'https://youtu.be/…', false, 'inputmode="url"')) ?>
+          <div class="pa-field"><label for="paVideo">Or upload a video <i>optional</i></label>
+            <?php if (!empty($paRow['video_file'])): ?><label class="pa-check"><input type="checkbox" name="remove_video" value="1"> Remove the video uploaded earlier</label><?php endif; ?>
+            <input type="file" id="paVideo" name="video_file" accept="video/mp4,video/webm,video/quicktime"><small>MP4 or WebM, up to <?= $paVideoMb ?> MB.</small></div>
+        </div>
+        <?php endif; ?>
+      </fieldset>
+
+      <fieldset>
+        <legend><?= $paAd ? 'Contact details' : 'Contact and guests' ?></legend>
+        <div class="pa-grid">
+          <?php if ($paAd): ?>
+          <?= $paField('contact_person', 'Contact person', $paIn('contact_person', 'text', 'Name', false, 'maxlength="120"')) ?>
+          <?= $paField('contact_phone', 'Mobile number', $paIn('contact_phone', 'tel', '10-digit number', true, 'maxlength="14" inputmode="tel"'), true, 'Shown in your advertisement so customers can call you.') ?>
+          <?= $paField('whatsapp', 'WhatsApp number', $paIn('whatsapp', 'tel', '10-digit number', false, 'maxlength="14" inputmode="tel"')) ?>
+          <?= $paField('contact_email', 'Email', $paIn('contact_email', 'email', 'name@example.com')) ?>
+          <?= $paField('link', 'Website', $paIn('link', 'text', 'www.example.com', false, 'inputmode="url"')) ?>
+          <?= $paField('city', 'City', $paIn('city', 'text', 'e.g. Vijayawada', true, 'maxlength="100"'), true) ?>
+          <?= $paField('address', 'Address', $paIn('address', 'text', 'Door number, street, area', false, 'maxlength="300"'), false, '', 'is-wide') ?>
+          <?php else: ?>
+          <?= $paField('contact_phone', 'Mobile number', $paIn('contact_phone', 'tel', '10-digit number', true, 'maxlength="14" inputmode="tel"'), true, 'Only logged-in members can see it.') ?>
+          <?= $paField('contact_email', 'Email', $paIn('contact_email', 'email', 'name@example.com')) ?>
+          <?php $paGlobal = ($paFill['visibility_type'] ?? '') === 'global'; ?>
+          <div class="pa-field is-wide"><span class="pa-label" id="paWho">Who can see this event?</span>
+            <div class="pa-pick" role="radiogroup" aria-labelledby="paWho">
+              <label><input type="radio" name="visibility_type" value="community"<?= !$paGlobal ? ' checked' : '' ?>><span><b><?= h($webComm['name'] ?? 'My community') ?></b>Only my community</span></label>
+              <label><input type="radio" name="visibility_type" value="global"<?= $paGlobal ? ' checked' : '' ?>><span><b>Everyone</b>All <?= $paComms ?> communities</span></label>
+            </div>
           </div>
-        </section>
-        <section class="pl-card pl-section" data-section="event">
-          <div class="pl-card-title"><span class="pl-title-icon"><i class="fa-regular fa-clock"></i></span><div><h3>Event schedule & venue</h3><p>Help attendees know when and where to join.</p></div></div>
-          <div class="pl-grid">
-            <div class="pl-field"><label>Event date *</label><input type="date" name="event_date" data-required><small class="pl-error"></small></div>
-            <div class="pl-field"><label>Registration closing date</label><input type="date" name="registration_closing_date"></div>
-            <div class="pl-field"><label>Start time *</label><input type="time" name="start_time" data-required><small class="pl-error"></small></div>
-            <div class="pl-field"><label>End time</label><input type="time" name="end_time"></div>
-            <div class="pl-field"><label>Venue name *</label><input name="venue_name" data-required placeholder="Hall, centre or venue"><small class="pl-error"></small></div>
-            <div class="pl-field"><label>City / location *</label><input name="event_city" data-required placeholder="City or town"><small class="pl-error"></small></div>
-            <div class="pl-field full"><label>Address</label><textarea name="event_address" rows="2" placeholder="Street, landmark and directions"></textarea></div>
+          <div class="pa-field is-wide">
+            <label class="pa-check"><input type="checkbox" name="registration_open" id="paReg" value="1"<?= !empty($paRow['registration_open']) ? ' checked' : '' ?>> Members can register to attend</label>
+            <div class="pa-grid pa-gap" id="paRegBox" hidden>
+              <?= $paField('max_registrations', 'Seats', $paIn('max_registrations', 'number', 'No limit', false, 'min="1"')) ?>
+              <?= $paField('registration_deadline', 'Registration closes on', $paIn('registration_deadline', 'date')) ?>
+            </div>
           </div>
-        </section>
-        <section class="pl-card pl-section" data-section="event">
-          <div class="pl-card-title"><span class="pl-title-icon"><i class="fa-solid fa-ticket"></i></span><div><h3>Registration details</h3><p>Set entry and participant limits if needed.</p></div></div>
-          <div class="pl-grid">
-            <div class="pl-field"><label>Registration required?</label><div class="pl-radio"><label><input type="radio" name="registration_required" value="yes" checked> Yes</label><label><input type="radio" name="registration_required" value="no"> No</label></div></div>
-            <div class="pl-field"><label>Entry type</label><div class="pl-radio"><label><input type="radio" name="entry_type" value="free" checked> Free</label><label><input type="radio" name="entry_type" value="paid"> Paid</label></div></div>
-            <div class="pl-field pl-paid" hidden><label>Entry fee (₹)</label><input type="number" min="0" step=".01" name="entry_fee" placeholder="e.g. 250"></div>
-            <div class="pl-field"><label>Maximum participants <i>Optional</i></label><input type="number" min="1" name="max_participants" placeholder="No limit"></div>
-            <div class="pl-field full"><label>External registration link <i>Optional</i></label><input type="url" name="registration_link" placeholder="https://..."><small class="pl-help">Members can also register directly on PeopleLink.</small></div>
+          <?php endif; ?>
+        </div>
+      </fieldset>
+
+      <?php if ($paAd): ?>
+      <fieldset>
+        <legend>Package and dates</legend>
+        <?php if ($paLocked): ?>
+        <p class="pa-note">This advertisement runs from <b><?= date('d M Y', strtotime((string)$paRow['start_date'])) ?></b> to <b><?= date('d M Y', strtotime((string)$paRow['end_date'])) ?></b>. To run it longer, use Renew in My posts.</p>
+        <?php else: ?>
+          <?php if (!$paFee): ?><p class="pa-note">Online payment is not switched on yet, so your advertisement runs free for the first package below. Longer packages open once payment starts.</p>
+          <?php elseif ($paPaid): ?><p class="pa-note">This advertisement is paid. You can still change the start date.</p><?php endif; ?>
+          <div class="pa-packs" role="radiogroup" aria-label="Advertisement package">
+            <?php foreach ($paPackages as $i => $p): $off = !$paFee ? $i > 0 : ($paPaid && (int)$p['id'] !== $paPkSel); ?>
+            <label class="pa-pack<?= $off ? ' is-off' : '' ?>"><input type="radio" name="package_id" value="<?= (int)$p['id'] ?>" data-days="<?= (int)$p['validity_days'] ?>" data-price="<?= (float)$p['price'] ?>"<?= $off ? ' disabled' : '' ?><?= !$off && (!$paFee || (int)$p['id'] === $paPkSel) ? ' checked' : '' ?>>
+              <span><b><?= h($p['name']) ?></b><em>₹<?= number_format((float)$p['price']) ?></em><small><?= $p['validity_days'] > 45 ? '₹' . number_format($p['price'] / ($p['validity_days'] / 30.4)) . ' a month' : (int)$p['validity_days'] . ' days' ?></small></span></label>
+            <?php endforeach; ?>
           </div>
-        </section>
-        <section class="pl-card pl-section" data-section="advertisement" hidden>
-          <div class="pl-card-title"><span class="pl-title-icon pl-orange"><i class="fa-solid fa-bullhorn"></i></span><div><h3>Advertisement information</h3><p>Describe the offer and what you want to promote.</p></div></div>
-          <div class="pl-grid">
-            <div class="pl-field full"><label>Advertisement title *</label><input name="ad_title" data-required placeholder="e.g. Special Festival Offer"><small class="pl-error"></small></div>
-            <div class="pl-field"><label>Category *</label><select name="ad_category" data-required><option value="">Select category</option><?php foreach (pl_categories('ads') as $peC): ?><option><?= h($peC['name']) ?></option><?php endforeach; ?></select><small class="pl-error"></small></div>
-            <div class="pl-field"><label>Advertiser / business name *</label><input name="advertiser_name" data-required placeholder="Business or advertiser"><small class="pl-error"></small></div>
-            <div class="pl-field full"><label>About the advertiser <i>Optional</i></label><textarea name="advertiser_about" rows="2" maxlength="600" placeholder="Who you are, years in business, what you offer"></textarea></div>
-            <div class="pl-field"><label>Button text</label><select name="cta_label"><?php foreach (pl_opts($peE['fields']['cta_label'] ?? ['opts' => ['Learn More']]) as $peO): ?><option><?= h($peO) ?></option><?php endforeach; ?></select><small class="pl-help">"Call Now" calls your mobile; the others open your website or the enquiry form.</small></div>
-            <div class="pl-field full"><label>Short description *</label><textarea name="ad_short_description" rows="2" maxlength="220" data-required placeholder="Summarise the product, service or offer"></textarea><small class="pl-error"></small></div>
-            <div class="pl-field full"><label>Detailed description *</label><textarea name="ad_description" rows="4" data-required placeholder="Features, terms, benefits and how people can respond"></textarea><small class="pl-error"></small></div>
-            <div class="pl-field"><label>Product / service name *</label><input name="product_service_name" data-required placeholder="Product or service"><small class="pl-error"></small></div>
-            <div class="pl-field"><label>Price (₹) <i>Optional</i></label><input type="number" min="0" step=".01" name="ad_price" placeholder="If applicable"></div>
-            <div class="pl-field full"><label>Offer details <i>Optional</i></label><textarea name="offer_details" rows="2" placeholder="Discount, coupon code, terms or expiry"></textarea></div>
-            <div class="pl-field full"><label>Banner / image <?= $peEdit ? '<i>Optional</i>' : '*' ?></label><label class="pl-upload"><input type="file" name="ad_image" accept="image/*" data-image="ad"><i class="fa-solid fa-image"></i><span><strong>Upload advertisement image</strong><small>JPG, PNG or WebP. Use a clear promotional image.</small><em data-filename="ad">Choose file</em></span></label><div class="pl-image-preview" data-preview-image="ad"></div></div>
+          <div class="pa-grid pa-gap">
+            <?= $paField('start_date', 'Start date', $paIn('start_date', 'date', '', true, 'min="' . min(date('Y-m-d'), (string)($paRow['start_date'] ?? date('Y-m-d'))) . '"'), true, 'If it is approved later than this, the full period starts from the approval day.') ?>
+            <div class="pa-field"><span class="pa-label">Runs until</span><output id="paEnd" class="pa-out"></output></div>
           </div>
-        </section>
-        <section class="pl-card pl-section" data-section="advertisement" hidden>
-          <div class="pl-card-title"><span class="pl-title-icon pl-orange"><i class="fa-regular fa-calendar"></i></span><div><h3>Advertisement validity & location</h3><p>Choose when the promotion is active and where it applies.</p></div></div>
-          <div class="pl-grid">
-            <div class="pl-field"><label>Start date *</label><input type="date" name="ad_start_date" data-required><small class="pl-error"></small></div>
-            <div class="pl-field"><label>End date *</label><input type="date" name="ad_end_date" data-required><small class="pl-error"></small></div>
-            <div class="pl-field"><label>City *</label><input name="ad_city" data-required placeholder="City or town"><small class="pl-error"></small></div>
-            <div class="pl-field"><label>Area / locality</label><input name="ad_area" placeholder="Neighbourhood or locality"></div>
-            <div class="pl-field full"><label>Address <i>Optional</i></label><textarea name="ad_address" rows="2" placeholder="Business address or service area"></textarea></div>
-          </div>
-        </section>
-        <section class="pl-card pl-section" data-section="event advertisement">
-          <div class="pl-card-title"><span class="pl-title-icon"><i class="fa-solid fa-address-card"></i></span><div><h3>Contact details</h3><p>Let interested people reach the right person.</p></div></div>
-          <div class="pl-grid">
-            <div class="pl-field"><label>Contact person *</label><input name="contact_person" data-required placeholder="Full name" value="<?= h($peUser['name'] ?? '') ?>"><small class="pl-error"></small></div>
-            <div class="pl-field"><label>Mobile number *</label><input type="tel" name="mobile_number" data-required placeholder="Mobile number" value="<?= h($peUser['phone'] ?? '') ?>"><small class="pl-error"></small></div>
-            <div class="pl-field"><label>WhatsApp number</label><input type="tel" name="whatsapp_number" placeholder="If different from mobile"></div>
-            <div class="pl-field"><label>Email ID *</label><input type="email" name="email" data-required placeholder="name@example.com" value="<?= h($peUser['email'] ?? '') ?>"><small class="pl-error"></small></div>
-            <div class="pl-field full" data-event-live><label>Live program link <i>Optional</i></label><input type="url" name="live_link" placeholder="https://youtube.com/..."><small class="pl-help">YouTube, Facebook or another external link. PeopleLink does not host the stream.</small></div>
-            <div class="pl-field full" data-ad-website hidden><label>Website / external link <i>Optional</i></label><input type="url" name="ad_website" placeholder="https://example.com"></div>
-          </div>
-        </section>
-        <section class="pl-card">
-          <div class="pl-card-title"><span class="pl-title-icon"><i class="fa-solid fa-earth-asia"></i></span><div><h3>Visibility & publishing</h3><p>Choose who should discover this post.</p></div></div>
-          <div class="pl-grid">
-            <div class="pl-field full"><label>Visibility *</label><select name="visibility" id="plVisibility"><option value="community">Community-specific</option><option value="global"<?= ($_GET['visibility'] ?? '') === 'global' ? ' selected' : '' ?>>Global — all communities</option></select><small class="pl-help">All posts are reviewed by the admin before they are published.</small></div>
-            <div class="pl-field full" id="plCommunityField"><small class="pl-help"><i class="fa-solid fa-people-group"></i> Community: <strong><?= h($webComm['name'] ?? '') ?></strong></small><input type="hidden" name="target_community" id="plCommunity" value="<?= h($webComm['name'] ?? '') ?>"></div>
-          </div>
-          <div class="pl-policy"><i class="fa-solid fa-circle-info"></i><span>Submissions may be reviewed by an administrator before publication. Ensure your information and images are accurate and appropriate.</span></div>
-        </section>
-        <div class="pl-actions"><button type="button" class="pl-btn pl-outline" id="plPreviewBtn"><i class="fa-regular fa-eye"></i> Preview</button><button type="submit" class="pl-btn pl-primary"><i class="fa-solid fa-paper-plane"></i> <?= $peEdit ? 'Save Changes' : 'Submit for Approval' ?></button></div>
+        <?php endif; ?>
+      </fieldset>
+      <?php endif; ?>
+
+      <div class="pa-submit">
+        <p id="paSum"></p>
+        <div><a class="pa-btn pa-btn--line" href="my-events-ads.php">Cancel</a><button class="pa-btn" id="paSend"></button></div>
       </div>
-      <aside class="pl-sidebar">
-        <div class="pl-side-card"><span class="pl-side-icon"><i class="fa-solid fa-wand-magic-sparkles"></i></span><h3>Make your post stand out</h3><ul><li>Use a clear, descriptive title.</li><li>Add a good-quality banner.</li><li>Include accurate dates and contacts.</li><li>Keep instructions and offer terms clear.</li></ul></div>
-        <div class="pl-side-card pl-review-card"><span class="pl-review-kicker"><i class="fa-solid fa-shield-halved"></i> COMMUNITY STANDARDS</span><h3>Review before publishing</h3><p>Your post may remain under review until an authorised administrator approves it.</p><div class="pl-status"><b></b><span><strong>Approval workflow</strong><small>Ready to submit for review</small></span></div></div>
-        <div class="pl-side-card pl-help-card"><i class="fa-regular fa-lightbulb"></i><div><strong>Need help?</strong><p>Preview your post and check the details before submission.</p></div></div>
-      </aside></div>
     </form>
-  </section>
+  </div>
 </main>
-<div class="pl-modal" id="plPreviewModal" aria-hidden="true" role="dialog" aria-modal="true"><div class="pl-modal-shade" data-close></div><div class="pl-modal-box"><header><div><span class="pl-kicker">PREVIEW YOUR POST</span><h2>Check before you submit</h2></div><button type="button" data-close aria-label="Close"><i class="fa-solid fa-xmark"></i></button></header><div id="plPreviewContent" class="pl-preview-content"></div><footer><button type="button" class="pl-btn pl-outline" data-close>Keep editing</button><button type="button" class="pl-btn pl-primary" id="plPreviewSubmit">Submit for Approval <i class="fa-solid fa-arrow-right"></i></button></footer></div></div>
-<div class="pl-toast" id="plToast" role="status" aria-live="polite"><i class="fa-solid fa-circle-check"></i><span><strong id="plToastTitle">Submission successful</strong><small id="plToastMessage"></small></span><button id="plToastClose" type="button" aria-label="Dismiss"><i class="fa-solid fa-xmark"></i></button></div>
-
-
-<script>window.PE_FILL=<?= json_encode($peFill, JSON_HEX_TAG | JSON_HEX_AMP) ?>;</script>
+<script>
+window.PA = <?= json_encode(['ad' => $paAd, 'edit' => (bool)$paRow, 'draft' => ($paRow['status'] ?? '') === 'draft', 'fee' => $paFee, 'paid' => $paPaid, 'locked' => $paLocked, 'day' => $paDayFee, 'maxDays' => PL_EVENT_MAX_DAYS,
+    'settled' => $paRow && !$paAd ? max((int)$paRow['paid_days'], pl_event_due_days($paRow) ? 0 : pl_event_days($paRow['event_date'], $paRow['end_date'])) : 0,
+    'max' => $paMax, 'photoMb' => (int)pl_setting('ads_photo_mb'), 'videoMb' => $paVideoMb, 'postMax' => $paPostMax, 'liveCat' => $paLiveCat], JSON_HEX_TAG) ?>;
+</script>
+<script src="post-event-ad.js?v=<?= @filemtime(__DIR__ . '/post-event-ad.js') ?>" defer></script>
 <?php include 'footer.php'; ?>

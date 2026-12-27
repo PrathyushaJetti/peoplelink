@@ -44,9 +44,10 @@ function web_require_login(): void {
     exit;
 }
 
-/* Every service needs a login. Only Marketplace browsing stays open: its listings are visible to everyone (seller details after login). */
+/* Every service needs a login. Marketplace browsing stays open (seller details after login), and so does a single advertisement opened from the homepage banner. */
 function web_guard_services(): void {
     $p = (string)parse_url($_SERVER['SCRIPT_NAME'] ?? '', PHP_URL_PATH);
+    if (str_ends_with($p, '/events-ads/event-ad-details.php') && in_array($_GET['type'] ?? '', ['ad', 'advertisement'], true)) return; // homepage banner
     if (preg_match('#/first/(job|events-ads|community|near-me|bussiness|family-tree|m-f-registration)/#', $p)
         || preg_match('#/first/(professional-and-business-directory|community-leadership|global-leadership)\.php$#', $p)) web_require_login();
 }
@@ -175,14 +176,14 @@ function web_event_card(array $e): array {
     $loc = trim(implode(', ', array_filter([$e['venue'] ?? '', $e['city'] ?? ''])), ', ');
     $d = strtotime((string)($e['event_date'] ?? '')) ?: time();
     $t = $e['start_time'] ? date('g:i A', strtotime($e['start_time'])) . ($e['end_time'] ? ' – ' . date('g:i A', strtotime($e['end_time'])) : ' onwards') : 'Time to be announced';
-    $past = date('Y-m-d', $d) < date('Y-m-d');
+    $last = max(date('Y-m-d', $d), (string)($e['end_date'] ?? '')); $past = $last < date('Y-m-d');
     $fallback = ['community-meetup', 'business-workshop', 'cultural-gathering', 'networking', 'career-workshop', 'community-meet'];
     return array_merge($e, [
         'type' => 'event', 'url' => '/peoplelink/first/events-ads/event-ad-details.php?type=event&id=' . (int)$e['id'],
         'image' => $e['image'] ?? $e['cover'] ?? null ?: '/peoplelink/first/events-ads/images/events/' . $fallback[$e['id'] % 6] . '.jpg',
         'category_text' => $e['category_name'] ?? 'Event', 'location_text' => $loc !== '' ? $loc : 'Venue to be announced',
-        'day' => date('d', $d), 'mon' => strtoupper(date('M', $d)), 'date_text' => date('D, d M Y', $d), 'time_text' => $t,
-        'status_text' => $past ? 'Completed' : (date('Y-m-d', $d) === date('Y-m-d') ? 'Today' : 'Upcoming'), 'past' => $past,
+        'day' => date('d', $d), 'mon' => strtoupper(date('M', $d)), 'date_text' => $last > date('Y-m-d', $d) ? date('d M', $d) . ' – ' . date('d M Y', strtotime($last)) : date('D, d M Y', $d), 'time_text' => $t,
+        'status_text' => $past ? 'Completed' : (date('Y-m-d', $d) === date('Y-m-d') ? 'Today' : (date('Y-m-d', $d) < date('Y-m-d') ? 'Ongoing' : 'Upcoming')), 'past' => $past,
         'scope_text' => ($e['visibility_type'] ?? '') === 'global' ? 'Open to all communities' : ($e['community_name'] ?? 'Community event'),
     ]);
 }

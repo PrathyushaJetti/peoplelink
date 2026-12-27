@@ -1,8 +1,8 @@
 <?php
 // Events & Ads home (live: upcoming approved events + current advertisements for the viewer's community and global ones)
 require_once dirname(__DIR__) . '/_web.php';
-$ehEvents = array_map('web_event_card', pl_ent_list(pl_entity('event'), $webCid, ['sort' => 'date'], $webUid, 1, 6, 't.event_date >= CURDATE()', [])['items']);
-$ehPast = array_map('web_event_card', pl_ent_list(pl_entity('event'), $webCid, ['sort' => 'date_desc'], $webUid, 1, 3, 't.event_date < CURDATE()', [])['items']); // Completed events
+$ehEvents = array_map('web_event_card', pl_ent_list(pl_entity('event'), $webCid, ['sort' => 'date'], $webUid, 1, 6, 'COALESCE(t.end_date, t.event_date) >= CURDATE()', [])['items']);
+$ehPast = array_map('web_event_card', pl_ent_list(pl_entity('event'), $webCid, ['sort' => 'date_desc'], $webUid, 1, 3, 'COALESCE(t.end_date, t.event_date) < CURDATE()', [])['items']); // Completed events
 $ehAds = array_map('web_ad_card', pl_ent_list(pl_entity('ad'), $webCid, ['sort' => 'recent'], $webUid, 1, 6)['items']);
 $ehCats = pl_categories('events');
 $ehIcons = ['community-meet' => 'fa-people-group', 'cultural' => 'fa-masks-theater', 'educational' => 'fa-graduation-cap', 'sports' => 'fa-futbol', 'business-networking' => 'fa-briefcase',
@@ -47,7 +47,7 @@ include 'header.php'; ?>
     </form>
   </section>
 
-  <?php include dirname(__DIR__) . '/_ad_banner.php'; ?>
+  <?php include dirname(__DIR__) . '/_ads_slider.php'; ?>
 
   <section class="pl-events-section">
     <div class="pl-section-heading">

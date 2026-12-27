@@ -41,7 +41,6 @@ function pl_api_create(array $E, array $x): array {
     $meta = ['community_id' => $E['scope'] === 'global' ? null : $x['cid'], 'user_id' => $x['uid'], 'created_by' => $x['uid'],
         'visibility_type' => $E['scope'] === 'mixed' && ($_POST['visibility_type'] ?? '') === 'global' ? 'global' : ($E['scope'] === 'global' ? 'global' : 'community'), $E['active_col'] => 1];
     if ($E['statuses']) $meta[$E['status_col']] = $E['statuses'][0];
-    if ($E['key'] === 'ad' && pl_setting('ads_require_payment')) $cols['payment_status'] = 'pending';
     if ($E['key'] === 'support' && empty($cols['contact_name'])) $cols['contact_name'] = $x['user']['name'];
     $id = pl_entity_insert($E, $cols, $meta);
     $warn = null;
@@ -70,7 +69,7 @@ function pl_api_update(array $E, array $x, ?array $r): array {
         }
     }
     if ($re) $cols[$E['status_col']] = 'pending';
-    foreach ($E['fields'] as $c => $f) if ($f['type'] === 'image' && array_key_exists($c, $cols) && $cols[$c] !== $r[$c]) pl_delete_file($r[$c]);
+    foreach ($E['fields'] as $c => $f) if (in_array($f['type'], ['image', 'video'], true) && array_key_exists($c, $cols) && $cols[$c] !== $r[$c]) pl_delete_file($r[$c]);
     // a changed address without new coordinates: look the location up again
     $addr = array_intersect_key($cols, array_flip(['address', 'area', 'city', 'state', 'pincode']));
     if (isset($E['fields']['latitude']) && !isset($cols['latitude']) && $addr && $addr != array_intersect_key($r, $addr)) { $cols['latitude'] = null; $cols['longitude'] = null; }
@@ -481,7 +480,7 @@ pl_action('community_home', function ($x) {
         case 'jobs': $sections[] = ['module' => 'jobs', 'title' => 'Latest Jobs', 'items' => $take('job', 6)]; break;
         case 'directory': $sections[] = ['module' => 'directory', 'title' => 'Professionals & Businesses', 'items' => $take('directory', 6, ['sort' => ''])]; break;
         case 'marketplace': $sections[] = ['module' => 'marketplace', 'title' => 'Marketplace', 'items' => $take('mp_listing', 6)]; break;
-        case 'events': $sections[] = ['module' => 'events', 'title' => 'Upcoming Events', 'items' => $take('event', 6, ['sort' => 'date'], 't.event_date >= CURDATE()')]; break;
+        case 'events': $sections[] = ['module' => 'events', 'title' => 'Upcoming Events', 'items' => $take('event', 6, ['sort' => 'date'], 'COALESCE(t.end_date, t.event_date) >= CURDATE()')]; break;
         case 'ads': $sections[] = ['module' => 'ads', 'title' => 'Advertisements', 'items' => $take('ad', 8)]; break;
         case 'support': $sections[] = ['module' => 'support', 'title' => 'Community Support', 'items' => $take('support', 4)]; break;
         case 'leadership': $sections[] = ['module' => 'leadership', 'title' => 'Community Leadership', 'items' => $take('community_leader', 8)]; break;
@@ -515,7 +514,7 @@ pl_action('community_updates', function ($x) {
     $up = [];
     foreach (rows('SELECT id, title, message, type, entity, entity_id, created_at FROM user_notifications WHERE user_id IS NULL AND community_id=? ORDER BY id DESC LIMIT ' . $n, [$cid]) as $r)
         $up[] = ['type' => 'announcement', 'id' => (int)$r['id'], 'title' => $r['title'], 'text' => $r['message'], 'date' => $r['created_at'], 'module' => $r['type'] ?: null, 'entity' => $r['entity'] ?: null, 'entity_id' => $r['entity_id'] ? (int)$r['entity_id'] : null];
-    foreach (rows("SELECT id, title, description, event_date, created_at FROM events WHERE status='approved' AND is_active=1 AND community_id=? AND event_date >= CURDATE() ORDER BY event_date LIMIT " . $n, [$cid]) as $r)
+    foreach (rows("SELECT id, title, description, event_date, created_at FROM events WHERE status='approved' AND is_active=1 AND community_id=? AND COALESCE(end_date, event_date) >= CURDATE() ORDER BY event_date LIMIT " . $n, [$cid]) as $r)
         $up[] = ['type' => 'event', 'id' => (int)$r['id'], 'title' => $r['title'], 'text' => mb_substr((string)$r['description'], 0, 200), 'date' => $r['created_at'], 'event_date' => $r['event_date']];
     foreach (rows("SELECT id, job_title, company_name, created_at FROM jobs WHERE status='approved' AND is_active=1 AND community_id=? AND (closing_date IS NULL OR closing_date >= CURDATE()) ORDER BY id DESC LIMIT " . $n, [$cid]) as $r)
         $up[] = ['type' => 'job', 'id' => (int)$r['id'], 'title' => $r['job_title'] . ($r['company_name'] ? ' at ' . $r['company_name'] : ''), 'text' => null, 'date' => $r['created_at']];

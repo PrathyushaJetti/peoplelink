@@ -16,7 +16,7 @@ $edRow = pl_entity_row(pl_entity($isAd ? 'ad' : 'event'), $listingId);
 $edLive = ($edRow['status'] ?? '') === 'approved';
 $edPhone = (string)($c['contact_phone'] ?? '');
 $edEmail = (string)($c['contact_email'] ?? '');
-$edWa = preg_replace('/\D+/', '', $edPhone); if (strlen($edWa) === 10) $edWa = '91' . $edWa;
+$edWa = preg_replace('/\D+/', '', (string)($c['whatsapp'] ?? '') ?: $edPhone); if (strlen($edWa) === 10) $edWa = '91' . $edWa;
 if ($isEvent) {
     $edRegCount = (int)scalar("SELECT COUNT(*) FROM enquiries WHERE entity='events' AND entity_id=? AND kind='register'", [$listingId]);
     $edSeats = pl_event_seats_taken($listingId); // seats booked (a registration can book several)
@@ -27,7 +27,7 @@ if ($isEvent) {
     $edRegOpen = (int)($edRow['registration_open'] ?? 1) === 1;
     $edClosed = $edDeadline !== '' && $edDeadline < date('Y-m-d');
     $item = [
-        'title' => $c['title'], 'image' => $c['image'], 'category' => $c['category_text'], 'date' => $c['date_text'] . ($c['end_date'] && $c['end_date'] !== $c['event_date'] ? ' – ' . date('D, d M Y', strtotime($c['end_date'])) : ''),
+        'title' => $c['title'], 'image' => $c['image'], 'category' => $c['category_text'], 'date' => $c['date_text'],
         'time' => $c['time_text'], 'venue' => $c['location_text'], 'community' => $c['scope_text'],
         'price' => $c['past'] ? 'Event completed' : ($edFull ? 'Registrations full' : ($c['max_registrations'] ? max(0, $c['max_registrations'] - $edSeats) . ' seats left' : 'Open entry')),
         'organiser' => $c['organizer'] ?: 'Community member', 'description' => (string)$c['description'],
@@ -40,6 +40,7 @@ if ($isEvent) {
         'posted' => $c['posted'], 'valid_until' => $c['end_date'] ? date('d M Y', strtotime($c['end_date'])) : '', 'description' => (string)$c['description'],
         'website' => (string)$c['link'], 'whatsapp' => $edWa ? 'https://wa.me/' . $edWa : '',
         'starts' => $c['start_date'] ? date('d M Y', strtotime($c['start_date'])) : '', 'about' => (string)($c['advertiser_about'] ?? ''), 'city' => (string)($c['advertiser_city'] ?? ''),
+        'address' => implode(', ', array_filter([trim((string)($c['address'] ?? '')), trim((string)($c['advertiser_city'] ?? ''))])),
     ];
     // Call-to-action button (Call Now -> phone; others -> website, else the enquiry form)
     $edCtaLabel = (string)($c['cta_label'] ?? '') ?: 'Learn More';
@@ -47,8 +48,11 @@ if ($isEvent) {
 }
 $edRelated = $isAd
     ? array_map('web_ad_card', array_values(array_filter(pl_ent_list(pl_entity('ad'), $webCid, ['sort' => 'recent'], $webUid, 1, 4)['items'], fn($s) => (int)$s['id'] !== $listingId)))
-    : array_map('web_event_card', array_values(array_filter(pl_ent_list(pl_entity('event'), $webCid, ['category_id' => $c['category_id'], 'sort' => 'date'], $webUid, 1, 4, 't.event_date >= CURDATE()', [])['items'], fn($s) => (int)$s['id'] !== $listingId)));
+    : array_map('web_event_card', array_values(array_filter(pl_ent_list(pl_entity('event'), $webCid, ['category_id' => $c['category_id'], 'sort' => 'date'], $webUid, 1, 4, 'COALESCE(t.end_date, t.event_date) >= CURDATE()', [])['items'], fn($s) => (int)$s['id'] !== $listingId)));
 $edRelated = array_slice($edRelated, 0, 3);
+$edPhotos = pl_media(pl_entity($isAd ? 'ad' : 'event'), $listingId, 'image');
+if (!empty($edRow[$isAd ? 'banner' : 'image'])) array_unshift($edPhotos, ['url' => $edRow[$isAd ? 'banner' : 'image'], 'thumbnail_url' => pl_thumb($edRow[$isAd ? 'banner' : 'image'])]);
+$edVideo = $isAd ? pl_video_embed($c['video_link'] ?? null) : pl_video_embed($c['live_link'] ?? null);
 $edEnqUrl = 'event-registration-enquiry.php?type=' . ($isAd ? 'advertisement-enquiry' : 'event-enquiry') . '&id=' . $listingId;
 $edRegUrl = 'event-registration-enquiry.php?type=event-registration&id=' . $listingId;
 $edPara = fn($s) => nl2br(htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8'));
@@ -58,11 +62,12 @@ include 'header.php';
 ?>
 <?= web_flash_html() ?>
 <?= web_js_boot() ?>
+<link rel="stylesheet" href="ads.css?v=<?= @filemtime(__DIR__ . '/ads.css') ?>">
 <main class="pl-detail-page">
   <section class="pl-detail-hero">
     <div class="pl-detail-hero__content">
       <?php if (!$edLive): ?><div class="plv-flash is-error" style="margin:0 0 14px"><i class="fa-solid fa-circle-info"></i><span>Only you can see this listing. Status: <?= h(pl_status_label($edRow['status'] ?? 'pending')) ?><?= ($edRow['status'] ?? '') === 'pending' ? ' — waiting for admin approval.' : '' ?></span></div><?php endif; ?>
-      <a href="events-ads-listings.php" class="pl-detail-back"><i class="fa-solid fa-arrow-left"></i> Back to listings</a>
+      <a href="<?php echo $webUser ? 'events-ads-listings.php' : '/peoplelink/first/index.php'; ?>" class="pl-detail-back"><i class="fa-solid fa-arrow-left"></i> <?php echo $webUser ? 'Back to listings' : 'Back to home'; ?></a>
       <span class="pl-detail-eyebrow"><i class="fa-solid <?php echo $isEvent ? 'fa-calendar-days' : 'fa-bullhorn'; ?>"></i> PEOPLELINK <?php echo $isEvent ? 'COMMUNITY EVENT' : 'COMMUNITY ADVERTISEMENT'; ?></span>
       <h1><?php echo plDetailEscape($item['title']); ?></h1>
       <p><?php echo plDetailEscape(mb_strimwidth($item['description'], 0, 180, '…')); ?></p>
@@ -84,10 +89,15 @@ include 'header.php';
   <section class="pl-detail-layout">
     <div class="pl-detail-main">
       <article class="pl-detail-media-card">
+        <?php if ($edPhotos): ?>
+        <div class="pg-main"><img class="pg-bg" src="<?php echo h($edPhotos[0]['url']); ?>" alt="" aria-hidden="true"><img class="pg-img" src="<?php echo h($edPhotos[0]['url']); ?>" alt="<?php echo h($item['title']); ?>"></div>
+        <?php if (count($edPhotos) > 1): ?><div class="pg-thumbs"><?php foreach ($edPhotos as $i => $m): ?><button type="button" data-url="<?php echo h($m['url']); ?>" aria-label="Photo <?php echo $i + 1; ?>"<?php echo $i ? '' : ' class="is-on"'; ?>><img src="<?php echo h($m['thumbnail_url']); ?>" alt="" loading="lazy"></button><?php endforeach; ?></div><?php endif; ?>
+        <?php else: ?>
         <div class="pl-detail-main-image">
           <img src="<?php echo plDetailEscape($item['image']); ?>" alt="<?php echo plDetailEscape($item['title']); ?>">
           <span class="pl-detail-image-label"><i class="fa-solid <?php echo $isEvent ? 'fa-calendar-days' : 'fa-bullhorn'; ?>"></i> <?php echo $isEvent ? 'Event details' : 'Advertisement details'; ?></span>
         </div>
+        <?php endif; ?>
         <div class="pl-detail-main-content">
           <?php if ($isEvent): ?>
             <div class="pl-detail-date-tile"><strong><?php echo h($c['day']); ?></strong><span><?php echo h($c['mon']); ?></span><small><?php echo date('Y', strtotime($c['event_date'])); ?></small></div>
@@ -138,6 +148,13 @@ include 'header.php';
         </section>
       <?php endif; ?>
 
+      <?php if ($edVideo || ($isAd && !empty($c['video_file']))): ?>
+        <section class="pl-detail-panel">
+          <div class="pl-detail-panel-heading"><span class="pl-detail-panel-icon pl-icon-orange"><i class="fa-solid fa-play"></i></span><div><h2><?php echo $isAd ? 'Video' : 'Watch live'; ?></h2></div></div>
+          <?php if ($edVideo): ?><iframe class="pg-video" src="<?php echo h($edVideo); ?>" title="<?php echo h($item['title']); ?>" loading="lazy" allow="encrypted-media; picture-in-picture" allowfullscreen></iframe><?php endif; ?>
+          <?php if ($isAd && !empty($c['video_file'])): ?><video class="pg-video" src="<?php echo h($c['video_file']); ?>" controls preload="metadata" style="<?php echo $edVideo ? 'margin-top:14px' : ''; ?>"></video><?php endif; ?>
+        </section>
+      <?php endif; ?>
       <?php if ($isEvent && !empty($item['live_url'])): ?>
         <section class="pl-detail-live-card"><span class="pl-detail-live-icon"><i class="fa-solid fa-play"></i></span><div><h2>Join the live program</h2><p>The organiser has provided an external live program link.</p></div><a href="<?php echo plDetailEscape($item['live_url']); ?>" target="_blank" rel="noopener noreferrer" class="pl-detail-primary-button">Watch Live / Join Live <i class="fa-solid fa-arrow-up-right-from-square"></i></a></section>
       <?php endif; ?>
@@ -198,12 +215,13 @@ include 'header.php';
       <section class="pl-detail-side-card pl-detail-contact-card" id="contact">
         <span class="pl-detail-kicker">NEED MORE INFORMATION?</span>
         <h2><?php echo $isEvent ? 'Contact the organiser' : 'Contact the advertiser'; ?></h2>
-        <?php if (!$webUser): ?>
+        <?php if (!$webUser && $isEvent): ?>
         <p>Login as a community member to see contact details.</p>
         <a href="<?php echo h(DASHBOARD_URL . 'login.php?next=' . urlencode($_SERVER['REQUEST_URI'] ?? '')); ?>" class="pl-detail-primary-button"><i class="fa-regular fa-user"></i> Login</a>
         <?php else: ?>
         <?php if ($edPhone): ?><p><i class="fa-solid fa-phone"></i> <a href="tel:<?php echo h(preg_replace('/[^\d+]/', '', $edPhone)); ?>"><?php echo h($edPhone); ?></a></p><?php endif; ?>
         <?php if ($edEmail): ?><p><i class="fa-regular fa-envelope"></i> <a href="mailto:<?php echo h($edEmail); ?>"><?php echo h($edEmail); ?></a></p><?php endif; ?>
+        <?php if ($isAd && trim($item['address']) !== ''): ?><p><i class="fa-solid fa-location-dot"></i> <?php echo h($item['address']); ?></p><?php endif; ?>
         <?php if (!$edPhone && !$edEmail): ?><p>Send a message through PeopleLink and the <?php echo $isEvent ? 'organiser' : 'advertiser'; ?> will reply to you.</p><?php endif; ?>
         <?php if (!$edOwn && $edLive): ?><a href="<?php echo h($edEnqUrl); ?>" class="pl-detail-primary-button"><i class="fa-regular fa-paper-plane"></i> Send an Enquiry</a>
         <button type="button" class="pl-detail-secondary-button" id="edReportBtn" style="margin-top:10px"><i class="fa-regular fa-flag"></i> Report this listing</button><?php endif; ?>
@@ -225,6 +243,12 @@ include 'header.php';
   <div class="pl-detail-toast" id="plDetailToast" role="status" aria-live="polite"></div>
   <script>
   (function () {
+    document.querySelectorAll('.pg-thumbs button').forEach(function (b) {
+      b.addEventListener('click', function () {
+        document.querySelectorAll('.pg-main img').forEach(function (i) { i.src = b.dataset.url; });
+        document.querySelector('.pg-thumbs .is-on').classList.remove('is-on'); b.classList.add('is-on');
+      });
+    });
     var api = <?php echo json_encode($isAd ? 'ads' : 'events'); ?>, id = <?php echo $listingId; ?>;
     var s = document.getElementById('edSaveBtn');
     if (s) s.addEventListener('click', async function () {

@@ -35,17 +35,27 @@ function pl_txn_create(array $user, int $cid, int $packageId, ?string $refEntity
         return ['error' => 'Your registration fee is already paid.', 'code' => 'ALREADY_PAID', '_code' => 409];
     $recent = rows("SELECT txn_code FROM transactions WHERE user_id=? AND package_id=? AND status='paid' AND paid_at > NOW() - INTERVAL 10 MINUTE AND (ref_entity <=> ?) AND (ref_id <=> ?) LIMIT 1",
         [(int)$user['id'], (int)$pk['id'], $refEntity, $refId])[0] ?? null;
-    if ($recent) return ['error' => 'You have just paid for this package (Transaction ID ' . $recent['txn_code'] . '). Please check My Payments before paying again.', 'code' => 'ALREADY_PAID', '_code' => 409];
+    if ($recent && $refEntity !== 'event') return ['error' => 'You have just paid for this package (Transaction ID ' . $recent['txn_code'] . '). Please check My Payments before paying again.', 'code' => 'ALREADY_PAID', '_code' => 409];
+    // fee packages pay for one listing, ad or event, and only that kind of package can pay for it
+    $feeFor = ['mp_listing' => 'marketplace', 'ad' => 'ads', 'event' => 'events'];
+    if (($need = array_search($pk['module_key'], $feeFor, true) ?: null) !== (isset($feeFor[$refEntity ?? '']) ? $refEntity : null))
+        return ['error' => $refEntity === null ? 'Choose what you are paying for first.' : 'This package cannot be used here.', 'code' => 'VALIDATION_ERROR'];
+    $qty = 1; $amount = (float)$pk['price']; $pkName = $pk['name'];
     if ($refEntity !== null) {
         $RE = pl_entity($refEntity);
         if (!$RE || !$refId || !scalar("SELECT COUNT(*) FROM {$RE['table']} WHERE id=? AND user_id=?", [$refId, (int)$user['id']])) return ['error' => 'Item to pay for was not found.', 'code' => 'NOT_FOUND', '_code' => 404];
         if ($refEntity === 'mp_listing' && scalar("SELECT COUNT(*) FROM mp_listings WHERE id=? AND payment_status='paid'", [$refId])) return ['error' => 'The fee for this listing is already paid.', 'code' => 'ALREADY_PAID', '_code' => 409];
+        if (in_array($refEntity, ['ad', 'event'], true)) {
+            $ch = pl_ads_charge($pk, $refEntity, pl_entity_row($RE, (int)$refId));
+            if (!empty($ch['error'])) return $ch;
+            ['qty' => $qty, 'amount' => $amount, 'name' => $pkName] = $ch;
+        }
     }
-    db()->prepare("INSERT INTO transactions (user_id, community_id, module_key, package_id, package_name, ref_entity, ref_id, amount, status) VALUES (?,?,?,?,?,?,?,?, 'created')")
-        ->execute([(int)$user['id'], $cid ?: null, $pk['module_key'], $pk['id'], $pk['name'], $refEntity, $refId, $pk['price']]);
+    db()->prepare("INSERT INTO transactions (user_id, community_id, module_key, package_id, package_name, ref_entity, ref_id, amount, qty, status) VALUES (?,?,?,?,?,?,?,?,?, 'created')")
+        ->execute([(int)$user['id'], $cid ?: null, $pk['module_key'], $pk['id'], mb_substr($pkName, 0, 120), $refEntity, $refId, $amount, $qty]);
     $id = (int)db()->lastInsertId(); $code = 'PL-TXN-' . (100000 + $id);
     db()->prepare('UPDATE transactions SET txn_code=? WHERE id=?')->execute([$code, $id]);
-    [$http, $o] = pl_rzp('POST', 'orders', ['amount' => (int)round($pk['price'] * 100), 'currency' => 'INR', 'receipt' => $code,
+    [$http, $o] = pl_rzp('POST', 'orders', ['amount' => (int)round($amount * 100), 'currency' => 'INR', 'receipt' => $code,
         'notes' => ['txn_id' => (string)$id, 'user_id' => (string)$user['id'], 'module' => (string)$pk['module_key'], 'package' => (string)$pk['name']]]);
     if ($http !== 200 || empty($o['id'])) {
         $msg = mb_substr((string)($o['error']['description'] ?? 'Could not create the payment order.'), 0, 255);
@@ -54,7 +64,7 @@ function pl_txn_create(array $user, int $cid, int $packageId, ?string $refEntity
     }
     db()->prepare("UPDATE transactions SET razorpay_order_id=?, status='pending' WHERE id=?")->execute([$o['id'], $id]);
     return ['message' => 'Order created.', 'transaction_id' => $id, 'txn_code' => $code, 'key_id' => pl_rzp_key_id(), 'order_id' => $o['id'],
-        'amount' => (int)$o['amount'], 'currency' => $o['currency'], 'name' => 'PeopleLink', 'description' => $pk['name'],
+        'amount' => (int)$o['amount'], 'currency' => $o['currency'], 'name' => 'PeopleLink', 'description' => $pkName,
         'prefill' => ['name' => $user['name'], 'email' => $user['email'], 'contact' => $user['phone'] ?? ''], 'qr_enabled' => pl_qr_enabled()];
 }
 
@@ -62,7 +72,8 @@ function pl_activate_package(array $t): void {
     if (!$t['package_id'] || scalar('SELECT COUNT(*) FROM user_packages WHERE transaction_id=?', [$t['id']])) return;
     $pk = rows('SELECT * FROM packages WHERE id=?', [$t['package_id']])[0] ?? null;
     if (!$pk) return;
-    $last = rows("SELECT MAX(expires_at) m FROM user_packages WHERE user_id=? AND module_key=? AND status='active' AND expires_at > NOW()", [$t['user_id'], $t['module_key']])[0]['m'] ?? null;
+    // a package for one listing, ad or event starts now; the others follow on from the current one
+    $last = $t['ref_entity'] ? null : rows("SELECT MAX(expires_at) m FROM user_packages WHERE user_id=? AND module_key=? AND status='active' AND expires_at > NOW()", [$t['user_id'], $t['module_key']])[0]['m'] ?? null;
     $start = $last ?: date('Y-m-d H:i:s');
     $end = date('Y-m-d H:i:s', strtotime($start . ' +' . max(1, (int)$pk['validity_days']) . ' days'));
     db()->prepare("INSERT INTO user_packages (user_id, community_id, package_id, module_key, transaction_id, starts_at, expires_at, status) VALUES (?,?,?,?,?,?,?, 'active')")
@@ -70,7 +81,7 @@ function pl_activate_package(array $t): void {
     if ($t['module_key'] === 'jobs') pl_job_package_activated($t, $pk, (int)db()->lastInsertId(), $end);
     if ($t['module_key'] === 'registration') pl_reg_fee_paid((int)$t['user_id']); // one-time registration fee
     if ($t['ref_entity'] === 'mp_listing' && $t['ref_id']) pl_mp_fee_paid($t); // marketplace listing fee
-    if ($t['ref_entity'] === 'ad' && $t['ref_id']) db()->prepare("UPDATE advertisements SET payment_status='paid', package_id=? WHERE id=?")->execute([$pk['id'], $t['ref_id']]);
+    if (in_array($t['ref_entity'], ['ad', 'event'], true) && $t['ref_id']) pl_ads_paid($t); // ad package / event posting fee
 }
 
 /* Idempotent: safe to call from the app callback, the webhook and admin reconcile.

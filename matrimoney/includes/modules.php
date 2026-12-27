@@ -209,11 +209,13 @@ $GLOBALS['PL_ENTITIES'] = [
     ],
     'event' => [
         'table' => 'events', 'module' => 'events', 'label' => 'Event', 'plural' => 'Events', 'icon' => 'fa-calendar-days',
-        'scope' => 'mixed', 'approval' => true, 'featured' => true, 'cat' => 'events', 'gallery' => 6, 'extras' => true,
+        'scope' => 'mixed', 'approval' => true, 'featured' => true, 'cat' => 'events', 'gallery' => 10, 'extras' => true,
+        // draft = saved, posting fee not paid yet (includes/ads.php)
+        'statuses' => ['pending', 'approved', 'rejected', 'draft'], 'reject_reason' => true, 'photo_mb' => 'ads_photo_mb',
         'api' => 'events', 'user_post' => true, 'save' => true, 'enquiry' => true, 'report' => true,
-        'title' => 'title', 'sub' => 'venue', 'thumb' => 'image', 'list' => ['event_date', 'start_time', 'city', 'organizer'],
+        'title' => 'title', 'sub' => 'venue', 'thumb' => 'image', 'list' => ['event_date', 'start_time', 'city', 'organizer', 'payment_status'],
         'search' => ['title', 'description', 'venue', 'city', 'organizer'], 'public_order' => 't.event_date ASC, t.start_time ASC',
-        'tabs' => ['upcoming' => ['Upcoming', 't.event_date >= CURDATE()'], 'completed' => ['Completed', 't.event_date < CURDATE()']],
+        'tabs' => ['upcoming' => ['Upcoming', 'COALESCE(t.end_date, t.event_date) >= CURDATE()'], 'completed' => ['Completed', 'COALESCE(t.end_date, t.event_date) < CURDATE()']],
         'fields' => [
             'title' => ['Event title', 'text', ['req' => 1]],
             'category_id' => ['Category', 'category', ['filter' => 1]],
@@ -236,11 +238,15 @@ $GLOBALS['PL_ENTITIES'] = [
             'registration_open' => ['Members can register on PeopleLink', 'bool', ['default' => 1]],
             'registration_deadline' => ['Registration closes on', 'date'],
             'image' => ['Event banner', 'image'],
+            'payment_status' => ['Posting fee', 'select', ['opts' => ['not_required' => 'Not required', 'pending' => 'Pending', 'paid' => 'Paid'], 'admin' => 1, 'default' => 'not_required']],
         ],
     ],
     'ad' => [
         'table' => 'advertisements', 'module' => 'events', 'label' => 'Advertisement', 'plural' => 'Advertisements', 'icon' => 'fa-rectangle-ad',
-        'scope' => 'mixed', 'approval' => true, 'expires' => 'end_date', 'live_where' => '(t.start_date IS NULL OR t.start_date <= CURDATE())',
+        'scope' => 'mixed', 'open_all' => true, 'approval' => true, 'expires' => 'end_date', 'live_where' => '(t.start_date IS NULL OR t.start_date <= CURDATE())', // ads are shown in every community
+        // draft = saved, package not paid yet (includes/ads.php)
+        'statuses' => ['pending', 'approved', 'rejected', 'draft', 'expired'], 'reject_reason' => true, 'gallery' => 10, 'photo_mb' => 'ads_photo_mb',
+        'tabs' => ['ending_soon' => ['Ending in 7 days', "t.status='approved' AND t.end_date BETWEEN CURDATE() AND CURDATE() + INTERVAL 7 DAY"]],
         'featured' => true, 'cat' => 'ads', // Featured advertisements and advertisement categories
         'api' => 'ads', 'user_post' => true, 'save' => true, 'report' => true, 'enquiry' => true, 'extras' => true,
         'title' => 'title', 'sub' => 'advertiser', 'thumb' => 'banner', 'list' => ['advertiser', 'start_date', 'end_date', 'payment_status'],
@@ -250,16 +256,21 @@ $GLOBALS['PL_ENTITIES'] = [
             'advertiser' => ['Advertiser', 'text', ['req' => 1]],
             'category_id' => ['Category', 'category', ['filter' => 1]],
             'description' => ['Description', 'textarea'],
-            'banner' => ['Banner / Image', 'image', ['req' => 1]],
+            'banner' => ['Banner / Image', 'image'],
+            'video_link' => ['Video link (YouTube)', 'url'],
+            'video_file' => ['Video file', 'video'],
             'link' => ['Website / link', 'url'],
             'cta_label' => ['Button text', 'select', ['opts' => ['Learn More', 'Visit Website', 'Shop Now', 'Book Now', 'Call Now', 'Enquire Now', 'Register', 'Get Offer'], 'default' => 'Learn More']],
+            'address' => ['Address', 'textarea'],
             'advertiser_city' => ['Advertiser city', 'text', ['filter' => 1]],
             'advertiser_about' => ['About the advertiser', 'textarea'],
             'placement' => ['Placement', 'select', ['opts' => ['Home banner', 'Module banner', 'Listing sidebar', 'Popup'], 'filter' => 1]],
             'start_date' => ['Start date', 'date'],
             'end_date' => ['End date', 'date'],
-            'contact_phone' => ['Contact phone', 'phone', ['private' => 1]],
-            'contact_email' => ['Contact email', 'email', ['private' => 1]],
+            // a paid ad shows its contact details to everyone
+            'contact_phone' => ['Contact phone', 'phone'],
+            'whatsapp' => ['WhatsApp', 'phone'],
+            'contact_email' => ['Contact email', 'email'],
             'package_id' => ['Package', 'ref'],
             'payment_status' => ['Payment', 'select', ['opts' => ['not_required' => 'Not required', 'pending' => 'Pending', 'paid' => 'Paid'], 'admin' => 1, 'default' => 'not_required']],
         ],
@@ -459,7 +470,6 @@ $GLOBALS['PL_SETTINGS'] = [
     'near_me_max_radius' => ['Near Me maximum radius (km)', 50, 'int'],
     'near_me_categories' => ['Near Me categories (none ticked = all categories)', '', 'cats:directory'],
     'max_upload_mb' => ['Maximum upload size (MB)', 5, 'int'],
-    'ads_require_payment' => ['Advertisements need a paid package before approval', 0, 'bool'],
     'sms_enabled' => ['Send SMS for major account / support changes', 0, 'bool'],
     'jobs_global_requires_package' => ['Jobs: members need a Global Job Package to post a global job (off = free with the registration fee)', 0, 'bool'],
     'jobs_employment_types' => ['Jobs: employment types (comma separated; empty = Full Time, Part Time, Contract, Internship, Temporary, Freelance, Work From Home)', '', 'text'],
@@ -511,7 +521,7 @@ function pl_field_sql(string $type): string {
     return [
         'text' => 'VARCHAR(255) NULL', 'textarea' => 'TEXT NULL', 'select' => 'VARCHAR(60) NULL', 'money' => 'DECIMAL(12,2) NULL', 'int' => 'INT NULL',
         'bool' => 'TINYINT DEFAULT 0', 'date' => 'DATE NULL', 'time' => 'TIME NULL', 'datetime' => 'DATETIME NULL', 'email' => 'VARCHAR(160) NULL',
-        'phone' => 'VARCHAR(30) NULL', 'url' => 'VARCHAR(500) NULL', 'image' => 'VARCHAR(500) NULL', 'lat' => 'DECIMAL(10,7) NULL', 'lng' => 'DECIMAL(10,7) NULL',
+        'phone' => 'VARCHAR(30) NULL', 'url' => 'VARCHAR(500) NULL', 'image' => 'VARCHAR(500) NULL', 'video' => 'VARCHAR(500) NULL', 'lat' => 'DECIMAL(10,7) NULL', 'lng' => 'DECIMAL(10,7) NULL',
         'category' => 'INT NULL', 'subcategory' => 'INT NULL', 'parent' => 'INT NULL', 'ref' => 'INT NULL', 'hidden' => 'VARCHAR(60) NULL',
     ][$type] ?? 'VARCHAR(255) NULL';
 }
@@ -694,13 +704,21 @@ function pl_files_list(array $files): array {
     return array_values(array_filter($list, fn($f) => ($f['error'] ?? 4) !== UPLOAD_ERR_NO_FILE));
 }
 
-function pl_store_upload(array $f, string $sub, bool $docs = false): array {
-    $max = max(1, pl_setting('max_upload_mb')) * 1048576;
-    $types = ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp'] + ($docs ? ['application/pdf' => 'pdf'] : []);
-    $msg = ($docs ? 'File must be JPG, PNG, WEBP or PDF' : 'Image must be JPG, PNG or WEBP') . ' up to ' . pl_setting('max_upload_mb') . ' MB.';
-    if (($f['error'] ?? 4) !== UPLOAD_ERR_OK || $f['size'] > $max || !is_uploaded_file($f['tmp_name'])) return ['error' => $msg];
+const PL_UPLOAD_TYPES = ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp', 'application/pdf' => 'pdf'];
+/* why a file cannot be uploaded, or null when it is fine; $mb = 0 uses the general size limit */
+function pl_upload_error(array $f, bool $docs = false, int $mb = 0): ?string {
+    $mb = $mb ?: max(1, (int)pl_setting('max_upload_mb'));
+    $msg = ($docs ? 'File must be JPG, PNG, WEBP or PDF' : 'Image must be JPG, PNG or WEBP') . ' up to ' . $mb . ' MB.';
+    if (($f['error'] ?? 4) !== UPLOAD_ERR_OK || $f['size'] > $mb * 1048576 || !is_uploaded_file($f['tmp_name'])) return $msg;
     $mime = (new finfo(FILEINFO_MIME_TYPE))->file($f['tmp_name']);
-    if (!isset($types[$mime]) || ($mime !== 'application/pdf' && !@getimagesize($f['tmp_name']))) return ['error' => $msg];
+    if (!isset(PL_UPLOAD_TYPES[$mime]) || ($mime === 'application/pdf' ? !$docs : !@getimagesize($f['tmp_name']))) return $msg;
+    return null;
+}
+
+function pl_store_upload(array $f, string $sub, bool $docs = false, int $mb = 0): array {
+    if ($err = pl_upload_error($f, $docs, $mb)) return ['error' => $err];
+    $types = PL_UPLOAD_TYPES;
+    $mime = (new finfo(FILEINFO_MIME_TYPE))->file($f['tmp_name']);
     $sub = preg_replace('/[^a-z0-9_]/', '', strtolower($sub)) ?: 'misc';
     $dir = PL_FILES_DIR . $sub . '/';
     if (!is_dir($dir) && !@mkdir($dir, 0755, true)) return ['error' => 'Upload folder is not writable.'];
@@ -713,7 +731,7 @@ function pl_store_upload(array $f, string $sub, bool $docs = false): array {
 function pl_delete_file(?string $url): void {
     if (!$url || !str_starts_with($url, PL_FILES_URL)) return;
     $rel = substr($url, strlen(PL_FILES_URL));
-    if (!preg_match('#^[a-z0-9_]+/[A-Za-z0-9\-]+\.(jpg|png|webp|pdf)$#', $rel)) return;
+    if (!preg_match('#^[a-z0-9_]+/[A-Za-z0-9\-]+\.(jpg|png|webp|pdf|mp4|webm)$#', $rel)) return;
     foreach ([PL_FILES_DIR . $rel, PL_FILES_DIR . dirname($rel) . '/th_' . basename($rel)] as $p) if (is_file($p)) @unlink($p);
 }
 
@@ -737,7 +755,7 @@ function pl_media_add(array $E, int $id, array $files, ?int $uid): array {
     $added = 0;
     foreach ($list as $f) {
         if ($count + $added >= $limit) return ['error' => 'Maximum ' . $limit . ' files allowed.', 'added' => $added];
-        $r = pl_store_upload($f, $E['table'], $docs);
+        $r = pl_store_upload($f, $E['table'], $docs, !empty($E['photo_mb']) ? (int)pl_setting($E['photo_mb']) : 0);
         if (!empty($r['error'])) return $r + ['added' => $added];
         db()->prepare('INSERT INTO media (entity, entity_id, kind, url, name, is_primary, sort_order, user_id) VALUES (?,?,?,?,?,?,?,?)')
             ->execute([$E['table'], $id, $r['kind'], $r['url'], $r['name'], $count + $added === 0 ? 1 : 0, $count + $added, $uid]);
@@ -769,10 +787,10 @@ function pl_entity_input(array $E, array $in, array $files, bool $admin, ?array 
         $t = $f['type'];
         if ($t === 'hidden' || (!empty($f['admin']) && !$admin)) continue;
         if ($t === 'parent' && $old && !$admin) continue;
-        if ($t === 'image') {
+        if ($t === 'image' || $t === 'video') {
             $file = $files[$col] ?? null;
             if ($file && !is_array($file['name']) && ($file['error'] ?? 4) !== UPLOAD_ERR_NO_FILE) {
-                $r = pl_store_upload($file, $E['table']);
+                $r = $t === 'video' ? pl_store_video($file, $E['table']) : pl_store_upload($file, $E['table'], false, !empty($E['photo_mb']) ? (int)pl_setting($E['photo_mb']) : 0);
                 if (!empty($r['error'])) return [null, $f['label'] . ': ' . $r['error']];
                 $c[$col] = $r['url'];
             } elseif (!empty($in['remove_' . $col])) $c[$col] = null;
@@ -860,7 +878,7 @@ function pl_entity_delete(array $E, int $id): void {
     }
     $row = rows("SELECT * FROM {$E['table']} WHERE id=?", [$id])[0] ?? null;
     if (!$row) return;
-    foreach ($E['fields'] as $col => $f) if ($f['type'] === 'image') pl_delete_file($row[$col] ?? null);
+    foreach ($E['fields'] as $col => $f) if (in_array($f['type'], ['image', 'video'], true)) pl_delete_file($row[$col] ?? null);
     if ($E['key'] === 'job_application') pl_job_resume_unlink($row['resume_path'] ?? null);
     foreach (rows('SELECT url FROM media WHERE entity=? AND entity_id=?', [$E['table'], $id]) as $m) pl_delete_file($m['url']);
     db()->prepare('DELETE FROM media WHERE entity=? AND entity_id=?')->execute([$E['table'], $id]);
@@ -950,6 +968,8 @@ function pl_ent_out(array $E, array $r, ?int $viewer, bool $full = false, bool $
     $o['is_own'] = $own;
     $o['created_at'] = $r['created_at']; $o['updated_at'] = $r['updated_at'];
     if ($E['gallery']) $o['cover'] = $r['_cover'] ?? (pl_media($E, (int)$r['id'], 'image')[0]['url'] ?? null);
+    // events and ads posted with several photos: the first one is the banner
+    if ($E['gallery'] && $E['thumb'] && empty($o[$E['thumb']]) && $o['cover']) { $o[$E['thumb']] = $o['cover']; $o[$E['thumb'] . '_thumbnail'] = pl_thumb($o['cover']); }
     if ($full) {
         if ($E['gallery']) $o['images'] = pl_media($E, (int)$r['id'], 'image');
         if ($E['files'] && ($own || $admin)) $o['documents'] = pl_media($E, (int)$r['id']);
@@ -1022,7 +1042,7 @@ const PL_NOTIF_MODULES = ['matrimony' => 'Matrimony', 'jobs' => 'Jobs', 'marketp
     'support' => 'Community Support', 'payments' => 'Payments', 'account' => 'Account & Family', 'community' => 'Community'];
 // notification types, their module and default wording; admin can switch each one off
 const PL_NOTIF_TEMPLATES = [
-    'general' => ['community', 'Announcement'], 'event' => ['events', 'Event update / reminder'], 'enquiry' => ['events', 'New enquiry or registration'],
+    'general' => ['community', 'Announcement'], 'event' => ['events', 'Event update / reminder'], 'ad_expiry' => ['events', 'Advertisement ending / expired / renewed'], 'enquiry' => ['events', 'New enquiry or registration'],
     'matrimony' => ['matrimony', 'Matrimony activity (interest, contact, photo)'], 'matrimony_warning' => ['matrimony', 'Matrimony warning'],
     'job' => ['jobs', 'Job approved / updated'], 'job_application' => ['jobs', 'Job application update'], 'job_closing' => ['jobs', 'Job closing soon'],
     'job_package' => ['jobs', 'Job package'], 'package_expiry' => ['payments', 'Package expiring'], 'package_expired' => ['payments', 'Package expired'],

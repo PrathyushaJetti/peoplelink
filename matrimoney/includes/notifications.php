@@ -95,7 +95,11 @@ function pl_notif_link(array $n): ?string {
     // community-wide alert (approved emergency request) opens the request; the requester's own updates open My Requests
     if ($ent === 'support_requests' && empty($n['user_id']) && !empty($n['entity_id'])) return $base . 'community/support-request-details.php?id=' . (int)$n['entity_id'];
     if ($ent === 'support_requests' || $type === 'support') return $base . 'community/my-support-requests.php';
-    if ($type === 'event') return $base . 'events-ads.php';
+    // the owner's own updates open My posts; reminders and community alerts open the event or advertisement
+    if (in_array($ent, ['events', 'advertisements'], true) && !empty($n['entity_id']) && !in_array($type, ['approval', 'enquiry', 'ad_expiry'], true))
+        return $base . 'events-ads/event-ad-details.php?type=' . ($ent === 'events' ? 'event' : 'ad') . '&id=' . (int)$n['entity_id'];
+    if (in_array($ent, ['events', 'advertisements'], true)) return $base . 'events-ads/my-events-ads.php';
+    if ($type === 'event') return $base . 'events-ads/events-ads-home.php';
     if ($ent === 'content_reports' || $type === 'report') return $base . 'profile/my-complaints.php' . (!empty($n['entity_id']) ? '?view=' . (int)$n['entity_id'] : '');
     return null;
 }
@@ -104,7 +108,7 @@ function pl_notif_icon(array $n): string {
     $t = (string)($n['type'] ?? '');
     if ($n['user_id'] === null) return 'bi-megaphone-fill';
     return ['matrimony' => 'bi-heart-fill', 'family_tree' => 'bi-diagram-3-fill', 'approval' => 'bi-patch-check-fill', 'payment' => 'bi-credit-card-fill',
-        'account' => 'bi-person-fill-gear', 'support' => 'bi-life-preserver', 'event' => 'bi-calendar-event-fill', 'job_closing' => 'bi-briefcase-fill',
+        'account' => 'bi-person-fill-gear', 'support' => 'bi-life-preserver', 'event' => 'bi-calendar-event-fill', 'ad_expiry' => 'bi-hourglass-split', 'job_closing' => 'bi-briefcase-fill',
         'job_application' => 'bi-briefcase-fill', 'package_expiry' => 'bi-box-seam-fill', 'job_package' => 'bi-box-seam-fill', 'enquiry' => 'bi-chat-dots-fill', 'report' => 'bi-shield-fill-check'][$t] ?? 'bi-bell-fill';
 }
 

@@ -3,7 +3,7 @@
    (pl_ensure_schema runs again whenever PL_MIGRATIONS_VERSION changes). Every step is safe to run twice. */
 if (realpath($_SERVER['SCRIPT_FILENAME'] ?? '') === __FILE__) { http_response_code(404); exit; }
 
-const PL_MIGRATIONS_VERSION = 10;
+const PL_MIGRATIONS_VERSION = 11;
 // sign-up: surname and district are saved with the account
 pl_need_column('users', 'surname', 'VARCHAR(80) NULL');
 pl_need_column('users', 'district', 'VARCHAR(80) NULL');
@@ -26,7 +26,7 @@ const PL_COMMUNITY_ALIASES = ['rajaka' => 'chakali'];
 function pl_run_migrations(): void {
     $done = (string)(rows("SELECT v FROM settings WHERE k='migrations_done'")[0]['v'] ?? '');
     $done = $done === '' ? [] : explode(',', $done);
-    foreach (['2026_11_communities' => 'pl_migrate_2026_11_communities', '2026_12_job_codes' => 'pl_migrate_2026_12_job_codes', '2026_12_master_prefill' => 'pl_migrate_2026_12_master_prefill', '2026_12_filter_lists' => 'pl_migrate_2026_12_filter_lists', '2026_12_reports' => 'pl_migrate_2026_12_reports', '2026_12_report_reasons' => 'pl_master_start_values', '2026_12_community_content' => 'pl_migrate_2026_12_community_content', '2026_12_leaders_live' => 'pl_migrate_2026_12_leaders_live', '2026_12_email_optional' => 'pl_migrate_2026_12_email_optional'] as $key => $fn) {
+    foreach (['2026_11_communities' => 'pl_migrate_2026_11_communities', '2026_12_job_codes' => 'pl_migrate_2026_12_job_codes', '2026_12_master_prefill' => 'pl_migrate_2026_12_master_prefill', '2026_12_filter_lists' => 'pl_migrate_2026_12_filter_lists', '2026_12_reports' => 'pl_migrate_2026_12_reports', '2026_12_report_reasons' => 'pl_master_start_values', '2026_12_community_content' => 'pl_migrate_2026_12_community_content', '2026_12_leaders_live' => 'pl_migrate_2026_12_leaders_live', '2026_12_email_optional' => 'pl_migrate_2026_12_email_optional', '2026_12_ads_events' => 'pl_migrate_2026_12_ads_events'] as $key => $fn) {
         if (in_array($key, $done, true)) continue;
         try { $fn(); $done[] = $key; }
         catch (Throwable $e) { error_log('PL migration ' . $key . ': ' . $e->getMessage()); continue; }
@@ -65,6 +65,25 @@ function pl_migrate_2026_11_communities(): void {
 /* email is optional at sign-up (the mobile number is then the login); empty email is saved as NULL so the unique key still works */
 function pl_migrate_2026_12_email_optional(): void {
     db()->exec('ALTER TABLE users MODIFY email VARCHAR(160) NULL');
+}
+
+/* Events & Advertisements: the four ad packages, the event fee per day, the event types; ads are shown in every community */
+function pl_migrate_2026_12_ads_events(): void {
+    $has = fn(string $m, string $n) => scalar('SELECT COUNT(*) FROM packages WHERE module_key=? AND name=?', [$m, $n]);
+    $add = db()->prepare("INSERT INTO packages (community_id, visibility_type, status, is_active, module_key, name, price, validity_days, description, features, sort_order) VALUES (NULL, 'global', 'approved', 1, ?, ?, ?, ?, ?, ?, ?)");
+    foreach (PL_ADS_PACKAGES as $i => [$name, $price, $days]) if (!$has('ads', $name))
+        $add->execute(['ads', $name, $price, $days, 'Your advertisement on PeopleLink for ' . strtolower($name) . '.', "Shown in all communities\nScrolling banner on the homepage\nPhotos, video and contact details", $i + 1]);
+    if (!$has('events', 'Event posting fee')) $add->execute(['events', 'Event posting fee', PL_EVENT_FEE, 1, 'Fee for each day of an event.', "Photos and full details\nMembers can register", 0]);
+    $cat = function (string $module, array $names, int $from) {
+        pl_seed_categories($module);
+        foreach ($names as $i => $n) if (!scalar('SELECT COUNT(*) FROM categories WHERE module=? AND name=?', [$module, $n]))
+            db()->prepare('INSERT INTO categories (module, name, slug, sort_order) VALUES (?,?,?,?)')->execute([$module, $n, pl_slugify($n), $from + $i]);
+    };
+    $cat('events', PL_EVENT_TYPES, -10);
+    $cat('ads', PL_AD_TYPES, -10);
+    // replaced by the clearer names above, unless something was already posted in them
+    db()->exec("UPDATE categories c SET c.is_active=0 WHERE c.module='events' AND c.name IN ('Celebration', 'Live Program') AND NOT EXISTS (SELECT 1 FROM events e WHERE e.category_id=c.id)");
+    db()->exec("UPDATE advertisements SET visibility_type='global'");
 }
 
 /* leaders added by the admin before member submissions needed approval stay visible */

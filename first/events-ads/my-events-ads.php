@@ -7,11 +7,14 @@ $myAd = web_call('ads_my', ['per' => 50])['items'] ?? [];
 $EE = pl_entity('event'); $AE = pl_entity('ad');
 $statusOf = function (array $row, bool $isEvent): array {
     $s = $row['status'] ?? 'pending';
+    if ($s === 'draft') return ['Payment pending', 'draft'];
+    if ($s === 'expired') return ['Expired', 'expired'];
     if ($s === 'pending') return ['Pending Approval', 'pending'];
     if ($s === 'rejected') return ['Rejected', 'rejected'];
     if (empty($row['is_active'])) return ['Closed', 'closed'];
-    if ($isEvent && strtotime((string)$row['event_date']) < strtotime('today')) return ['Completed', 'completed'];
+    if ($isEvent && strtotime((string)($row['end_date'] ?: $row['event_date'])) < strtotime('today')) return ['Completed', 'completed'];
     if (!$isEvent && !empty($row['expired'])) return ['Expired', 'expired'];
+    if (!$isEvent && $row['start_date'] && $row['start_date'] > date('Y-m-d')) return ['Starts ' . date('d M', strtotime($row['start_date'])), 'active'];
     return ['Active', 'active'];
 };
 $cnt = fn(string $table, int $id, string $kind) => (int)scalar('SELECT COUNT(*) FROM enquiries WHERE entity=? AND entity_id=? AND kind=?', [$table, $id, $kind]);
@@ -20,14 +23,16 @@ foreach ($myEv as $e) {
     $c = web_event_card($e); $raw = pl_entity_row($EE, (int)$e['id']); [$label, $key] = $statusOf($e + ['status' => $raw['status']], true);
     $items[] = ['id' => $c['id'], 'title' => $c['title'], 'type' => 'event', 'api' => 'events', 'category' => $c['category_text'], 'date_label' => $c['date_text'] . ' · ' . $c['time_text'],
         'location' => $c['location_text'], 'submitted' => date('d M Y', strtotime($c['created_at'])), 'status' => $label, 'status_key' => $key, 'image' => $c['image'], 'url' => $c['url'],
-        'registrations' => $cnt('events', $c['id'], 'register'), 'enquiries' => $cnt('events', $c['id'], 'enquiry'), 'views' => (int)$raw['views'], 'reason' => (string)($raw['admin_notes'] ?? '')];
+        'registrations' => $cnt('events', $c['id'], 'register'), 'enquiries' => $cnt('events', $c['id'], 'enquiry'), 'views' => (int)$raw['views'], 'reason' => (string)($raw['rejection_reason'] ?? ''), 'pay' => $e['payment'] ?? null, 'renew' => false, 'left' => null];
 }
 foreach ($myAd as $a) {
     $c = web_ad_card($a); $raw = pl_entity_row($AE, (int)$a['id']); [$label, $key] = $statusOf($a + ['status' => $raw['status']], false);
     $items[] = ['id' => $c['id'], 'title' => $c['title'], 'type' => 'advertisement', 'api' => 'ads', 'category' => $c['category_text'],
         'date_label' => $c['start_date'] || $c['end_date'] ? 'Valid ' . ($c['start_date'] ? date('d M', strtotime($c['start_date'])) : 'now') . ' – ' . ($c['end_date'] ? date('d M Y', strtotime($c['end_date'])) : 'ongoing') : 'No end date',
         'location' => $c['scope_text'], 'submitted' => date('d M Y', strtotime($c['created_at'])), 'status' => $label, 'status_key' => $key, 'image' => $c['image'], 'url' => $c['url'],
-        'registrations' => null, 'enquiries' => $cnt('advertisements', $c['id'], 'enquiry'), 'views' => (int)$raw['views'], 'reason' => (string)($raw['admin_notes'] ?? '')];
+        'registrations' => null, 'enquiries' => $cnt('advertisements', $c['id'], 'enquiry'), 'views' => (int)$raw['views'], 'reason' => (string)($raw['rejection_reason'] ?? ''), 'pay' => $a['payment'] ?? null,
+        // with the fee off an ad is renewed in its last days or after it ends
+        'renew' => !empty($a['can_renew']) && (pl_ads_fee_on('ad') || $raw['status'] === 'expired' || (int)$a['days_left'] <= max(PL_ADS_REMIND)), 'left' => $a['days_left'] ?? null];
 }
 usort($items, fn($x, $y) => strcmp($y['submitted'] . $y['id'], $x['submitted'] . $x['id']));
 // people who registered / enquired on my events and ads
@@ -53,7 +58,7 @@ $myRegs = rows("SELECT q.created_at reg_at, GREATEST(COALESCE(q.seats,1),1) reg_
 include 'header.php';
 function plma_e($value) { return htmlspecialchars((string)$value, ENT_QUOTES, 'UTF-8'); }
 ?>
-<link rel="stylesheet" href="css/my-events-ads.css">
+<link rel="stylesheet" href="ads.css?v=<?= @filemtime(__DIR__ . '/ads.css') ?>">
 <?= web_flash_html() ?>
 <?= web_js_boot() ?>
 
@@ -83,10 +88,12 @@ function plma_e($value) { return htmlspecialchars((string)$value, ENT_QUOTES, 'U
       <button type="button" class="plma-stat" data-stat-filter="rejected"><span class="plma-stat-icon plma-stat-purple"><i class="fa-solid fa-circle-xmark"></i></span><span><small>Rejected</small><strong data-stat-count="rejected">0</strong></span></button>
     </div>
 
+    <?php $myDue = array_filter($items, fn($i) => $i['pay']); if ($myDue): ?><p class="plma-due"><i class="fa-solid fa-wallet"></i> <?= count($myDue) === 1 ? 'One post is' : count($myDue) . ' posts are' ?> waiting for payment. Pay to send <?= count($myDue) === 1 ? 'it' : 'them' ?> for approval.</p><?php endif; ?>
     <div class="plma-toolbar">
       <div class="plma-tabs" role="tablist" aria-label="Filter submissions by status">
         <button type="button" role="tab" aria-selected="true" class="is-active" data-tab="all">All Posts <span data-tab-count="all">6</span></button>
         <button type="button" role="tab" aria-selected="false" data-tab="active">Active</button>
+        <button type="button" role="tab" aria-selected="false" data-tab="drafts">Payment pending</button>
         <button type="button" role="tab" aria-selected="false" data-tab="pending">Pending Approval</button>
         
         <button type="button" role="tab" aria-selected="false" data-tab="completed">Completed / Expired</button>
@@ -95,7 +102,7 @@ function plma_e($value) { return htmlspecialchars((string)$value, ENT_QUOTES, 'U
       <div class="plma-filters">
         <label class="plma-search"><i class="fa-solid fa-magnifying-glass"></i><input id="plmaSearch" type="search" placeholder="Search your posts..." aria-label="Search your posts"></label>
         <select id="plmaTypeFilter" aria-label="Filter by type"><option value="all">All types</option><option value="event">Events</option><option value="advertisement">Advertisements</option></select>
-        <select id="plmaStatusFilter" aria-label="Filter by status"><option value="all">All statuses</option><option value="pending">Pending Approval</option><option value="active">Active</option><option value="rejected">Rejected</option><option value="completed">Completed</option><option value="expired">Expired</option><option value="closed">Closed</option></select>
+        <select id="plmaStatusFilter" aria-label="Filter by status"><option value="all">All statuses</option><option value="draft">Payment pending</option><option value="pending">Pending Approval</option><option value="active">Active</option><option value="rejected">Rejected</option><option value="completed">Completed</option><option value="expired">Expired</option><option value="closed">Closed</option></select>
       </div>
     </div>
 
@@ -117,6 +124,7 @@ function plma_e($value) { return htmlspecialchars((string)$value, ENT_QUOTES, 'U
           <h3><?= plma_e($item['title']) ?></h3>
           <div class="plma-meta-row">
             <span><i class="fa-regular fa-calendar"></i><?= plma_e($item['date_label']) ?></span>
+            <?php if ($item['left'] !== null && $statusKey === 'active'): ?><span class="<?= $item['left'] <= max(PL_ADS_REMIND) ? 'plma-soon' : '' ?>"><i class="fa-regular fa-hourglass-half"></i><?= $item['left'] ? $item['left'] . ' day' . ($item['left'] === 1 ? '' : 's') . ' left' : 'Ends today' ?></span><?php endif; ?>
             <span><i class="fa-solid fa-location-dot"></i><?= plma_e($item['location']) ?></span>
             <span><i class="fa-regular fa-paper-plane"></i>Submitted <?= plma_e($item['submitted']) ?></span>
           </div>
@@ -134,9 +142,11 @@ function plma_e($value) { return htmlspecialchars((string)$value, ENT_QUOTES, 'U
               <?php if ($item['views'] !== null): ?><span><i class="fa-regular fa-eye"></i><strong><?= (int)$item['views'] ?></strong> Views</span><?php endif; ?>
             </div>
             <div class="plma-item-actions">
+              <?php if ($item['pay']): ?><a class="plma-action plma-action-pay" href="<?= plma_e($item['pay']['pay_url']) ?>"><i class="fa-solid fa-wallet"></i> Pay ₹<?= number_format($item['pay']['amount']) ?></a><?php endif; ?>
+              <?php if ($item['renew']): ?><a class="plma-action plma-action-pay" href="pay-post.php?kind=ad&amp;renew=1&amp;id=<?= (int)$item['id'] ?>"><i class="fa-solid fa-rotate-right"></i> Renew</a><?php endif; ?>
               <a class="plma-action plma-action-view" href="<?= plma_e($item['url']) ?>"><i class="fa-regular fa-eye"></i> View</a>
               <?php if ($isEvent): ?><a class="plma-action" href="my-events-ads.php?attendees=<?= (int)$item['id'] ?>#attendees"><i class="fa-solid fa-users"></i> Attendees</a><?php endif; ?>
-              <?php if ($item['status'] !== 'Completed'): ?>
+              <?php if (!in_array($item['status'], ['Completed', 'Expired'], true)): ?>
                 <a class="plma-action" href="post-event-ad.php?edit=<?= (int)$item['id'] ?>&amp;kind=<?= plma_e($item['type']) ?>"><i class="fa-regular fa-pen-to-square"></i> <?= $item['status'] === 'Rejected' ? 'Edit & Resubmit' : 'Edit' ?></a>
               <?php endif; ?>
               <button class="plma-action plma-action-delete" type="button" data-action="delete"><i class="fa-regular fa-trash-can"></i> Delete</button>
@@ -184,8 +194,8 @@ function plma_e($value) { return htmlspecialchars((string)$value, ENT_QUOTES, 'U
       <?php foreach ($myRegs as $r): ?>
       <div class="plv-item" style="display:flex;justify-content:space-between;align-items:center;gap:12px"><div><a href="event-ad-details.php?type=event&amp;id=<?= (int)$r['id'] ?>"><strong><?= plma_e($r['title']) ?></strong></a>
         <small style="display:block"><i class="fa-regular fa-calendar"></i> <?= date('D, d M Y', strtotime($r['event_date'])) ?><?= $r['venue'] ? ' · ' . plma_e($r['venue']) : '' ?> · registered <?= plma_e(web_ago($r['reg_at'])) ?></small></div>
-        <span style="display:flex;gap:8px;align-items:center"><span class="plv-status <?= strtotime($r['event_date']) < strtotime('today') ? 'is-closed' : 'is-approved' ?>"><?= strtotime($r['event_date']) < strtotime('today') ? 'Completed' : 'Upcoming' ?><?= $r['reg_seats'] > 1 ? ' · ' . (int)$r['reg_seats'] . ' seats' : '' ?></span>
-        <?php if (strtotime($r['event_date']) >= strtotime('today')): ?><button type="button" class="plma-action plma-action-delete" data-cancel-reg="<?= (int)$r['id'] ?>"><i class="fa-solid fa-xmark"></i> Cancel</button><?php endif; ?></span></div>
+        <span style="display:flex;gap:8px;align-items:center"><span class="plv-status <?= strtotime($r['end_date'] ?: $r['event_date']) < strtotime('today') ? 'is-closed' : 'is-approved' ?>"><?= strtotime($r['end_date'] ?: $r['event_date']) < strtotime('today') ? 'Completed' : 'Upcoming' ?><?= $r['reg_seats'] > 1 ? ' · ' . (int)$r['reg_seats'] . ' seats' : '' ?></span>
+        <?php if (strtotime($r['end_date'] ?: $r['event_date']) >= strtotime('today')): ?><button type="button" class="plma-action plma-action-delete" data-cancel-reg="<?= (int)$r['id'] ?>"><i class="fa-solid fa-xmark"></i> Cancel</button><?php endif; ?></span></div>
       <?php endforeach; ?>
     </div>
     <div class="plv-card" id="saved" style="margin-top:20px">

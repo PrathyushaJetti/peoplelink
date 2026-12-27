@@ -1,6 +1,7 @@
 <?php
-require_once __DIR__ . '/../matrimoney/config.php';
+require_once __DIR__ . '/../matrimoney/includes/bridge.php';
 require_once __DIR__ . '/_member_comm.php';
+pl_ensure_schema();
 if ($plIdxComm = pl_member_comm()) { header('Location: community-home.php?c=' . urlencode($plIdxComm['slug'])); exit; } // members land on their community dashboard
 include('header.php'); ?>
 
@@ -274,11 +275,7 @@ include('header.php'); ?>
 
 </section>
 
-
-
-
- 
-
+<?php include __DIR__ . '/_ads_slider.php'; ?>
 
 <!-- =========================================================
      PEOPLELINK COMMUNITIES SECTION

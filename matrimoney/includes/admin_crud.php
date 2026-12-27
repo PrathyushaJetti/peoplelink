@@ -48,6 +48,7 @@ function pl_fmt(array $E, string $col, $v, array $ctx = []): string {
         case 'time': return e(date('h:i A', strtotime($v)));
         case 'select': return e(pl_opts($f)[$v] ?? $v);
         case 'url': return '<a class="lnk" href="' . e($v) . '" target="_blank" rel="noopener">' . e(mb_strimwidth($v, 0, 40, '…')) . '</a>';
+        case 'video': return '<a class="lnk" href="' . e($v) . '" target="_blank" rel="noopener">Watch video</a>';
         case 'image': return '<img class="thumb" src="' . e(pl_thumb($v)) . '" alt="">';
         case 'email': return '<a class="lnk" href="mailto:' . e($v) . '">' . e($v) . '</a>';
         case 'textarea': return nl2br(e($v));
@@ -142,10 +143,11 @@ function pl_stat_cards(array $cards): string {
 
 function pl_admin_set_status(array $E, array $row, string $new, array $admin): ?string {
     if (!in_array($new, $E['statuses'], true)) return 'Invalid status.';
-    if ($E['key'] === 'ad' && $new === 'approved' && pl_setting('ads_require_payment') && ($row['payment_status'] ?? '') !== 'paid') return 'This advertisement is not paid yet (Settings: ads need a paid package).';
+    if (in_array($E['key'], ['ad', 'event'], true) && $new === 'approved' && ($row['payment_status'] ?? '') === 'pending' && pl_ads_fee_on($E['key'])) return 'The fee for this ' . strtolower($E['label']) . ' is not paid yet.';
     if ($E['key'] === 'mp_listing' && $new === 'approved' && ($row['payment_status'] ?? '') === 'pending' && pl_mp_fee_on()) return 'The listing fee for this listing is not paid yet.';
     $set = [$E['status_col'] => $new];
     if (in_array($new, ['approved', 'in_progress', 'connected'], true) && empty($row['approved_by'])) { $set['approved_by'] = (int)$admin['id']; $set['approved_at'] = date('Y-m-d H:i:s'); }
+    if ($E['key'] === 'ad' && $new === 'approved') $set += pl_ads_window($row);
     if ($new === 'approved' && !empty($E['expiry_setting']) && $E['expires'] && empty($row[$E['expires']])) $set[$E['expires']] = date('Y-m-d H:i:s', strtotime('+' . max(1, pl_setting($E['expiry_setting'])) . ' days'));
     if (in_array($new, ['closed', 'resolved'], true)) $set['closed_at'] = date('Y-m-d H:i:s');
     // rejection reason (jobs): saved on the row and sent to the poster; cleared when approved again
@@ -250,12 +252,16 @@ function pl_admin_save(array $E, int $id, array $user, array $comm): void {
         $meta['community_id'] = scalar('SELECT COUNT(*) FROM communities WHERE id=?', [$c]) ? $c : (int)$comm['id'];
     } else $meta['community_id'] = null;
     $meta['visibility_type'] = $E['scope'] === 'global' ? 'global' : ($E['scope'] === 'mixed' && ($_POST['visibility_type'] ?? '') === 'global' ? 'global' : 'community');
+    if ($E['key'] === 'ad') { // ads are shown in every community; a package without an end date sets it
+        $meta['visibility_type'] = 'global';
+        if (!empty($cols['package_id']) && empty($cols['end_date'])) { $cols['start_date'] = $cols['start_date'] ?? date('Y-m-d'); $cols['end_date'] = pl_ads_end($cols['start_date'], pl_ads_days((int)$cols['package_id'])); }
+    }
     if ($E['statuses'] && in_array($_POST['status_value'] ?? '', $E['statuses'], true)) $meta[$E['status_col']] = $_POST['status_value'];
     $meta[$E['active_col']] = empty($_POST['active_value']) ? 0 : 1;
     if ($E['featured']) $meta['is_featured'] = empty($_POST['is_featured']) ? 0 : 1;
     if ($E['ordered']) $meta['sort_order'] = (int)($_POST['sort_order'] ?? 0);
     if ($id) {
-        foreach ($E['fields'] as $col => $f) if ($f['type'] === 'image' && array_key_exists($col, $cols) && ($old[$col] ?? null) !== $cols[$col]) pl_delete_file($old[$col] ?? null);
+        foreach ($E['fields'] as $col => $f) if (in_array($f['type'], ['image', 'video'], true) && array_key_exists($col, $cols) && ($old[$col] ?? null) !== $cols[$col]) pl_delete_file($old[$col] ?? null);
         $newStatus = $meta[$E['status_col']] ?? null; unset($meta[$E['status_col']]);
         pl_entity_update($E, $id, $cols + $meta);
         if ($newStatus && $newStatus !== $old[$E['status_col']]) pl_admin_set_status($E, pl_entity_row($E, $id), $newStatus, $user);
@@ -304,6 +310,9 @@ function pl_admin_control(array $E, string $col, array $f, $val, array $ctx): st
         case 'image':
             return ($val ? '<div class="imgrow"><img class="thumb lg" src="' . e(pl_thumb($val)) . '" alt=""><label class="chk"><input type="checkbox" name="remove_' . $n . '" value="1"> Remove</label></div>' : '')
                 . '<input type="file" name="' . $n . '" accept="image/jpeg,image/png,image/webp">';
+        case 'video':
+            return ($val ? '<div class="imgrow"><a class="lnk" href="' . $v . '" target="_blank" rel="noopener">Watch video</a><label class="chk"><input type="checkbox" name="remove_' . $n . '" value="1"> Remove</label></div>' : '')
+                . '<input type="file" name="' . $n . '" accept="video/mp4,video/webm,video/quicktime">';
         case 'date': return "<input type=\"date\" name=\"$n\" value=\"$v\"$req>";
         case 'time': return '<input type="time" name="' . $n . '" value="' . e($val ? substr((string)$val, 0, 5) : '') . "\"$req>";
         case 'datetime': return '<input type="datetime-local" name="' . $n . '" value="' . e($val ? date('Y-m-d\TH:i', strtotime((string)$val)) : '') . "\"$req>";
@@ -553,7 +562,7 @@ function pl_admin_edit(array $E, int $id, array $user, array $comm): void {
         <?= pl_admin_control($E, $col, $f, $val($col), $ctx) ?><?php if (!empty($f['help'])): ?><small class="muted"><?= e($f['help']) ?></small><?php endif; ?></div>
     <?php endforeach; ?>
     <?php if ($E['scope'] !== 'global' && !$E['parent']): ?><div><label>Community</label><?= pl_community_select('community_id', $prev['community_id'] ?? ($r['community_id'] ?? $comm['id'])) ?></div><?php endif; ?>
-    <?php if ($E['scope'] === 'mixed'): ?><div><label>Visibility</label><select name="visibility_type"><option value="community">This community only</option><option value="global" <?= ($prev['visibility_type'] ?? $r['visibility_type'] ?? '') === 'global' ? 'selected' : '' ?>>Global (all communities)</option></select></div><?php endif; ?>
+    <?php if ($E['scope'] === 'mixed' && $E['key'] !== 'ad'): ?><div><label>Visibility</label><select name="visibility_type"><option value="community">This community only</option><option value="global" <?= ($prev['visibility_type'] ?? $r['visibility_type'] ?? '') === 'global' ? 'selected' : '' ?>>Global (all communities)</option></select></div><?php endif; ?>
     <?php if ($E['statuses']): ?><div><label>Status</label><select name="status_value"><?php foreach ($E['statuses'] as $s): ?><option value="<?= e($s) ?>" <?= ($prev['status_value'] ?? $r[$E['status_col']] ?? (in_array('approved', $E['statuses'], true) ? 'approved' : $E['statuses'][0])) === $s ? 'selected' : '' ?>><?= e(pl_status_label($s)) ?></option><?php endforeach; ?></select></div><?php endif; ?>
     <?php if ($E['ordered']): ?><div><label>Display order</label><input type="number" name="sort_order" value="<?= (int)($prev['sort_order'] ?? $r['sort_order'] ?? 0) ?>"></div><?php endif; ?>
     <div><label class="chk"><input type="checkbox" name="active_value" value="1" <?= ($prev ? !empty($prev['active_value']) : ($r ? $r[$E['active_col']] : 1)) ? 'checked' : '' ?>> Active (visible in the app)</label>

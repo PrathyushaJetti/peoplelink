@@ -73,7 +73,7 @@ function pl_an_entity_insert(array $E, int $id, array $cols): void {
         'admin/manage.php?e=' . $E['key'] . '&view=' . $id, isset($cols['community_id']) ? (int)$cols['community_id'] : ($row['community_id'] ?? null), $E['key'], $id);
 }
 function pl_an_entity_update(array $E, int $id, array $cols): void {
-    if (pl_an_by_admin() || !isset(PL_AN_ENTITIES[$E['key']]) || PHP_SAPI === 'cli' || empty($_SESSION['uid'])) return;
+    if (pl_an_by_admin() || !isset(PL_AN_ENTITIES[$E['key']]) || PHP_SAPI === 'cli' || !empty($GLOBALS['PL_AN_QUIET']) || empty($_SESSION['uid'])) return;
     $toPending = $E['statuses'] && ($cols[$E['status_col']] ?? null) === 'pending';
     $profile = in_array($E['key'], ['member', 'family', 'directory'], true); // profile-type records: every change by the member is worth a look
     if (!$toPending && !$profile) return;

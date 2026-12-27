@@ -1,0 +1,75 @@
+/* Scrolling advertisement banner (first/_ads_slider.php) */
+.as, .as * { box-sizing: border-box; }
+.as { background: #fff; padding: 34px 0 30px; font-family: Inter, "Segoe UI", sans-serif; color: #092B4C; }
+.as-wrap { width: min(1280px, calc(100% - 60px)); margin: 0 auto; }
+.peoplelink-community .as-wrap { width: min(1160px, calc(100% - 60px)); }
+.as-top { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; margin-bottom: 16px; }
+.as .as-top h2 { margin: 0; font: 800 26px/1.25 Manrope, Inter, sans-serif; letter-spacing: -.5px; color: #092B4C; }
+.as-top a { font-weight: 700; font-size: 15px; color: #07579D; text-decoration: underline; text-underline-offset: 4px; white-space: nowrap; }
+.as-top a:hover { color: #092B4C; }
+
+.as-frame { position: relative; border-radius: 20px; overflow: hidden; background: #092B4C; }
+.as-track { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; overscroll-behavior-x: contain; }
+.as-track::-webkit-scrollbar { display: none; }
+.as-slide { flex: 0 0 100%; min-width: 0; height: 380px; scroll-snap-align: start; scroll-snap-stop: always; display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(300px, 1fr); color: #fff; text-decoration: none; background: #092B4C; }
+
+/* the whole photo or poster is shown; a blurred copy fills the space around it */
+.as-pic { position: relative; overflow: hidden; display: grid; place-items: center; background: #0d3a66; min-height: 0; }
+.as-pic > i { font-size: 74px; color: rgba(255, 255, 255, .35); }
+.as .as-pic-bg { position: absolute; inset: -30px; width: calc(100% + 60px); height: calc(100% + 60px); max-width: none; object-fit: cover; filter: blur(22px) brightness(.75); }
+.as .as-pic-main { position: relative; width: 100%; height: 380px; object-fit: contain; display: block; }
+
+.as-info { display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: 12px; padding: 30px 64px 30px 34px; min-width: 0; }
+.as-info small { padding: 5px 12px; border-radius: 6px; background: rgba(255, 255, 255, .13); font-size: 13px; font-weight: 600; }
+.as-info strong { font: 800 28px/1.22 Manrope, Inter, sans-serif; letter-spacing: -.4px; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.as-by { font-size: 15px; font-weight: 600; color: #cfe3f5; }
+.as-by i { color: #F58A16; margin-right: 5px; }
+.as-text { font-size: 15px; line-height: 1.55; color: #d5e2ee; }
+.as-info .as-text { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.as-btn { margin-top: 4px; padding: 12px 22px; border-radius: 10px; background: #F58A16; color: #092B4C; font-size: 15px; font-weight: 800; }
+.as-slide:hover .as-btn { background: #ffa23d; }
+
+.as-slide--own { background: linear-gradient(120deg, #07579D, #092B4C 75%); grid-template-columns: minmax(0, 1.2fr) minmax(300px, 1fr); }
+.as-own { display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: 14px; padding: 30px 34px 30px 72px; }
+.as-own strong { font: 800 34px/1.18 Manrope, Inter, sans-serif; letter-spacing: -.7px; max-width: 15em; }
+.as-own .as-text { max-width: 34em; font-size: 16px; }
+.as-prices { align-self: center; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 0 72px 0 0; }
+.as-prices > span { display: grid; gap: 2px; padding: 20px; border-radius: 14px; background: #fff; color: #425d70; font-size: 15px; font-weight: 600; }
+.as-prices em { font: 800 27px/1.1 Manrope, Inter, sans-serif; color: #092B4C; }
+
+.as-nav { position: absolute; top: 50%; translate: 0 -50%; width: 44px; height: 44px; border: 0; border-radius: 50%; background: #fff; color: #092B4C; font-size: 15px; cursor: pointer; display: grid; place-items: center; box-shadow: 0 6px 18px rgba(0, 0, 0, .25); }
+.as-prev { left: 14px; } .as-next { right: 14px; }
+.as-nav:hover { background: #F58A16; }
+.as-foot { display: flex; align-items: center; justify-content: center; gap: 14px; margin-top: 14px; }
+.as-dots { display: flex; flex-wrap: wrap; justify-content: center; }
+.as-dots button { width: 26px; height: 26px; padding: 0; border: 0; background: none; cursor: pointer; display: grid; place-items: center; }
+.as-dots button::before { content: ""; width: 9px; height: 9px; border-radius: 9px; background: #b9cddd; transition: width .25s, background .25s; }
+.as-dots button.is-on::before { width: 24px; background: #07579D; }
+.as-pause { width: 32px; height: 32px; border: 1px solid #cfdde8; border-radius: 50%; background: #fff; color: #07579D; font-size: 12px; cursor: pointer; }
+.as :is(a, button, .as-track):focus-visible { outline: 3px solid #F58A16; outline-offset: -3px; }
+.as-top a:focus-visible, .as-foot button:focus-visible { outline-offset: 2px; }
+
+@media (max-width: 1000px) {
+  .as-slide, .as .as-pic-main { height: 330px; }
+  .as-info { padding: 22px 60px 22px 24px; gap: 9px; }
+  .as-info strong { font-size: 22px; }
+  .as-info .as-text { -webkit-line-clamp: 2; }
+  .as-own { padding: 22px 20px 22px 66px; } .as-own strong { font-size: 25px; } .as-own .as-text { font-size: 15px; }
+  .as-prices { padding-right: 66px; gap: 9px; } .as-prices > span { padding: 13px 14px; font-size: 14px; } .as-prices em { font-size: 21px; }
+}
+@media (max-width: 700px) {
+  .as { padding: 22px 0 20px; }
+  .as-wrap, .peoplelink-community .as-wrap { width: calc(100% - 28px); }
+  .as .as-top h2 { font-size: 20px; }
+  .as-top a { font-size: 14px; }
+  .as-frame { border-radius: 16px; }
+  .as-slide, .as-slide--own { grid-template-columns: 1fr; grid-template-rows: 232px 1fr; height: 482px; }
+  .as .as-pic-main { height: 232px; }
+  .as-info { justify-content: flex-start; padding: 18px 18px 20px; gap: 8px; }
+  .as-info strong { font-size: 20px; -webkit-line-clamp: 2; }
+  .as-btn { margin-top: auto; }
+  .as-slide--own { grid-template-rows: auto auto; align-content: center; gap: 20px; padding: 20px 18px; }
+  .as-own { padding: 0; gap: 11px; } .as-own strong { font-size: 23px; } .as-own .as-btn { margin-top: 4px; }
+  .as-prices { padding: 0; align-self: auto; }
+  .as-nav { display: none; } /* swipe or use the dots */
+}

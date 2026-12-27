@@ -96,7 +96,11 @@ function menu_items(array $community = []): array {
             ['Event Categories', 'admin/categories.php?m=events', 'fa-tags'],
             ['All Advertisements', $m('ad'), 'fa-rectangle-ad'],
             ['Pending Ads', $m('ad', ['status' => 'pending']), 'fa-hourglass-half', ['ad', "status='pending'"]],
-            ['Global Advertisements', $m('ad', ['vis' => 'global']), 'fa-globe'],
+            ['Ads Ending Soon', $m('ad', ['status' => 'ending_soon']), 'fa-hourglass-end'],
+            ['Revenue & Expiry', 'admin/ads-reports.php', 'fa-chart-column'],
+            ['Ad Packages', $m('package', ['f_module_key' => 'ads']), 'fa-box-open'],
+            ['Event Posting Fee', $m('package', ['f_module_key' => 'events']), 'fa-tags'],
+            ['Ad & Event Payments', 'admin/transactions.php?module=ads', 'fa-receipt'],
             ['Ad Categories', 'admin/categories.php?m=ads', 'fa-tags'],
         ]],
         'Community Support' => ['fa-hand-holding-heart', [

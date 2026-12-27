@@ -56,7 +56,7 @@ function pl_admin_communities(?array $u): array {
 function pl_admin_area(string $path): string {
     static $map = ['admin/overview.php' => 'dashboard', 'admin/activity.php' => 'dashboard', 'admin/notify-feed.php' => 'dashboard', 'dashboard.php' => 'dashboard',
         'matrimony/communities.php' => 'communities', 'admin/users.php' => 'users', 'admin/admins.php' => 'admins',
-        'admin/transactions.php' => 'payments', 'admin/payment-reports.php' => 'payments', 'matrimony/payments.php' => 'payments', 'matrimony/packages.php' => 'payments',
+        'admin/transactions.php' => 'payments', 'admin/payment-reports.php' => 'payments', 'admin/ads-reports.php' => 'payments', 'matrimony/payments.php' => 'payments', 'matrimony/packages.php' => 'payments',
         'admin/abuse-reports.php' => 'moderation', 'matrimony/reports-profiles.php' => 'moderation', 'matrimony/support.php' => 'moderation',
         'admin/reports.php' => 'analytics', 'admin/jobs-reports.php' => 'analytics', 'admin/analytics.php' => 'analytics', 'admin/export.php' => 'analytics', 'matrimony/reports.php' => 'analytics',
         'admin/notifications.php' => 'notifications', 'matrimony/notifications.php' => 'notifications',
