@@ -34,6 +34,7 @@ const PL_AN_ENTITIES = [
     'event' => ['event', 'event'], 'job' => ['job', 'job post'], 'job_application' => ['job', 'job application'],
     'member' => ['member', 'member registration'], 'family' => ['member', 'family registration'], 'tree_relation' => ['member', 'family tree relation request'],
     'family_tree' => ['member', 'family tree'], 'support' => ['support', 'community support request'], 'support_offer' => ['support', 'offer of help'],
+    'community_leader' => ['member', 'leadership profile'],
 ];
 
 /* the activity was done by an admin (not news for the admins) */

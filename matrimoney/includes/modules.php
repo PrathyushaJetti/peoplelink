@@ -28,6 +28,7 @@ $__leaderFields = [
     'name' => ['Name', 'text', ['req' => 1]],
     'photo' => ['Profile photo', 'image'],
     'leadership_role' => ['Leadership role', 'text', ['req' => 1, 'filter' => 1]],
+    'leader_level' => ['Leadership level', 'select', ['opts' => ['State', 'District', 'Mandal / Regional', 'Local'], 'filter' => 1]],
     'designation' => ['Designation', 'text'],
     'organisation' => ['Organisation', 'text', ['filter' => 1]],
     'organisation_details' => ['Organisation details', 'textarea', ['help' => 'What the organisation does, address or website.']],
@@ -375,7 +376,7 @@ $GLOBALS['PL_ENTITIES'] = [
     ],
     'community_leader' => [
         'table' => 'leaders', 'module' => 'leadership', 'label' => 'Leader', 'plural' => 'Community Leaders', 'icon' => 'fa-user-tie',
-        'scope' => 'community', 'fixed' => ['leader_scope' => 'community'], 'ordered' => true, 'api' => 'leaders', 'contact_rule' => ['show_contact', 1],
+        'scope' => 'community', 'fixed' => ['leader_scope' => 'community'], 'ordered' => true, 'api' => 'leaders', 'approval' => true, 'user_post' => true, 'reject_reason' => true, 'contact_rule' => ['show_contact', 1],
         'title' => 'name', 'sub' => 'leadership_role', 'thumb' => 'photo', 'list' => ['designation', 'city', 'term_period'],
         'search' => ['name', 'leadership_role', 'designation', 'organisation', 'region', 'city'], 'fields' => $__leaderFields,
     ],

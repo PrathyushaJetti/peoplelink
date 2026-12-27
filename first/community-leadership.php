@@ -8,6 +8,7 @@ if (!$ldGlobal) { web_require_login(); web_require_community(); }
 $ldF = ['q' => trim((string)($_GET['q'] ?? '')), 'region' => trim((string)($_GET['region'] ?? '')), 'leadership_role' => trim((string)($_GET['role'] ?? ''))];
 if (!$ldGlobal) $ldF['city'] = trim((string)($_GET['city'] ?? ''));
 else { $ldF['country'] = trim((string)($_GET['country'] ?? '')); $ldF['position_type'] = trim((string)($_GET['position'] ?? '')); }
+$ldF['leader_level'] = in_array($_GET['level'] ?? '', pl_opts($ldE['fields']['leader_level']), true) ? (string)$_GET['level'] : '';
 $ldRes = pl_ent_list($ldE, $webCid, $ldF, $webUid, max(1, (int)($_GET['page'] ?? 1)), 24);
 $ldOpts = function (string $col) use ($ldE, $webCid) {
     $a = []; $w = pl_ent_where($ldE, $webCid, $a);
@@ -386,7 +387,7 @@ include('header.php'); ?>
                         committee members and representatives.
                     </p>
 
-                    <a href="#">
+                    <a href="<?= h($ldSelf) ?>?level=State#leaders">
                         Explore State Leaders
                         <i class="bi bi-arrow-right"></i>
                     </a>
@@ -409,7 +410,7 @@ include('header.php'); ?>
                         for individual districts.
                     </p>
 
-                    <a href="#">
+                    <a href="<?= h($ldSelf) ?>?level=District#leaders">
                         Explore District Leaders
                         <i class="bi bi-arrow-right"></i>
                     </a>
@@ -432,7 +433,7 @@ include('header.php'); ?>
                         community representatives.
                     </p>
 
-                    <a href="#">
+                    <a href="<?= h($ldSelf) ?>?level=Mandal%20%2F%20Regional#leaders">
                         Explore Regional Leaders
                         <i class="bi bi-arrow-right"></i>
                     </a>
@@ -455,7 +456,7 @@ include('header.php'); ?>
                         serving cities, towns and villages.
                     </p>
 
-                    <a href="#">
+                    <a href="<?= h($ldSelf) ?>?level=Local#leaders">
                         Explore Local Leaders
                         <i class="bi bi-arrow-right"></i>
                     </a>
@@ -518,6 +519,7 @@ include('header.php'); ?>
                         <select name="role"><option value="">Role</option><?php foreach ($ldOpts('leadership_role') as $o): ?><option<?= $ldF['leadership_role'] === $o ? ' selected' : '' ?>><?= h($o) ?></option><?php endforeach; ?></select></div>
                     <div class="pl-search-field"><i class="bi bi-person"></i>
                         <input type="text" name="q" value="<?= h($ldF['q']) ?>" placeholder="Name or organisation"></div>
+                    <?php if ($ldF['leader_level'] !== ''): ?><input type="hidden" name="level" value="<?= h($ldF['leader_level']) ?>"><?php endif; ?>
                     <button type="submit" class="pl-leader-search-btn">Search Leaders <i class="bi bi-search"></i></button>
                 </form>
 
@@ -671,7 +673,7 @@ include('header.php'); ?>
                 </div>
 
 
-                <a href="#" class="pl-leader-btn pl-leader-primary">
+                <a href="/peoplelink/first/submit-leader.php" class="pl-leader-btn pl-leader-primary">
 
                     Submit Leadership Profile
 
@@ -723,9 +725,9 @@ include('header.php'); ?>
                 </div>
 
 
-                <a href="#" class="pl-global-link">
+                <a href="<?= $ldGlobal ? 'community-leadership.php' : 'global-leadership.php' ?>" class="pl-global-link">
 
-                    View Global Leadership
+                    <?= $ldGlobal ? 'View Community Leadership' : 'View Global Leadership' ?>
 
                     <i class="bi bi-arrow-right"></i>
 
@@ -768,7 +770,7 @@ include('header.php'); ?>
 
                 <div class="pl-final-leader-buttons">
 
-                    <a href="#" class="pl-leader-btn pl-white-btn">
+                    <a href="/peoplelink/first/community-home.php" class="pl-leader-btn pl-white-btn">
                         <i class="bi bi-house-fill"></i>
                         Community Home
                     </a>
@@ -779,7 +781,7 @@ include('header.php'); ?>
                         Explore Directory
                     </a>
 
-                    <a href="#" class="pl-leader-btn pl-outline-white-btn">
+                    <a href="/peoplelink/module-4/Frontend/pages/support.php" class="pl-leader-btn pl-outline-white-btn">
                         <i class="bi bi-chat-dots-fill"></i>
                         Contact Community
                     </a>
