@@ -26,7 +26,9 @@ function pl_notif_where(array $c, string $cat = ''): array {
     $w = '(n.user_id=? OR (n.user_id IS NULL AND (n.community_id IS NULL OR n.community_id=?) AND n.created_at >= ?))';
     $a = [$c['uid'], $c['cid'], $c['since']];
     $types = pl_notif_categories()[$cat]['types'] ?? null;
-    if ($cat === 'announcements') $w .= ' AND n.user_id IS NULL';
+    // nothing about a module that is switched off for this community
+    if (function_exists('pl_broadcast_hidden') && ($off = pl_broadcast_hidden($c['cid'] ?: null))) { $w .= ' AND (n.user_id IS NOT NULL OR n.entity IS NULL OR n.entity NOT IN (' . implode(',', array_fill(0, count($off), '?')) . '))'; $a = array_merge($a, $off); }
+    if ($cat === 'announcements') $w .= ' AND n.user_id IS NULL AND n.entity IS NULL';
     elseif ($types) { $w .= ' AND n.type IN (' . implode(',', array_fill(0, count($types), '?')) . ')'; $a = array_merge($a, $types); }
     return [$w, $a];
 }
@@ -37,7 +39,10 @@ function pl_notif_categories(): array {
         '' => ['label' => 'All'],
         'family' => ['label' => 'Family & tree', 'types' => ['approval', 'family_tree', 'account']],
         'matrimony' => ['label' => 'Matrimony', 'types' => ['matrimony']],
-        'jobs' => ['label' => 'Jobs', 'types' => ['job', 'job_application', 'job_closing', 'package_expiry', 'job_package']],
+        'jobs' => ['label' => 'Jobs', 'types' => ['job', 'job_application', 'job_closing', 'package_expiry', 'job_package', 'new_job']],
+        'events' => ['label' => 'Events & Ads', 'types' => ['event', 'enquiry', 'ad_expiry', 'new_event', 'new_ad']],
+        'marketplace' => ['label' => 'Marketplace', 'types' => ['marketplace', 'new_listing']],
+        'support' => ['label' => 'Community support', 'types' => ['support', 'new_support']],
         'payments' => ['label' => 'Payments', 'types' => ['payment']],
         'announcements' => ['label' => 'Announcements'],
     ];
@@ -83,6 +88,11 @@ function pl_notif_mark_read(int $uid, ?int $id = null): void {
 /* where a notification should take the member on the website (null = no page) */
 function pl_notif_link(array $n): ?string {
     $base = '/peoplelink/first/'; $ent = (string)($n['entity'] ?? ''); $type = (string)($n['type'] ?? ''); $title = (string)($n['title'] ?? '');
+    // sent to a community or to everyone: open the item itself
+    $page = ['events' => 'events-ads/event-ad-details.php?type=event&id=', 'advertisements' => 'events-ads/event-ad-details.php?type=ad&id=', 'jobs' => 'job/job-details.php?id=', 'mp_listings' => 'marketplace/marketplace-listing-details.php?id=',
+        'directory_profiles' => 'bussiness/professional-business-profile-details.php?id=', 'support_requests' => 'community/support-request-details.php?id=',
+        'leaders' => (stripos($title, 'New global leader') === 0 ? 'global-leadership.php' : 'community-leadership.php') . '?id='][$ent] ?? null;
+    if (empty($n['user_id']) && $page && !empty($n['entity_id'])) return $base . $page . (int)$n['entity_id'];
     if ($type === 'matrimony') return '/peoplelink/module-4/Frontend/pages/notifications.php';
     if ($type === 'family_tree') return $base . 'family-tree/family-tree-enquiry.php#track';
     if ($ent === 'families' && stripos($title, 'tree') !== false) return $base . 'family-tree/view-family-tree.php';
@@ -92,22 +102,23 @@ function pl_notif_link(array $n): ?string {
     if ($ent === 'jobs' || $type === 'job_closing') return $base . 'job/my-posted-jobs.php';
     if ($type === 'job_application') return $base . (stripos($title, 'New application') === 0 ? 'job/my-posted-jobs.php' : 'job/my-applications.php');
     if ($ent === 'user_packages' || in_array($type, ['package_expiry', 'job_package'], true)) return $base . 'job/global-job-packages.php';
-    // community-wide alert (approved emergency request) opens the request; the requester's own updates open My Requests
-    if ($ent === 'support_requests' && empty($n['user_id']) && !empty($n['entity_id'])) return $base . 'community/support-request-details.php?id=' . (int)$n['entity_id'];
     if ($ent === 'support_requests' || $type === 'support') return $base . 'community/my-support-requests.php';
     // the owner's own updates open My posts; reminders and community alerts open the event or advertisement
     if (in_array($ent, ['events', 'advertisements'], true) && !empty($n['entity_id']) && !in_array($type, ['approval', 'enquiry', 'ad_expiry'], true))
         return $base . 'events-ads/event-ad-details.php?type=' . ($ent === 'events' ? 'event' : 'ad') . '&id=' . (int)$n['entity_id'];
     if (in_array($ent, ['events', 'advertisements'], true)) return $base . 'events-ads/my-events-ads.php';
     if ($type === 'event') return $base . 'events-ads/events-ads-home.php';
+    if (in_array($ent, ['mp_listing', 'mp_listings'], true)) return $base . 'marketplace/my-marketplace-listings.php';
+    if ($ent === 'directory_profiles') return $base . 'bussiness/my-directory-listings.php';
     if ($ent === 'content_reports' || $type === 'report') return $base . 'profile/my-complaints.php' . (!empty($n['entity_id']) ? '?view=' . (int)$n['entity_id'] : '');
     return null;
 }
 
 function pl_notif_icon(array $n): string {
     $t = (string)($n['type'] ?? '');
-    if ($n['user_id'] === null) return 'bi-megaphone-fill';
-    return ['matrimony' => 'bi-heart-fill', 'family_tree' => 'bi-diagram-3-fill', 'approval' => 'bi-patch-check-fill', 'payment' => 'bi-credit-card-fill',
+    if ($n['user_id'] === null && empty($n['entity'])) return 'bi-megaphone-fill';
+    return ['new_event' => 'bi-calendar-event-fill', 'new_ad' => 'bi-badge-ad-fill', 'new_job' => 'bi-briefcase-fill', 'new_listing' => 'bi-shop', 'new_directory' => 'bi-person-vcard-fill', 'new_support' => 'bi-life-preserver', 'new_leader' => 'bi-award-fill',
+        'matrimony' => 'bi-heart-fill', 'family_tree' => 'bi-diagram-3-fill', 'approval' => 'bi-patch-check-fill', 'payment' => 'bi-credit-card-fill',
         'account' => 'bi-person-fill-gear', 'support' => 'bi-life-preserver', 'event' => 'bi-calendar-event-fill', 'ad_expiry' => 'bi-hourglass-split', 'job_closing' => 'bi-briefcase-fill',
         'job_application' => 'bi-briefcase-fill', 'package_expiry' => 'bi-box-seam-fill', 'job_package' => 'bi-box-seam-fill', 'enquiry' => 'bi-chat-dots-fill', 'report' => 'bi-shield-fill-check'][$t] ?? 'bi-bell-fill';
 }

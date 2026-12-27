@@ -46,14 +46,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         flash('Notification sent to ' . count($uids) . ' ' . PL_NOTIF_MODULES[$module] . ' user(s).');
     } else {
         $cidN = $aud === 'all' ? null : ($target ?: $cid);
-        db()->prepare("INSERT INTO user_notifications (user_id, community_id, title, message, type, module, delivery_status, created_by) VALUES (NULL,?,?,?,?,?,'queued',?)")->execute([$cidN, $t, $m, $type, $module, (int)$user['id']]);
-        $nid = (int)db()->lastInsertId();
-        $uids = array_column(rows("SELECT id FROM users WHERE COALESCE(status,'active')='active'" . ($cidN ? ' AND community_id=?' : ''), $cidN ? [$cidN] : []), 'id');
-        $hasTokens = $uids && FCM_SERVICE_ACCOUNT_FILE !== '' && scalar('SELECT COUNT(*) FROM device_tokens WHERE is_active=1 AND user_id IN (' . implode(',', array_map('intval', $uids)) . ')');
-        $sent = $hasTokens ? pl_push_users($uids, $t, $m, ['type' => $type, 'module' => $module, 'notification_id' => (string)$nid]) : 0;
-        db()->prepare('UPDATE user_notifications SET pushed=?, delivery_status=? WHERE id=?')->execute([$sent, $hasTokens && !$sent ? 'failed' : 'sent', $nid]);
+        $nid = pl_broadcast($cidN, $t, $m, $type);
         pl_audit('notification', null, $nid, $t, $cidN);
-        flash('Notification sent to ' . ($cidN ? (pl_community_names()[$cidN] ?? 'community') . ' members' : 'all communities') . ': it shows on their website bell and in the app' . (FCM_SERVICE_ACCOUNT_FILE !== '' ? " (phone push: $sent device(s))" : '') . '.');
+        flash('Notification sent to ' . ($cidN ? (pl_community_names()[$cidN] ?? 'community') . ' members' : 'all communities') . ': it shows on their website bell and in the app' . (FCM_SERVICE_ACCOUNT_FILE !== '' ? ', and is being sent to their phones' : '') . '.');
     }
     header('Location: notifications.php'); exit;
 }

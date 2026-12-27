@@ -655,6 +655,7 @@ require_once __DIR__ . '/modules.php';
 require_once __DIR__ . '/marketplace.php'; // Marketplace spec 5B: dynamic fields, lifecycle, enquiries, blocks
 require_once __DIR__ . '/ads.php'; // Events & Advertisements: posting fees, packages, expiry, renewal, banner
 require_once __DIR__ . '/emergency.php'; // Emergency Help: short form, private bank details, community alert on approval
+require_once __DIR__ . '/publish_notify.php'; // every module: tell the community or all members when something new is published
 require_once __DIR__ . '/registration_fee.php';
 require_once __DIR__ . '/reports.php';
 require_once __DIR__ . '/master_data.php';

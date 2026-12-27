@@ -69,18 +69,11 @@ function pl_emg_broadcast(array $row): int {
     $cid = (int)$row['community_id']; $id = (int)$row['id'];
     $title = mb_substr((string)$row['title'], 0, 120);
     $amt = (float)($row['amount_required'] ?? 0);
-    $msg = mb_strimwidth(trim(preg_replace('/\s+/', ' ', (string)$row['description'])), 0, 160, '…') . ($amt > 0 ? ' Amount needed: ₹' . number_format($amt) . '.' : '') . ' Tap to view the request.';
-    $route = '/peoplelink/first/community/support-request-details.php?id=' . $id;
-    // one community-wide row: every member sees it on the bell / in the app (pl_notif_where)
-    db()->prepare("INSERT INTO user_notifications (user_id, community_id, title, message, type, module, entity, entity_id, route, delivery_status, created_by) VALUES (NULL,?,?,?,'support','support','support_requests',?,?,'queued',?)")
-        ->execute([$cid, mb_substr($title, 0, 160), $msg, $id, $route, $_SESSION['uid'] ?? null]);
-    $nid = (int)db()->lastInsertId();
-    $uids = array_map('intval', array_column(rows("SELECT id FROM users WHERE community_id=? AND COALESCE(status,'active')='active'", [$cid]), 'id'));
-    $sent = 0;
-    if ($uids && FCM_SERVICE_ACCOUNT_FILE !== '' && scalar('SELECT COUNT(*) FROM device_tokens WHERE is_active=1 AND user_id IN (' . implode(',', $uids) . ')'))
-        try { $sent = pl_push_users($uids, $title, $msg, ['type' => 'support', 'module' => 'support', 'entity' => 'support_requests', 'id' => (string)$id, 'notification_id' => (string)$nid, 'route' => $route]); } catch (Throwable $e) { error_log('PL emergency push: ' . $e->getMessage()); }
-    db()->prepare('UPDATE user_notifications SET pushed=?, delivery_status=? WHERE id=?')->execute([$sent, 'sent', $nid]);
+    $msg = rtrim(mb_strimwidth(trim(preg_replace('/\s+/', ' ', (string)$row['description'])), 0, 160, '…'), '. ') . '.' . ($amt > 0 ? ' Amount needed: ₹' . number_format($amt) . '.' : '') . ' Tap to view the request.';
+    // every member sees it on the bell / in the app; this one cannot be switched off
+    pl_broadcast($cid, $title, $msg, 'support', 'support_requests', $id, (int)($row['user_id'] ?? 0) ?: null, true);
+    $members = (int)scalar("SELECT COUNT(*) FROM users WHERE community_id=? AND COALESCE(status,'active')='active'", [$cid]);
     db()->prepare('UPDATE support_requests SET community_notified_at=NOW() WHERE id=?')->execute([$id]);
-    pl_audit('emergency:notified', 'support', $id, count($uids) . ' members', $cid);
-    return count($uids);
+    pl_audit('emergency:notified', 'support', $id, $members . ' members', $cid);
+    return $members;
 }

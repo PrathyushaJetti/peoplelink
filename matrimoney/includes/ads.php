@@ -153,6 +153,7 @@ function pl_ads_daily(bool $force = false): void {
             $q->execute([(int)$r['id']]);
             if ($q->rowCount() && $r['user_id']) pl_notify_user((int)$r['user_id'], $r['community_id'] ? (int)$r['community_id'] : null, 'Advertisement expired', '“' . $r['title'] . '” has ended and is no longer shown. You can renew it any time.', 'ad_expiry', 'advertisements', (int)$r['id']);
         }
+        pl_publish_due(); // ads that start today are announced today
     } catch (Throwable $e) { error_log('PL ads daily: ' . $e->getMessage()); }
 }
 

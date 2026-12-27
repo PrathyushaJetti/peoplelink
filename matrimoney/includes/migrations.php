@@ -3,7 +3,7 @@
    (pl_ensure_schema runs again whenever PL_MIGRATIONS_VERSION changes). Every step is safe to run twice. */
 if (realpath($_SERVER['SCRIPT_FILENAME'] ?? '') === __FILE__) { http_response_code(404); exit; }
 
-const PL_MIGRATIONS_VERSION = 11;
+const PL_MIGRATIONS_VERSION = 12;
 // sign-up: surname and district are saved with the account
 pl_need_column('users', 'surname', 'VARCHAR(80) NULL');
 pl_need_column('users', 'district', 'VARCHAR(80) NULL');
@@ -26,7 +26,7 @@ const PL_COMMUNITY_ALIASES = ['rajaka' => 'chakali'];
 function pl_run_migrations(): void {
     $done = (string)(rows("SELECT v FROM settings WHERE k='migrations_done'")[0]['v'] ?? '');
     $done = $done === '' ? [] : explode(',', $done);
-    foreach (['2026_11_communities' => 'pl_migrate_2026_11_communities', '2026_12_job_codes' => 'pl_migrate_2026_12_job_codes', '2026_12_master_prefill' => 'pl_migrate_2026_12_master_prefill', '2026_12_filter_lists' => 'pl_migrate_2026_12_filter_lists', '2026_12_reports' => 'pl_migrate_2026_12_reports', '2026_12_report_reasons' => 'pl_master_start_values', '2026_12_community_content' => 'pl_migrate_2026_12_community_content', '2026_12_leaders_live' => 'pl_migrate_2026_12_leaders_live', '2026_12_email_optional' => 'pl_migrate_2026_12_email_optional', '2026_12_ads_events' => 'pl_migrate_2026_12_ads_events'] as $key => $fn) {
+    foreach (['2026_11_communities' => 'pl_migrate_2026_11_communities', '2026_12_job_codes' => 'pl_migrate_2026_12_job_codes', '2026_12_master_prefill' => 'pl_migrate_2026_12_master_prefill', '2026_12_filter_lists' => 'pl_migrate_2026_12_filter_lists', '2026_12_reports' => 'pl_migrate_2026_12_reports', '2026_12_report_reasons' => 'pl_master_start_values', '2026_12_community_content' => 'pl_migrate_2026_12_community_content', '2026_12_leaders_live' => 'pl_migrate_2026_12_leaders_live', '2026_12_email_optional' => 'pl_migrate_2026_12_email_optional', '2026_12_ads_events' => 'pl_migrate_2026_12_ads_events', '2026_12_publish_notices' => 'pl_migrate_2026_12_publish_notices'] as $key => $fn) {
         if (in_array($key, $done, true)) continue;
         try { $fn(); $done[] = $key; }
         catch (Throwable $e) { error_log('PL migration ' . $key . ': ' . $e->getMessage()); continue; }
@@ -104,6 +104,15 @@ function pl_migrate_2026_12_master_prefill(): void {
 /* The new filter lists (Country, Industry) start with common values */
 function pl_migrate_2026_12_filter_lists(): void {
     if (function_exists('pl_master_start_values')) pl_master_start_values();
+}
+
+/* "New ..." notifications go out from now on: whatever is already published, or was once approved, is marked as sent */
+function pl_migrate_2026_12_publish_notices(): void {
+    foreach (PL_PUBLISH as $key => [, , $col]) {
+        $E = pl_entity($key);
+        $seen = $E['statuses'] ? "({$E['status_col']} IN ('" . implode("','", $E['public_statuses']) . "') OR approved_by IS NOT NULL)" : '1=1';
+        db()->exec("UPDATE {$E['table']} SET $col=NOW(), updated_at=updated_at WHERE $col IS NULL AND $seen" . ($key === 'global_leader' ? " AND leader_scope='global'" : ''));
+    }
 }
 
 /* Reports: one queue for every module with the new statuses; matrimony reports move into it */

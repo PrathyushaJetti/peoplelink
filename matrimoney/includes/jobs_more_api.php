@@ -11,6 +11,7 @@ pl_action('jobs_delete', function ($x) {
     $r = pl_api_own(pl_entity('job'), (int)($_POST['id'] ?? $_POST['job_id'] ?? 0), $x['uid']);
     if (!$r || !empty($r['deleted_at'])) return pl_jobs_404();
     db()->prepare('UPDATE jobs SET deleted_at=NOW(), is_active=0 WHERE id=?')->execute([(int)$r['id']]);
+    pl_broadcast_remove('jobs', (int)$r['id']);
     db()->prepare("DELETE FROM favourites WHERE entity='jobs' AND entity_id=?")->execute([(int)$r['id']]);
     pl_audit('app_delete', 'job', (int)$r['id'], $r['job_title'], $r['community_id'] ? (int)$r['community_id'] : null);
     return ['message' => 'Job deleted.'];

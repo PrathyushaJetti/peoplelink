@@ -36,7 +36,7 @@ include __DIR__ . '/header.php';
       <div class="pl-nf-top">
         <div class="pl-section-heading pl-cp-head">
           <div class="pl-section-icon blue"><i class="bi bi-bell-fill"></i></div>
-          <div><h2>Notifications</h2><p><?= $nfUnread ? '<b>' . $nfUnread . '</b> unread · ' : 'All caught up · ' ?>approvals, family tree, matrimony, jobs, payments and community announcements.</p></div>
+          <div><h2>Notifications</h2><p><?= $nfUnread ? '<b>' . $nfUnread . '</b> unread · ' : 'All caught up · ' ?>your updates, everything new in your community and announcements.</p></div>
         </div>
         <?php if ($nfUnread): ?>
           <form method="post" action="notifications.php"><input type="hidden" name="csrf" value="<?= ac_e(csrf_token()) ?>"><input type="hidden" name="op" value="all">
@@ -57,7 +57,7 @@ include __DIR__ . '/header.php';
           <div class="pl-nf-row <?= $read ? '' : 'unread' ?>">
             <div class="pl-nf-ic <?= $n['user_id'] === null ? 'ann' : '' ?>"><i class="bi <?= ac_e($n['icon']) ?>"></i></div>
             <a class="pl-nf-body" href="notifications.php?open=<?= (int)$n['id'] ?>">
-              <strong><?= ac_e($n['title']) ?><?= $n['user_id'] === null ? ' <span class="pl-nf-tag">Announcement</span>' : '' ?></strong>
+              <strong><?= ac_e($n['title']) ?><?php if ($n['user_id'] === null): ?> <span class="pl-nf-tag"><?= empty($n['entity']) ? 'Announcement' : ($n['community_id'] ? 'My community' : 'All communities') ?></span><?php endif; ?></strong>
               <?php if (trim((string)$n['message']) !== ''): ?><span class="pl-nf-msg"><?= nl2br(ac_e($n['message'])) ?></span><?php endif; ?>
               <small><?= ac_e(pl_notif_ago($n['created_at'])) ?><?= $n['link'] ? ' · <span class="pl-nf-go">Open <i class="bi bi-arrow-right"></i></span>' : '' ?></small>
             </a>

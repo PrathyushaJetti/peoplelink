@@ -512,7 +512,7 @@ pl_action('community_home_featured', function ($x) {
 pl_action('community_updates', function ($x) {
     $cid = $x['cid']; $n = max(1, min(30, (int)($_GET['limit'] ?? 10)));
     $up = [];
-    foreach (rows('SELECT id, title, message, type, entity, entity_id, created_at FROM user_notifications WHERE user_id IS NULL AND community_id=? ORDER BY id DESC LIMIT ' . $n, [$cid]) as $r)
+    foreach (rows('SELECT id, title, message, type, entity, entity_id, created_at FROM user_notifications WHERE user_id IS NULL AND (community_id=? OR community_id IS NULL) AND (entity IS NULL OR entity=\'support_requests\') ORDER BY id DESC LIMIT ' . $n, [$cid]) as $r)
         $up[] = ['type' => 'announcement', 'id' => (int)$r['id'], 'title' => $r['title'], 'text' => $r['message'], 'date' => $r['created_at'], 'module' => $r['type'] ?: null, 'entity' => $r['entity'] ?: null, 'entity_id' => $r['entity_id'] ? (int)$r['entity_id'] : null];
     foreach (rows("SELECT id, title, description, event_date, created_at FROM events WHERE status='approved' AND is_active=1 AND community_id=? AND COALESCE(end_date, event_date) >= CURDATE() ORDER BY event_date LIMIT " . $n, [$cid]) as $r)
         $up[] = ['type' => 'event', 'id' => (int)$r['id'], 'title' => $r['title'], 'text' => mb_substr((string)$r['description'], 0, 200), 'date' => $r['created_at'], 'event_date' => $r['event_date']];

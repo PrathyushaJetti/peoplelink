@@ -123,6 +123,7 @@ pl_mp_wrap('marketplace_delete', function ($x, $next) {
     $r = pl_mp_own($x);
     if (!$r || $r['deleted_at']) return pl_mp_nf();
     db()->prepare("UPDATE mp_listings SET deleted_at=NOW(), is_active=0 WHERE id=?")->execute([(int)$r['id']]);
+    pl_broadcast_remove('mp_listings', (int)$r['id']);
     db()->prepare("DELETE FROM favourites WHERE entity='mp_listings' AND entity_id=?")->execute([(int)$r['id']]);
     pl_audit('mp_delete', 'mp_listing', (int)$r['id'], (string)$r['title'], $r['community_id'] ? (int)$r['community_id'] : null);
     return ['message' => 'Listing deleted.'];

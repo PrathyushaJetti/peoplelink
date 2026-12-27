@@ -24,8 +24,8 @@ $chSafe = function (string $sql, array $a) { try { return rows($sql, $a); } catc
 $chJobs = $chSafe("SELECT id, job_title, company_name, location, city, experience, employment_type FROM jobs WHERE status='approved' AND is_active=1 AND (community_id=? OR community_id IS NULL) AND (closing_date IS NULL OR closing_date >= CURDATE()) ORDER BY is_featured DESC, id DESC LIMIT 4", [$chCid]);
 // updates: community announcements, upcoming events, newest jobs - newest first
 $chUpdates = [];
-foreach ($chSafe("SELECT title, message, created_at FROM user_notifications WHERE user_id IS NULL AND community_id=? ORDER BY id DESC LIMIT 3", [$chCid]) as $n)
-    $chUpdates[] = ['tag' => 'ANNOUNCEMENT', 'date' => $n['created_at'], 'title' => $n['title'], 'text' => $n['message'], 'url' => $U['events'], 'img' => null];
+foreach ($chSafe("SELECT title, message, entity, route, created_at FROM user_notifications WHERE user_id IS NULL AND (community_id=? OR community_id IS NULL) AND (entity IS NULL OR entity='support_requests') ORDER BY id DESC LIMIT 3", [$chCid]) as $n)
+    $chUpdates[] = ['tag' => $n['entity'] ? 'HELP NEEDED' : 'ANNOUNCEMENT', 'date' => $n['created_at'], 'title' => $n['title'], 'text' => $n['message'], 'url' => $n['route'] ?: 'profile/notifications.php', 'img' => null];
 $chEvents = $chSafe("SELECT id, title, description, event_date, image FROM events WHERE status='approved' AND is_active=1 AND community_id=? AND COALESCE(end_date, event_date) >= CURDATE() ORDER BY event_date LIMIT 3", [$chCid]);
 $chEvPics = pl_ent_covers(pl_entity('event'), array_column($chEvents, 'id'));
 foreach ($chEvents as $ev)

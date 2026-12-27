@@ -127,7 +127,7 @@ pl_action('notifications', function ($x) {
     return ['unread' => pl_notif_unread((int)$x['uid']), 'page' => $page, 'total' => $d['total'],
         'categories' => array_map(fn($k, $c) => ['key' => $k, 'label' => $c['label']], array_keys(pl_notif_categories()), pl_notif_categories()),
         'notifications' => array_map(fn($n) => ['id' => (int)$n['id'], 'title' => $n['title'], 'message' => $n['message'], 'type' => $n['type'], 'entity' => $n['entity'],
-            'entity_id' => $n['entity_id'] ? (int)$n['entity_id'] : null, 'is_announcement' => $n['user_id'] === null, 'is_read' => $n['is_read_now'],
+            'entity_id' => $n['entity_id'] ? (int)$n['entity_id'] : null, 'is_announcement' => $n['user_id'] === null, 'audience' => $n['user_id'] !== null ? 'personal' : ($n['community_id'] ? 'community' : 'global'), 'is_read' => $n['is_read_now'],
             'status' => $n['is_read_now'] ? 'read' : 'unread', 'module' => $n['module'] ?: pl_notif_module((string)$n['type'], $n['entity']),
             'delivery_status' => $n['delivery_status'] ?? 'sent', 'deep_link' => ['module' => $n['module'] ?: pl_notif_module((string)$n['type'], $n['entity']), 'entity' => $n['entity'],
                 'id' => $n['entity_id'] ? (int)$n['entity_id'] : null, 'route' => $n['route'] ?: $n['link']],

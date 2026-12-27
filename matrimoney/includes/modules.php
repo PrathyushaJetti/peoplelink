@@ -861,6 +861,7 @@ function pl_entity_insert(array $E, array $cols, array $meta): int {
     $id = (int)db()->lastInsertId();
     if ($E['code']) db()->prepare("UPDATE {$E['table']} SET {$E['code'][0]}=? WHERE id=?")->execute([$E['code'][1] . (1000 + $id), $id]);
     if (function_exists('pl_an_entity_insert')) pl_an_entity_insert($E, $id, $cols);
+    pl_publish_notify($E, $id);
     return $id;
 }
 
@@ -868,6 +869,7 @@ function pl_entity_update(array $E, int $id, array $cols): void {
     if (!$cols) return;
     db()->prepare("UPDATE {$E['table']} SET " . implode(',', array_map(fn($k) => "$k=?", array_keys($cols))) . ' WHERE id=?')->execute(array_merge(array_values($cols), [$id]));
     if (function_exists('pl_an_entity_update')) pl_an_entity_update($E, $id, $cols);
+    if (isset($cols[$E['status_col']]) || !empty($cols[$E['active_col']])) pl_publish_notify($E, $id);
 }
 
 function pl_entity_delete(array $E, int $id): void {
@@ -883,6 +885,7 @@ function pl_entity_delete(array $E, int $id): void {
     foreach (rows('SELECT url FROM media WHERE entity=? AND entity_id=?', [$E['table'], $id]) as $m) pl_delete_file($m['url']);
     db()->prepare('DELETE FROM media WHERE entity=? AND entity_id=?')->execute([$E['table'], $id]);
     db()->prepare('DELETE FROM favourites WHERE entity=? AND entity_id=?')->execute([$E['table'], $id]);
+    pl_broadcast_remove($E['table'], $id);
     db()->prepare("DELETE FROM {$E['table']} WHERE id=?")->execute([$id]);
 }
 
@@ -1049,6 +1052,9 @@ const PL_NOTIF_TEMPLATES = [
     'marketplace' => ['marketplace', 'Marketplace listing / enquiry'], 'directory' => ['directory', 'Directory listing update'],
     'support' => ['support', 'Support request update'], 'payment' => ['payments', 'Payment successful / failed'],
     'approval' => ['account', 'Approval decision'], 'account' => ['account', 'Account update'], 'family_tree' => ['account', 'Family tree update'], 'report' => ['account', 'Report / complaint update'],
+    // sent to the whole community, or to all communities, when something is published (includes/publish_notify.php)
+    'new_event' => ['events', 'New event published'], 'new_ad' => ['events', 'New advertisement published'], 'new_job' => ['jobs', 'New job published'], 'new_listing' => ['marketplace', 'New marketplace listing published'],
+    'new_directory' => ['directory', 'New directory listing published'], 'new_support' => ['support', 'New help request published (education, medical, blood ...)'], 'new_leader' => ['community', 'New leader published'],
 ];
 
 function pl_notif_templates(): array {
@@ -1065,7 +1071,7 @@ function pl_notif_templates(): array {
 }
 
 function pl_notif_module(string $type, ?string $entity = null): string {
-    $byEntity = ['jobs' => 'jobs', 'job_applications' => 'jobs', 'mp_listings' => 'marketplace', 'directory_profiles' => 'directory', 'events' => 'events', 'advertisements' => 'events',
+    $byEntity = ['jobs' => 'jobs', 'job_applications' => 'jobs', 'mp_listings' => 'marketplace', 'mp_listing' => 'marketplace', 'leaders' => 'community', 'directory_profiles' => 'directory', 'events' => 'events', 'advertisements' => 'events',
         'support_requests' => 'support', 'transactions' => 'payments', 'user_packages' => 'payments', 'families' => 'account', 'family_members' => 'account', 'members' => 'account'];
     if ($entity && isset($byEntity[$entity])) return $byEntity[$entity];
     if (str_starts_with((string)$entity, 'matrimony')) return 'matrimony';
@@ -1120,16 +1126,25 @@ function pl_push_tokens(array $tokens, string $title, string $body, array $data 
     $auth = $tokens ? pl_fcm_token() : null;
     if (!$auth) return 0;
     [$token, $project] = $auth; $sent = 0;
-    @set_time_limit(120);
-    foreach (array_slice(array_unique($tokens), 0, 1000) as $t) {
+    if (count($tokens) > 100) @set_time_limit(900);
+    foreach (array_chunk(array_values(array_unique($tokens)), 40) as $part) { // 40 phones at a time
+      $mh = curl_multi_init(); $run = [];
+      foreach ($part as $t) {
         $ch = curl_init("https://fcm.googleapis.com/v1/projects/$project/messages:send");
-        curl_setopt_array($ch, [CURLOPT_POST => true, CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 8,
+        curl_setopt_array($ch, [CURLOPT_POST => true, CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 15,
             CURLOPT_HTTPHEADER => ['Authorization: Bearer ' . $token, 'Content-Type: application/json'],
             CURLOPT_POSTFIELDS => json_encode(['message' => ['token' => $t, 'notification' => ['title' => $title, 'body' => mb_strimwidth($body, 0, 240, '…')],
                 'data' => array_map('strval', $data)]])]);
-        $res = curl_exec($ch); $code = curl_getinfo($ch, CURLINFO_HTTP_CODE); curl_close($ch);
+        curl_multi_add_handle($mh, $ch); $run[] = [$t, $ch];
+      }
+      do { $st = curl_multi_exec($mh, $busy); if ($busy) curl_multi_select($mh, 1); } while ($busy && $st === CURLM_OK);
+      foreach ($run as [$t, $ch]) {
+        $res = curl_multi_getcontent($ch); $code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        curl_multi_remove_handle($mh, $ch); curl_close($ch);
         if ($code === 200) $sent++;
         elseif ($code === 404 || ($code === 400 && str_contains((string)$res, 'INVALID_ARGUMENT'))) db()->prepare('UPDATE device_tokens SET is_active=0 WHERE token=?')->execute([$t]);
+      }
+      curl_multi_close($mh);
     }
     return $sent;
 }

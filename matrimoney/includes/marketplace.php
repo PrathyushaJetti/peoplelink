@@ -76,6 +76,7 @@ function pl_mp_fee_paid(array $t): void {
     if ($r['status'] === 'draft') $set .= $live ? ", status='approved', approved_at=NOW(), expires_at=NOW() + INTERVAL " . max(1, (int)pl_setting('listing_expiry_days')) . ' DAY' : ", status='pending'";
     db()->prepare("UPDATE mp_listings SET $set WHERE id=?")->execute([(int)$t['id'], (int)$r['id']]);
     $cid = $r['community_id'] ? (int)$r['community_id'] : null;
+    if ($live) pl_publish_notify(pl_mp_entity(), (int)$r['id']);
     if (!$live && $r['status'] === 'draft') admin_notify('marketplace', 'New listing waiting for approval', pl_an_user_name((int)$r['user_id']) . ' paid the listing fee for “' . $r['title'] . '”.', 'admin/manage.php?e=mp_listing&view=' . (int)$r['id'], $cid, 'mp_listing', (int)$r['id']);
     pl_notify_user((int)$r['user_id'], $cid, $live ? 'Your listing is live' : 'Listing sent for approval',
         $live ? '“' . $r['title'] . '” is now live on the PeopleLink Marketplace.' : 'Payment received for “' . $r['title'] . '”. It goes live once the admin approves it.', 'marketplace', 'mp_listing', (int)$r['id']);
