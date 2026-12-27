@@ -39,10 +39,18 @@ function web_call(string $action, array $params = [], bool $post = false): array
 function web_require_login(): void {
     global $webUser;
     if ($webUser) return;
-    // not registered yet: the registration page (it links to Login for existing members)
-    header('Location: ' . DASHBOARD_URL . 'signup.php?next=' . urlencode($_SERVER['REQUEST_URI'] ?? '/peoplelink/first/'));
+    // the login page links to sign-up for new visitors; both return here afterwards
+    header('Location: ' . DASHBOARD_URL . 'login.php?next=' . urlencode($_SERVER['REQUEST_URI'] ?? '/peoplelink/first/'));
     exit;
 }
+
+/* Every service needs a login. Only Marketplace browsing stays open: its listings are visible to everyone (seller details after login). */
+function web_guard_services(): void {
+    $p = (string)parse_url($_SERVER['SCRIPT_NAME'] ?? '', PHP_URL_PATH);
+    if (preg_match('#/first/(job|events-ads|community|near-me|bussiness|family-tree|m-f-registration)/#', $p)
+        || preg_match('#/first/(professional-and-business-directory|community-leadership|global-leadership)\.php$#', $p)) web_require_login();
+}
+web_guard_services();
 
 /* Members must have picked a community for community-scoped pages. */
 function web_require_community(): void {

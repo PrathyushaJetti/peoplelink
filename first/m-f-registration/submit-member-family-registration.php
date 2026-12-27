@@ -11,7 +11,7 @@ $go = function (string $status, string $msg = '') use ($back) {
     header('Location: ' . $back . '?status=' . $status); exit;
 };
 $user = current_user();
-if (!$user) { header('Location: ' . DASHBOARD_URL . 'signup.php?next=' . urlencode('/peoplelink/first/m-f-registration/' . $back)); exit; }
+if (!$user) { header('Location: ' . DASHBOARD_URL . 'login.php?next=' . urlencode('/peoplelink/first/m-f-registration/' . $back)); exit; }
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') { header('Location: ' . $back); exit; }
 if (!hash_equals((string)($_SESSION['member_family_csrf'] ?? ''), (string)($_POST['csrf_token'] ?? ''))) $go('error', 'Your session expired. Please try again.');
 

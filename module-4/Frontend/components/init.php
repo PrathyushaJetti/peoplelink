@@ -20,8 +20,9 @@ function mat_login_url(): string { return DASHBOARD_URL . 'login.php?next=' . ur
 /* Page guards */
 function mat_need_login(): void {
     global $user;
-    if (!$user) { header('Location: ' . DASHBOARD_URL . 'signup.php?next=' . urlencode($_SERVER['REQUEST_URI'] ?? '')); exit; } // not registered: registration page (links to Login)
+    if (!$user) { header('Location: ' . mat_login_url()); exit; } // the login page links to sign-up
 }
+mat_need_login(); // every matrimony page needs a login
 function mat_need_profile(): void {
     global $me, $cid;
     mat_need_login();
