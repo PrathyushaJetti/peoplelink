@@ -85,7 +85,7 @@ if ($plLoggedIn) {
                     <i class="fa-solid fa-right-from-bracket"></i> <span class="pl-login-text">Logout</span>
                 </a>
                 <?php else: ?>
-                <a href="/peoplelink/matrimoney/login.php" class="pl-login">
+                <a href="/peoplelink/matrimoney/login.php" class="pl-login pl-login-btn">
                     <i class="fa-regular fa-user"></i> Login
                 </a>
                 <?php endif; ?>
