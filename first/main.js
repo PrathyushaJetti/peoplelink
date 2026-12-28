@@ -870,16 +870,16 @@ document.addEventListener("DOMContentLoaded", function () {
             number: "08",
             category: "AROUND YOU",
             smallTitle: "NEAR ME",
-            title: "Discover Useful People, Businesses & Services Near You",
-            description: "Find useful professionals, businesses and services around your location. Near Me helps community members discover relevant places and service providers based on where they are.",
+            title: "Shops, Hospitals, Restaurants & Services Near You",
+            description: "Near Me uses your current location to show what is close to you, nearest first. To look for a professional or business in another city, use the Directory.",
             image: "https://images.unsplash.com/photo-1526778548025-fa2f459cd5c1?auto=format&fit=crop&w=1200&q=85",
             alt: "Location based services",
             button: "Explore Near Me",
             features: [
-                "Discover nearby businesses",
-                "Find useful professionals",
-                "Location-based discovery",
-                "Find services around you"
+                "Shops and restaurants",
+                "Hospitals and clinics",
+                "Doctors, lawyers and other professionals",
+                "Banks, petrol, repairs and more"
             ]
         }
 

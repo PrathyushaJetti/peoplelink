@@ -1,22 +1,13 @@
-<?php include('header.php'); // the header's Services menu fills $plSvc, so this page always lists the same services
-$svText = [
-    'Matrimony' => 'Find a match within your community', 'Member & Family Registration' => 'Add yourself and your family members',
-    'Community Members' => 'See the members of your community', 'Family Tree' => 'Build and view your family tree',
-    'Community Jobs' => 'Jobs posted by your community', 'Global Jobs' => 'Jobs open to every community',
-    'Career Opportunities' => 'Search, apply or post a job', 'Professional & Business Directory' => 'Doctors, lawyers, shops and services',
-    'Marketplace' => 'Buy and sell property, vehicles and more', 'Events & Advertisements' => 'Community events and offers',
-    'Emergency & Education Help' => 'Ask for help or offer it', 'Near Me' => 'People and businesses close to you',
-    'Community Leadership' => 'Leaders serving your community', 'Global Leadership' => 'Leaders across all communities',
-]; ?>
+<?php include('header.php'); // the header's Services menu fills $plSvc, so this page always lists the same services ?>
 <main class="sv">
     <div class="sv-wrap">
         <h1>All services</h1>
         <p class="sv-lead">Choose a service to open it.<?php if (empty($_SESSION['uid'])): ?> Most services ask you to log in first.<?php endif; ?></p>
         <div class="sv-grid">
-            <?php foreach ($plSvc as [$svName, $svIcon, $svUrl, $svFree]): ?>
+            <?php foreach ($plSvc as [$svName, $svIcon, $svUrl, $svFree, $svAbout]): ?>
             <a href="<?= htmlspecialchars($svUrl, ENT_QUOTES, 'UTF-8') ?>" class="sv-card">
                 <i class="fa-solid <?= $svIcon ?>" aria-hidden="true"></i>
-                <span><strong><?= htmlspecialchars($svName, ENT_QUOTES, 'UTF-8') ?></strong><small><?= htmlspecialchars($svText[$svName] ?? '', ENT_QUOTES, 'UTF-8') ?></small></span>
+                <span><strong><?= htmlspecialchars($svName, ENT_QUOTES, 'UTF-8') ?></strong><small><?= htmlspecialchars($svAbout, ENT_QUOTES, 'UTF-8') ?></small></span>
                 <?php if ($svFree): ?><em>FREE</em><?php endif; ?>
             </a>
             <?php endforeach; ?>

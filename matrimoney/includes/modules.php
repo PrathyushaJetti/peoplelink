@@ -178,7 +178,7 @@ $GLOBALS['PL_ENTITIES'] = [
         // Admin Verified badge, owner pause (hidden from public lists, still visible to the owner and admin), contact privacy
         'verify' => true, 'contact_rule' => ['show_contact', 1], 'live_where' => 't.is_paused=0',
         'reapprove_fields' => ['profile_type', 'name', 'business_name', 'category_id', 'subcategory_id', 'description', 'services', 'qualification', 'logo', 'banner'],
-        'tabs' => ['verified' => ['Verified', 't.is_verified=1'], 'paused' => ['Paused by owner', 't.is_paused=1']],
+        'tabs' => ['verified' => ['Verified', 't.is_verified=1'], 'paused' => ['Paused by owner', 't.is_paused=1'], 'duplicates' => ['Possible duplicates', '@duplicates']],
         'title' => 'name', 'sub' => 'business_name', 'thumb' => 'logo', 'list' => ['profile_type', 'category_id', 'city', 'phone', 'is_verified'],
         'search' => ['name', 'business_name', 'description', 'services', 'city', 'area'],
         'fields' => [
@@ -440,12 +440,16 @@ $GLOBALS['PL_CAT_SEED'] = [
     ],
     'directory' => [
         'Healthcare' => ['Doctor', 'Dentist', 'Physiotherapist', 'Hospital / Clinic', 'Pharmacy', 'Diagnostics'],
+        'Restaurants & Food' => ['Restaurant', 'Café', 'Bakery & Sweets', 'Catering', 'Tiffin Centre'],
+        'Shops & Retail' => ['Grocery', 'Clothing', 'Jewellery', 'Electronics & Mobiles', 'Hardware', 'Stationery & Books'],
+        'Engineers & Architects' => ['Civil Engineer', 'Mechanical Engineer', 'Electrical Engineer', 'Architect'],
         'Legal' => ['Advocate', 'Notary', 'Legal Consultant'],
         'Finance / CA' => ['Chartered Accountant', 'Tax Consultant', 'Insurance', 'Financial Planner'],
         'IT & Technology' => ['Software Development', 'Web & App Design', 'IT Support', 'Digital Services'],
         'Education' => ['Tutor', 'Coaching Centre', 'School', 'Training Institute'],
         'Interior Design' => [], 'Real Estate' => [], 'Manufacturing' => [], 'Consulting' => [], 'Marketing' => [], 'Construction' => [],
-        'Beauty & Wellness' => [], 'Event Services' => [], 'Home Services' => [], 'Retail' => [], 'Other' => [],
+        'Beauty & Wellness' => [], 'Event Services' => [], 'Home Services' => ['Electrician', 'Plumber', 'Carpenter', 'Painter', 'AC & Appliance Repair'],
+        'Travel & Hotels' => [], 'Vehicle Sales & Repair' => [], 'Other' => [],
     ],
     'ads' => ['Retail & Shopping' => [], 'Food & Catering' => [], 'Professional Services' => [], 'Education & Training' => [], 'Health & Wellness' => [],
         'Home & Lifestyle' => [], 'Real Estate' => [], 'Jobs & Careers' => [], 'Community Announcement' => [], 'Other' => []],
@@ -677,7 +681,7 @@ function pl_support_types_v2(): void {
 function pl_categories(string $module, bool $activeOnly = true): array {
     pl_seed_categories($module);
     if ($module === 'support') pl_support_types_v2();
-    $list = rows('SELECT id, parent_id, name, slug, icon, sort_order, is_active, for_type FROM categories WHERE module=?' . ($activeOnly ? ' AND is_active=1' : '') . ' ORDER BY sort_order, name', [$module]);
+    $list = rows('SELECT id, parent_id, name, slug, icon, sort_order, is_active, for_type, near_kind FROM categories WHERE module=?' . ($activeOnly ? ' AND is_active=1' : '') . ' ORDER BY sort_order, name', [$module]);
     $top = [];
     foreach ($list as $c) if (!$c['parent_id']) $top[$c['id']] = $c + ['subcategories' => []];
     foreach ($list as $c) if ($c['parent_id'] && isset($top[$c['parent_id']])) $top[$c['parent_id']]['subcategories'][] = $c;

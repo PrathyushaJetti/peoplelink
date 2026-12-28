@@ -19,11 +19,11 @@ $abServices = [
     ['Member & Family Registration', 'fa-people-roof', '#07579D', 'Register every member of the family in one structured record.', '/peoplelink/first/m-f-registration/member-family-registration.php'],
     ['Family Tree', 'fa-sitemap', '#2E9A5B', 'Build and preserve your family history across generations.', '/peoplelink/first/family-tree/family-tree.php'],
     ['Jobs & Careers', 'fa-briefcase', '#F58A16', 'Community jobs, global jobs and career guidance in one place.', '/peoplelink/first/job/jobs-home.php'],
-    ['Professional & Business Directory', 'fa-address-book', '#1689CF', 'Find doctors, lawyers, engineers and businesses you can trust.', '/peoplelink/first/professional-and-business-directory.php'],
+    ['Directory: Professionals & Businesses', 'fa-address-book', '#1689CF', 'Find a doctor, lawyer, engineer, school or company in any city.', '/peoplelink/first/professional-and-business-directory.php'],
     ['Marketplace', 'fa-store', '#6333C5', 'Buy, sell and rent property, vehicles and more within the network.', '/peoplelink/first/marketplace/marketplace-home.php'],
     ['Events & Advertisements', 'fa-calendar-days', '#D9480F', 'Share festivals, meetings, celebrations and announcements.', '/peoplelink/first/events-ads/events-ads-home.php'],
     ['Emergency & Education Help', 'fa-hand-holding-heart', '#0F9D8A', 'Request and offer support for education, medical and emergency needs.', '/peoplelink/first/community/community-support.php'],
-    ['Near Me', 'fa-location-dot', '#C2255C', 'Discover members, services and businesses close to you.', '/peoplelink/first/near-me/near-me.php'],
+    ['Near Me: Shops & Services', 'fa-location-dot', '#C2255C', 'See the shops, hospitals, restaurants and services around you now.', '/peoplelink/first/near-me/near-me.php'],
     ['Community & Global Leadership', 'fa-user-tie', '#092B4C', 'Meet the leaders and representatives who guide each community.', '/peoplelink/first/community-leadership.php'],
 ];
 ?>

@@ -97,7 +97,7 @@ function pl_admin_tabs(array $E): array {
         $t['expired'] = [$E['closable'] ? ($E['expires'] ? 'Expired / Closed' : 'Closed') : 'Expired', '(' . implode(' OR ', $x) . ')'];
     }
     if ($E['featured']) $t['featured'] = ['Featured', 't.is_featured=1'];
-    foreach ($E['tabs'] as $k => [$l, $sql]) $t[$k] = [$l, $sql];
+    foreach ($E['tabs'] as $k => [$l, $sql]) $t[$k] = [$l, $sql === '@duplicates' ? PL_DIR_DUPLICATE_SQL : $sql];
     return $t;
 }
 

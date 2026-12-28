@@ -405,7 +405,7 @@
 
 </footer>
 
-<script src="main.js"></script>
+<script src="main.js?v=2"></script>
 
 <script src="js/matrimony-global.js"></script>
 </body>

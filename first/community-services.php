@@ -38,7 +38,8 @@
                 $services = [
                     ['Matrimony', '/peoplelink/module-4/Frontend/pages/index.php' . $svQ, 'bi-heart-fill', 'unity', 'Find suitable matches within the community.'],
                     ['Jobs', 'job/jobs-home.php' . $svQ, 'bi-briefcase-fill', 'growth', 'Jobs shared by community members and businesses.'],
-                    ['Professional &amp; Business Directory', 'professional-and-business-directory.php' . $svQ, 'bi-building', 'trust', 'Doctors, lawyers, shops and services you can trust.'],
+                    ['Directory: Professionals &amp; Businesses', 'professional-and-business-directory.php' . $svQ, 'bi-building', 'trust', 'Find a doctor, lawyer, school or company in any city.'],
+                    ['Near Me: Shops &amp; Services', 'near-me/near-me.php' . $svQ, 'bi-geo-alt-fill', 'support', 'Shops, hospitals, restaurants and services around you now.'],
                     ['Member &amp; Family', 'm-f-registration/member-family-registration.php', 'bi-house-heart-fill', 'support', 'Register your family and its members.'],
                     ['Family Tree', 'family-tree/family-tree.php' . $svQ, 'bi-diagram-3-fill', 'heritage', 'Build and preserve your family tree.'],
                     ['Marketplace', 'marketplace/marketplace-home.php' . $svQ, 'bi-shop', 'growth', 'Buy and sell property, vehicles and more.'],

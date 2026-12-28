@@ -38,6 +38,7 @@ function pl_api_create(array $E, array $x): array {
     [$cols, $err] = pl_entity_input($E, $_POST, $_FILES, false, null, true);
     if ($err) return ['error' => $err, 'code' => 'VALIDATION_ERROR'];
     if ($E['key'] === 'support' && pl_emg_is($cols) && ($err = pl_emg_check(pl_emg_clean($cols), count(pl_files_list(pl_api_files($E)))))) return ['error' => $err, 'code' => 'VALIDATION_ERROR'];
+    if ($E['key'] === 'directory' && ($err = pl_dir_duplicate($cols, (int)$x['cid'], (int)$x['uid']))) return ['error' => $err, 'code' => 'DUPLICATE', '_code' => 409];
     $meta = ['community_id' => $E['scope'] === 'global' ? null : $x['cid'], 'user_id' => $x['uid'], 'created_by' => $x['uid'],
         'visibility_type' => $E['scope'] === 'mixed' && ($_POST['visibility_type'] ?? '') === 'global' ? 'global' : ($E['scope'] === 'global' ? 'global' : 'community'), $E['active_col'] => 1];
     if ($E['statuses']) $meta[$E['status_col']] = $E['statuses'][0];
@@ -58,6 +59,8 @@ function pl_api_update(array $E, array $x, ?array $r): array {
     [$cols, $err] = pl_entity_input($E, $_POST, $_FILES, false, $r, false);
     if ($err) return ['error' => $err, 'code' => 'VALIDATION_ERROR'];
     if ($E['key'] === 'support' && pl_emg_is($cols + $r) && ($err = pl_emg_check(pl_emg_clean($cols + $r), count(pl_media($E, (int)$r['id'])) + count(pl_files_list(pl_api_files($E)))))) return ['error' => $err, 'code' => 'VALIDATION_ERROR'];
+    $who = array_intersect_key($cols, array_flip(['profile_type', 'name', 'business_name', 'phone', 'city', 'area', 'category_id']));
+    if ($E['key'] === 'directory' && $who != array_intersect_key($r, $who) && ($err = pl_dir_duplicate($cols + $r, (int)$r['community_id'], (int)$x['uid'], (int)$r['id']))) return ['error' => $err, 'code' => 'DUPLICATE', '_code' => 409];
     if ($E['scope'] === 'mixed' && in_array($_POST['visibility_type'] ?? '', ['community', 'global'], true)) $cols['visibility_type'] = $_POST['visibility_type'];
     $re = $E['statuses'] && in_array($r[$E['status_col']], ['approved', 'rejected', 'more_info'], true) && in_array('pending', $E['statuses'], true);
     // modules with 'reapprove_fields': an approved item goes back to review only when one of those fields really changed
@@ -317,6 +320,7 @@ function pl_near_me(array $x, array $f): array {
     $extra = 't.near_me_visible=1' . $textWhere; $ea = $ta;
     $cats = array_filter(array_map('intval', explode(',', (string)pl_setting('near_me_categories'))));
     if ($cats) $extra .= ' AND t.category_id IN (' . implode(',', $cats) . ')';
+    $extra .= pl_near_kind_sql($one('kind'));
     $dist = null;
     if ($lat !== null && $lng !== null) {
         // inside the search radius, or the provider says they travel this far (service radius)
@@ -357,7 +361,18 @@ pl_action('nearme_details', function ($x) {
     }
     return ['item' => $o];
 }, true, false);
-pl_action('nearme_config', fn($x) => ['enabled' => (bool)pl_setting('near_me_enabled'), 'default_radius_km' => pl_setting('near_me_default_radius'), 'max_radius_km' => pl_setting('near_me_max_radius'),
+/* other places around the member that are not on PeopleLink (shops, hospitals, restaurants, banks ...), from OpenStreetMap */
+pl_action('nearme_places', function ($x) {
+    if (!pl_setting('near_me_enabled') || !pl_setting('near_me_places')) return ['items' => [], 'enabled' => false];
+    $lat = $_REQUEST['lat'] ?? null; $lng = $_REQUEST['lng'] ?? null; $kind = (string)($_REQUEST['kind'] ?? '');
+    if (!is_numeric($lat) || !is_numeric($lng) || abs((float)$lat) > 90 || abs((float)$lng) > 180) return ['error' => 'Send your location (lat, lng).', 'code' => 'VALIDATION_ERROR'];
+    if ($kind !== '' && !isset(PL_NEAR_KINDS[$kind])) return ['error' => 'Unknown kind of place.', 'code' => 'VALIDATION_ERROR'];
+    $radius = min(max(1, (float)($_REQUEST['radius'] ?? pl_setting('near_me_default_radius'))), max(1, pl_setting('near_me_max_radius')));
+    $items = pl_near_places((float)$lat, (float)$lng, $kind, $radius, mb_substr(trim((string)($_REQUEST['q'] ?? '')), 0, 60), (int)$x['cid'], $busy);
+    return ['items' => $items, 'enabled' => true, 'busy' => $busy, 'credit' => '© OpenStreetMap contributors', 'credit_url' => 'https://www.openstreetmap.org/copyright'];
+}, false, false);
+pl_action('nearme_config', fn($x) => ['enabled' => (bool)pl_setting('near_me_enabled'), 'places_enabled' => (bool)pl_setting('near_me_places'),
+    'kinds' => array_map(fn($k, $v) => ['key' => $k, 'name' => $v[0], 'about' => $v[2]], array_keys(PL_NEAR_KINDS), PL_NEAR_KINDS), 'default_radius_km' => pl_setting('near_me_default_radius'), 'max_radius_km' => pl_setting('near_me_max_radius'),
     'categories' => array_values(array_filter(pl_categories('directory'), fn($c) => !($ids = array_filter(explode(',', (string)pl_setting('near_me_categories')))) || in_array((string)$c['id'], $ids, true)))], true, false);
 
 /* ---------- Events & Ads extras ---------- */

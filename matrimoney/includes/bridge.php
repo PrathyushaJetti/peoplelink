@@ -671,6 +671,7 @@ require_once __DIR__ . '/admin_access.php';
 require_once __DIR__ . '/site_control.php';
 require_once __DIR__ . '/admin_notify.php'; // Admin notification bell; Razorpay / SMS (Airtel DLT) credentials, SMS log, mobile OTP
 require_once __DIR__ . '/contact.php'; // Contact Us page, footer details and enquiries
+require_once __DIR__ . '/near_me.php'; // Near Me: kinds of places, other places nearby, duplicate listings
 require_once __DIR__ . '/migrations.php';
 require_once __DIR__ . '/community_icons.php';
 require_once __DIR__ . '/login_otp.php'; // OTP login by email / mobile

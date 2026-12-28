@@ -924,7 +924,7 @@ include('header.php'); ?>
 
                     <span class="pl-se-tab-text">
                         <strong>Near Me</strong>
-                        <small>Discover services around you</small>
+                        <small>Shops and services around you</small>
                     </span>
 
                     <i class="fa-solid fa-chevron-right"></i>

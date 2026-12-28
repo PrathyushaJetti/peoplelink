@@ -28,7 +28,7 @@ $drGroups = [
     ]],
     ['title' => 'Location', 'icon' => 'fa-location-dot', 'fields' => ['state', 'district', 'mandal', 'village', 'city', 'area', 'pincode']],
     ['title' => 'Education & Experience', 'icon' => 'fa-graduation-cap', 'fields' => ['education_level', 'qualification', 'specialization', 'occupation', 'designation', 'company' => ['Company / Business name', 'text', 'company', 'Any company'], 'experience']],
-    ['title' => 'More', 'icon' => 'fa-ellipsis', 'fields' => ['registered', 'with_photo', 'near_me']],
+    ['title' => 'More', 'icon' => 'fa-ellipsis', 'fields' => ['registered', 'with_photo']],
 ];
 $drSort = ['recent' => 'recent', 'name' => 'name'][$g('sort')] ?? '';
 $drPage = max(1, (int)$g('page'));
@@ -64,8 +64,8 @@ include 'header.php'; ?>
                     <i class="bi bi-people-fill" aria-hidden="true"></i>
                     PEOPLELINK DIRECTORY
                 </span>
-                <h1>Find the right people. <span>Build meaningful connections.</span></h1>
-                <p>Discover trusted professionals and businesses across your community and beyond.</p>
+                <h1>Professional &amp; Business Directory</h1>
+                <p>Search by name, profession and place, in any city. For what is close to you right now, use <a href="../near-me/near-me.php" style="color:inherit;font-weight:700;text-decoration:underline">Near Me</a>.</p>
             </div>
 
             <form class="pl-results-search" action="professional-and-business-directory-search-results.php" method="get">
@@ -105,7 +105,7 @@ include 'header.php'; ?>
                         <span>Directory Listings</span>
                     </div>
                     <h2>Directory Listings</h2>
-                    <p class="pl-results-subtitle">Explore professionals and businesses in the PeopleLink network.</p>
+                    <p class="pl-results-subtitle">Professionals and businesses of your community, in every city.</p>
                 </div>
 
                 <a class="pl-results-edit-button" href="#plfPanel" data-plf-open="plfPanel">

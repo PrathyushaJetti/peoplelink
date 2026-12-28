@@ -1,5 +1,5 @@
-/* PeopleLink – Near Me. Results come from the backend action nearme_list, which searches the
-   Professional & Business Directory – no separate professional database. The location is the device GPS
+/* PeopleLink – Near Me. Members' listings come from nearme_list (the Directory, by distance); other shops, hospitals,
+   restaurants and services around the same point come from nearme_places. The location is the device GPS
    or a typed city / area / PIN code (the server turns it into map coordinates), so results are always by distance.
    This script takes over the page controls (capture phase) so the old demo handlers in main.js do not run. */
 (function () {
@@ -8,7 +8,7 @@
   const NM = window.NM || {};
   const $ = (id) => document.getElementById(id);
   const esc = (v) => String(v == null ? "" : v).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-  const state = { lat: null, lng: null, place: "", category: "", type: "", keyword: "", sort: "nearest", radius: NM.radius || 10, items: [], center: null };
+  const state = { lat: null, lng: null, place: "", category: "", type: "", kind: "", keyword: "", sort: "nearest", radius: NM.radius || 10, items: [], center: null, places: [], shown: 12 };
   let map = null, layer = null;
 
   function saveLoc() { try { sessionStorage.setItem("plNearMe", JSON.stringify({ lat: state.lat, lng: state.lng, place: state.place })); } catch (e) {} }
@@ -31,10 +31,11 @@
     if (!c.places.length) { if (state.lat !== null) { q.set("lat", state.lat); q.set("lng", state.lng); } else if (state.place) q.set("place", state.place); else return null; }
     if (state.category) q.set("category", state.category);
     if (state.type) q.set("profile_type", state.type);
+    if (state.kind) q.set("kind", state.kind);
     if (state.keyword) q.set("q", state.keyword);
     return q;
   }
-  let byPlace = false;
+  let byPlace = false, turn = 0;
 
   async function search() {
     const grid = $("listingGrid"); if (!grid) return;
@@ -45,24 +46,57 @@
     }
     if (NM.enabled === false) { render([]); const s0 = $("resultsSummary"); if (s0) s0.textContent = "Near Me is switched off by the admin."; return; }
     if (!q) {
-      status("Choose a location to discover nearby listings.");
-      const sum0 = $("resultsSummary"); if (sum0) sum0.textContent = "Use My Location or choose a city, area or PIN code to see nearby professionals and businesses.";
-      state.items = []; render([]); const e0 = $("noResults"); if (e0) e0.hidden = true; return;
+      status("Choose a location to see what is nearby.");
+      const sum0 = $("resultsSummary"); if (sum0) sum0.textContent = "Use your current location, or type a city, area or PIN code.";
+      state.items = []; render([]); places(); const e0 = $("noResults"); if (e0) e0.hidden = true; return;
     }
     if (byPlace) status("Showing listings in " + c.places.join(", ") + ".");
-    q.set("per", "50");
+    q.set("per", "50"); const mine = ++turn; // a later search wins over a slow earlier one
     grid.innerHTML = '<p style="grid-column:1/-1;text-align:center;padding:24px">Searching' + (byPlace ? "" : " nearby") + "…</p>";
     try {
       const res = await fetch(API + "?" + q.toString(), { credentials: "same-origin" });
-      const r = await res.json();
+      const r = await res.json(); if (mine !== turn) return;
       if (!r.ok) { grid.innerHTML = '<p style="grid-column:1/-1;text-align:center;padding:24px">' + esc(r.error || "Could not load nearby listings.") + "</p>"; return; }
       state.items = r.items || []; state.center = r.center || null;
       const sum = $("resultsSummary"), n = state.items.length;
       if (sum) sum.textContent = n + " listing" + (n === 1 ? "" : "s") + (state.center ? " within " + (r.radius_km || state.radius) + " km of " + (state.lat !== null ? "your location" : state.place) : " in " + (byPlace ? c.places.join(", ") : state.place))
         + (state.items.some((d) => d.serves_your_area && d.distance_km > (r.radius_km || state.radius)) ? " (including providers who travel to you)" : "");
-      render(state.items);
+      render(state.items); places();
     } catch (e) { grid.innerHTML = '<p style="grid-column:1/-1;text-align:center;padding:24px">Could not reach the server.</p>'; }
   }
+
+  /* other places around the same point, not PeopleLink members */
+  let asked = "";
+  async function places() {
+    const box = $("nmPlaces"), list = $("nmPlacesList"); if (!box) return;
+    if (!NM.places || !state.center || state.category) { asked = ""; state.places = []; box.hidden = true; if (map) drawMap(); return; }
+    const q = new URLSearchParams({ action: "nearme_places", lat: state.center.lat, lng: state.center.lng, radius: state.radius, kind: state.kind, q: state.keyword }), key = q.toString();
+    if (key === asked && !box.hidden) return;
+    asked = key; state.places = []; state.shown = 12; box.hidden = false; $("nmPlacesMore").hidden = true;
+    list.innerHTML = '<p class="nm-places-note">Looking for other places nearby…</p>';
+    let r = null;
+    try { r = await (await fetch(API + "?" + key, { credentials: "same-origin" })).json(); } catch (e) {}
+    if (key !== asked) return; // the member has already chosen something else
+    state.places = (r && r.ok && r.items) || [];
+    if (!r || !r.ok || r.busy) { asked = ""; list.innerHTML = '<p class="nm-places-note">Other places could not be loaded just now. <button type="button" class="nm-again" id="nmAgain">Try again</button></p>'; return; }
+    drawPlaces(); if (map) drawMap();
+  }
+  function drawPlaces() {
+    const box = $("nmPlaces"), list = $("nmPlacesList"), more = $("nmPlacesMore");
+    box.hidden = !state.places.length; more.hidden = state.places.length <= state.shown;
+    list.innerHTML = state.places.slice(0, state.shown).map(function (p) {
+      const tel = String(p.phone || "").replace(/[^\d+]/g, "");
+      return '<article class="nm-place"><strong>' + esc(p.name) + "</strong><span>" + esc(p.type) + ", <b>" + km(p.distance_km) + " away</b></span>" + (p.address ? "<span>" + esc(p.address) + "</span>" : "") +
+        '<div><a href="https://www.google.com/maps/dir/?api=1&destination=' + p.latitude + "," + p.longitude + '" target="_blank" rel="noopener">Directions</a>' +
+        (tel ? '<a href="tel:' + esc(tel) + '">Call</a>' : "") + (p.website ? '<a href="' + esc(p.website) + '" target="_blank" rel="noopener nofollow">Website</a>' : "") + "</div></article>";
+    }).join("");
+  }
+  function setKind(k) {
+    state.kind = k; state.category = ""; const s = $("searchCategory"); if (s) s.value = "";
+    state.type = ""; const t = $("nmType"); if (t) t.value = "";
+    markKind();
+  }
+  function markKind() { document.querySelectorAll("#nmKinds button").forEach((b) => { const on = b.dataset.kind === state.kind; b.classList.toggle("on", on); b.setAttribute("aria-pressed", on ? "true" : "false"); }); }
 
   function sorted(items) {
     const a = items.slice();
@@ -125,23 +159,30 @@
       L.marker(p).addTo(layer).bindPopup("<strong>" + esc(title(d)) + "</strong><br>" + esc(d.category_name || "") + (d.distance_km != null ? " · " + km(d.distance_km) : "") +
         '<br><a href="' + detailsUrl(d) + '">View details</a> · <a href="https://www.google.com/maps/dir/?api=1&destination=' + dest(d) + '" target="_blank" rel="noopener">Directions</a>');
     });
+    state.places.forEach(function (p) {
+      const c = [p.latitude, p.longitude]; pts.push(c);
+      L.circleMarker(c, { radius: 6, color: "#fff", weight: 2, fillColor: "#14704f", fillOpacity: .95 }).addTo(layer).bindPopup("<strong>" + esc(p.name) + "</strong><br>" + esc(p.type) + ", " + km(p.distance_km) +
+        '<br><a href="https://www.google.com/maps/dir/?api=1&destination=' + p.latitude + "," + p.longitude + '" target="_blank" rel="noopener">Directions</a>');
+    });
     if (pts.length > 1) map.fitBounds(pts, { padding: [30, 30], maxZoom: 15 }); else if (pts.length) map.setView(pts[0], 13); else map.setView([20.6, 78.9], 4);
     setTimeout(() => map.invalidateSize(), 50);
   }
 
-  function useGps() {
-    if (!navigator.geolocation) { status("Location is not supported by this browser. Choose a location instead."); return; }
-    status("Detecting your location…");
+  // auto = asked by the page when it opens, so a refusal does not open the location box
+  function useGps(auto) {
+    if (!navigator.geolocation) { if (!auto) status("This browser cannot share your location. Type a place instead."); return; }
+    const before = $("locationStatus") ? $("locationStatus").textContent.trim() : "";
+    status("Finding your location…");
     navigator.geolocation.getCurrentPosition(function (p) {
       state.lat = +p.coords.latitude.toFixed(6); state.lng = +p.coords.longitude.toFixed(6); state.place = "";
-      leavePlaces(); status("Showing listings near your current location."); saveLoc(); search();
-    }, function () { status("Location permission was not given. Choose a city, area or PIN code instead."); openModal(); }, { timeout: 10000, maximumAge: 300000 });
+      leavePlaces(); status("Showing what is near your current location."); saveLoc(); search();
+    }, function () { if (auto) { status(before); return; } status("Your location was not shared. Type a city, area or PIN code instead."); openModal(); }, { timeout: 10000, maximumAge: 300000 });
   }
   // a new place to search around: the State / District / City filters no longer apply
   function leavePlaces() { document.querySelectorAll(".plf-form [data-plf-tags]").forEach((b) => { if (PLACE.includes(b.dataset.name)) PLFilters.empty(b); }); }
   function openModal() { const m = $("locationModal"); if (m) { m.hidden = false; const i = $("manualLocation"); if (i) setTimeout(() => i.focus(), 50); } }
   function closeModal() { const m = $("locationModal"); if (m) m.hidden = true; }
-  function setPlace(v) { state.place = v; state.lat = null; state.lng = null; status("Showing listings around " + v + ". Use My Location for exact distances."); saveLoc(); }
+  function setPlace(v) { state.place = v; state.lat = null; state.lng = null; status("Showing what is around " + v + ". Use your current location for exact distances."); saveLoc(); }
 
   async function toggleSave(btn) {
     if (!window.PL || !PL.requireLogin()) return;
@@ -157,18 +198,18 @@
 
   document.addEventListener("click", function (e) {
     const sv = e.target.closest("[data-save]"); if (sv && sv.closest("#listingGrid")) { e.preventDefault(); e.stopPropagation(); toggleSave(sv); return; }
-    const t = e.target.closest("#useLocation, #chooseLocation, #changeLocationBtn, .near-category, #resetSearch, #listViewBtn, #mapViewBtn, [data-close-modal]");
+    const t = e.target.closest("#useLocation, #chooseLocation, #nmKinds button, #nmPlacesMore, #nmAgain, #resetSearch, #listViewBtn, #mapViewBtn, [data-close-modal]");
     if (!t) return;
     e.preventDefault(); e.stopPropagation();
     if (t.id === "useLocation") useGps();
-    else if (t.id === "chooseLocation" || t.id === "changeLocationBtn") openModal();
+    else if (t.id === "chooseLocation") openModal();
     else if (t.matches("[data-close-modal]")) closeModal();
-    else if (t.classList.contains("near-category")) {
-      document.querySelectorAll(".near-category").forEach((b) => b.classList.toggle("active", b === t));
-      state.category = t.dataset.category || ""; const s = $("searchCategory"); if (s) s.value = state.category; search();
-    } else if (t.id === "resetSearch") {
-      state.category = ""; state.keyword = ""; state.type = ""; const f = $("nearSearchForm"); if (f) f.reset();
-      document.querySelectorAll(".near-category").forEach((b, i) => b.classList.toggle("active", i === 0));
+    else if (t.closest("#nmKinds")) { setKind(t.dataset.kind || ""); search(); }
+    else if (t.id === "nmAgain") places();
+    else if (t.id === "nmPlacesMore") { state.shown += 12; drawPlaces(); }
+    else if (t.id === "resetSearch") {
+      state.keyword = ""; const f = $("nearSearchForm"); if (f) f.reset(); setKind("");
+      const rd = $("nmRadius"); if (rd) rd.value = String(state.radius);
       if (window.PLFilters && panel()) PLFilters.clear(panel()); search();
     } else if (t.id === "listViewBtn" || t.id === "mapViewBtn") {
       const showMap = t.id === "mapViewBtn"; $("mapPanel").hidden = !showMap; $("listingGrid").hidden = showMap;
@@ -187,7 +228,7 @@
     } else if (f.id === "nearSearchForm") {
       e.preventDefault(); e.stopPropagation();
       state.keyword = ($("keyword").value || "").trim(); state.category = $("searchCategory").value || ""; state.type = ($("nmType") || {}).value || "";
-      document.querySelectorAll(".near-category").forEach((b) => b.classList.toggle("active", (b.dataset.category || "") === state.category));
+      if (state.category || state.type) { state.kind = ""; markKind(); }
       const area = ($("areaSearch").value || "").trim(); if (area) { setPlace(area); leavePlaces(); }
       const rad = $("nmRadius"); if (rad) state.radius = +rad.value || state.radius;
       search();
@@ -197,7 +238,7 @@
   document.addEventListener("change", function (e) {
     if (e.target.id === "sortListings") { e.stopPropagation(); state.sort = e.target.value; render(state.items); }
     if (e.target.id === "nmRadius") { e.stopPropagation(); state.radius = +e.target.value || NM.radius || 10; search(); }
-    if (e.target.id === "nmType") { e.stopPropagation(); state.type = e.target.value; search(); }
+    if (e.target.id === "nmType") { e.stopPropagation(); state.type = e.target.value; if (state.type) { state.kind = ""; markKind(); } search(); }
   }, true);
 
   // run after the old demo script (main.js) so its sample text does not overwrite ours
@@ -210,12 +251,14 @@
     if (u.get("place")) { state.place = u.get("place").trim(); state.lat = state.lng = null; }
     if (u.get("category")) state.category = u.get("category");
     if (u.get("type")) { state.type = u.get("type"); const t = $("nmType"); if (t) t.value = state.type; }
-    document.querySelectorAll(".near-category").forEach((b) => b.classList.toggle("active", (b.dataset.category || "") === state.category));
-    if (state.lat === null && !state.place && NM.city) state.place = NM.city; // start with the member's city
-    if (state.lat !== null) status("Showing listings near your current location.");
-    else if (state.place) status("Showing listings around " + state.place + ". Use My Location for exact distances.");
+    if (u.get("kind") && document.querySelector('#nmKinds [data-kind="' + CSS.escape(u.get("kind")) + '"]')) { state.kind = u.get("kind"); markKind(); }
+    const fresh = state.lat === null && !state.place; // nothing chosen yet in this visit
+    if (fresh && NM.city) state.place = NM.city; // start with the member's city
+    if (state.lat !== null) status("Showing what is near your current location.");
+    else if (state.place) status("Showing what is around " + state.place + ". Use your current location for exact distances.");
     const s = $("sortListings"); if (s) s.value = "nearest";
     const r = $("nmRadius"); if (r) r.value = String(state.radius);
+    if (fresh && NM.enabled !== false) useGps(true); // the browser asks the member; without permission their city stays
     search().then(function () { if (u.get("view") === "map") { const mb = $("mapViewBtn"); if (mb) mb.click(); } });
   }
 })();

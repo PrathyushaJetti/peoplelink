@@ -7,6 +7,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_check(); $act = $_POST['action'] ?? '';
     if ($act === 'config') {
         pl_setting_set('near_me_enabled', empty($_POST['near_me_enabled']) ? 0 : 1);
+        pl_setting_set('near_me_places', empty($_POST['near_me_places']) ? 0 : 1);
         pl_setting_set('near_me_default_radius', max(1, (int)($_POST['near_me_default_radius'] ?? 10)));
         pl_setting_set('near_me_max_radius', max(1, (int)($_POST['near_me_max_radius'] ?? 50)));
         pl_setting_set('near_me_categories', implode(',', array_map('intval', (array)($_POST['near_me_categories'] ?? []))));
@@ -39,9 +40,9 @@ $stats = [['Approved profiles', pl_count('directory', $cid, "t.status='approved'
     ['Missing coordinates', pl_count('directory', $cid, "t.status='approved' AND (t.latitude IS NULL OR t.longitude IS NULL)"), 'fa-map-pin']];
 render_header('Near Me', 'auto', $user, $comm);
 echo pl_stat_cards($stats); ?>
-<div class="card anim"><div class="card-h"><h3>Near Me configuration</h3><span class="muted">Near Me shows approved directory professionals near the user — not shops or restaurants.</span></div>
+<div class="card anim"><div class="card-h"><h3>Near Me configuration</h3><span class="muted">Near Me shows what is close to the member, nearest first: approved directory listings, then other shops, hospitals, restaurants and services from OpenStreetMap.</span></div>
   <form method="post"><?= pl_csrf_field() ?><input type="hidden" name="action" value="config">
-    <div class="fgrid"><div><label class="chk"><input type="checkbox" name="near_me_enabled" value="1" <?= pl_setting('near_me_enabled') ? 'checked' : '' ?>> Near Me enabled in the app</label></div>
+    <div class="fgrid"><div><label class="chk"><input type="checkbox" name="near_me_enabled" value="1" <?= pl_setting('near_me_enabled') ? 'checked' : '' ?>> Near Me is on (website and app)</label><label class="chk"><input type="checkbox" name="near_me_places" value="1" <?= pl_setting('near_me_places') ? 'checked' : '' ?>> Also show other places nearby from OpenStreetMap</label></div>
       <div><label>Default radius (km)</label><input type="number" min="1" name="near_me_default_radius" value="<?= (int)pl_setting('near_me_default_radius') ?>"></div>
       <div><label>Maximum radius (km)</label><input type="number" min="1" name="near_me_max_radius" value="<?= (int)pl_setting('near_me_max_radius') ?>"></div>
       <div class="wide"><label>Categories shown in Near Me (none ticked = all)</label><div class="chips"><?php foreach (pl_categories('directory', false) as $c): ?><label class="chk"><input type="checkbox" name="near_me_categories[]" value="<?= (int)$c['id'] ?>" <?= in_array((string)$c['id'], $on, true) ? 'checked' : '' ?>> <?= e($c['name']) ?></label><?php endforeach; ?></div></div></div>

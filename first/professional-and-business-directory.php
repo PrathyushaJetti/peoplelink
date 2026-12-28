@@ -1,962 +1,184 @@
 <?php
-// Directory Home (live: approved professionals and businesses of the member's community)
+// Directory Home (live: approved professionals and businesses of the member's community, in any city)
 require_once __DIR__ . '/_web.php';
 $dhAll = array_map('web_dir_card', web_ent_list('directory', ['sort' => 'recent'], 24)['items'] ?? []);
 $dhPros = array_slice(array_values(array_filter($dhAll, fn($d) => !$d['is_business'])), 0, 3);
-$dhBiz = array_slice(array_values(array_filter($dhAll, fn($d) => $d['is_business'])), 0, 4);
-// Categories from the admin (Professionals / Businesses / both), live counts and locations of the member's community
+$dhBiz = array_slice(array_values(array_filter($dhAll, fn($d) => $d['is_business'])), 0, 3);
+// Categories from the admin (Professionals / Businesses / both) and live counts of the member's community
 $dhE = pl_entity('directory'); $dhA = []; $dhW = pl_ent_where($dhE, (int)$webCid, $dhA);
-$dhCount = []; foreach (rows("SELECT t.category_id, t.profile_type, COUNT(*) n FROM directory_profiles t WHERE $dhW GROUP BY t.category_id, t.profile_type", $dhA) as $r) $dhCount[(int)$r['category_id']][$r['profile_type']] = (int)$r['n'];
-$dhTotals = ['Professional' => 0, 'Business' => 0]; foreach ($dhCount as $c) foreach ($c as $t => $n) $dhTotals[$t] = ($dhTotals[$t] ?? 0) + $n;
-$dhCities = (int)scalar("SELECT COUNT(DISTINCT NULLIF(TRIM(t.city),'')) FROM directory_profiles t WHERE $dhW", $dhA);
-$dhVerified = (int)scalar("SELECT COUNT(*) FROM directory_profiles t WHERE $dhW AND t.is_verified=1", $dhA);
-$dhLoc = []; foreach (['state', 'city', 'area'] as $col) $dhLoc[$col] = array_column(rows("SELECT DISTINCT TRIM(t.$col) v FROM directory_profiles t WHERE $dhW AND TRIM(COALESCE(t.$col,''))<>'' ORDER BY v LIMIT 200", $dhA), 'v');
+$dhCount = []; $dhTotals = ['Professional' => 0, 'Business' => 0];
+foreach (rows("SELECT t.category_id, t.profile_type, COUNT(*) n FROM directory_profiles t WHERE $dhW GROUP BY t.category_id, t.profile_type", $dhA) as $r) {
+    $dhCount[(int)$r['category_id']][$r['profile_type']] = (int)$r['n'];
+    $dhTotals[$r['profile_type']] = ($dhTotals[$r['profile_type']] ?? 0) + (int)$r['n'];
+}
 $dhCats = array_values(array_filter(pl_categories('directory'), fn($c) => !$c['parent_id']));
 $dhProCats = array_values(array_filter($dhCats, fn($c) => ($c['for_type'] ?? '') !== 'business'));
 $dhBizCats = array_values(array_filter($dhCats, fn($c) => ($c['for_type'] ?? '') !== 'professional'));
-$dhIcon = 'web_dir_cat_icon';
-$dhUrl = fn(array $q) => 'bussiness/professional-and-business-directory-search-results.php?' . http_build_query($q);
+$dhResults = 'bussiness/professional-and-business-directory-search-results.php';
+$dhAdd = 'bussiness/submit-professional-business-listing.php?type=';
+$dhUrl = fn(array $q) => $dhResults . '?' . http_build_query($q);
+$dhTypes = [
+    'Professional' => ['Find a professional', 'fa-user-tie', 'Doctors, lawyers, engineers, consultants', $dhTotals['Professional'] === 1 ? 'professional' : 'professionals', $dhProCats, $dhPros],
+    'Business' => ['Find a business', 'fa-shop', 'Shops, hospitals, schools, companies', $dhTotals['Business'] === 1 ? 'business' : 'businesses', $dhBizCats, $dhBiz],
+];
 include 'header.php'; ?>
 
-<div class="pl-directory-page">
-
-    <!-- =====================================================
-         HERO
-    ====================================================== -->
-
-    <section class="pl-directory-hero">
-
-        <div class="pl-directory-container">
-
-            <div class="pl-directory-hero-content">
-
-                <span class="pl-directory-badge">
-                    <i class="bi bi-people-fill"></i>
-                    PeopleLink Professional Network
-                </span>
-
-                <h1>
-                    Discover Trusted
-                    <span>Professionals & Businesses</span>
-                </h1>
-
-                <p>
-                    Find professionals, entrepreneurs, businesses and service
-                    providers registered within the PeopleLink ecosystem.
-                </p>
-
-                <div class="pl-directory-hero-note">
-                    <i class="bi bi-check-circle-fill"></i>
-
-                    <span>
-                        Explore listings based on your selected community,
-                        profession, business category and location.
-                    </span>
-                </div>
-
-                <div class="pl-directory-hero-buttons">
-
-                    <a href="#directory-search"
-                       class="pl-directory-btn primary">
-                        <i class="bi bi-search"></i>
-                        Find Professionals
-                    </a>
-
-                    <a href="#businesses"
-                       class="pl-directory-btn secondary">
-                        <i class="bi bi-building"></i>
-                        Explore Businesses
-                    </a>
-
-                </div>
-
-            </div>
-
-
-            <!-- HERO VISUAL -->
-
-            <div class="pl-directory-hero-visual">
-
-                <div class="pl-directory-main-circle">
-
-                    <div class="pl-directory-center-icon">
-                        <i class="bi bi-person-vcard-fill"></i>
-                    </div>
-
-                    <strong>
-                        PeopleLink
-                    </strong>
-
-                    <span>
-                        Professional Directory
-                    </span>
-
-                </div>
-
-
-                <div class="pl-directory-floating-card card-doctor">
-
-                    <div class="pl-floating-icon blue">
-                        <i class="bi bi-heart-pulse"></i>
-                    </div>
-
-                    <div>
-                        <strong>Doctors</strong>
-                        <span>Professionals</span>
-                    </div>
-
-                </div>
-
-
-                <div class="pl-directory-floating-card card-business">
-
-                    <div class="pl-floating-icon green">
-                        <i class="bi bi-shop"></i>
-                    </div>
-
-                    <div>
-                        <strong>Businesses</strong>
-                        <span>Local Services</span>
-                    </div>
-
-                </div>
-
-
-                <div class="pl-directory-floating-card card-lawyer">
-
-                    <div class="pl-floating-icon purple">
-                        <i class="bi bi-bank"></i>
-                    </div>
-
-                    <div>
-                        <strong>Lawyers</strong>
-                        <span>Professionals</span>
-                    </div>
-
-                </div>
-
-
-                <div class="pl-directory-floating-card card-engineer">
-
-                    <div class="pl-floating-icon orange">
-                        <i class="bi bi-cpu"></i>
-                    </div>
-
-                    <div>
-                        <strong>Engineers</strong>
-                        <span>Experts</span>
-                    </div>
-
-                </div>
-
-            </div>
-
-        </div>
-
-    </section>
-
-
-    <!-- =====================================================
-         QUICK STATS
-    ====================================================== -->
-
-    <section class="pl-directory-stats">
-
-        <div class="pl-directory-container">
-
-            <div class="pl-stat-item">
-
-                <div class="pl-stat-icon blue">
-                    <i class="bi bi-person-badge"></i>
-                </div>
-
-                <div>
-                    <strong><?= number_format($dhTotals['Professional']) ?> Professional<?= $dhTotals['Professional'] === 1 ? '' : 's' ?></strong>
-                    <span>Across <?= count($dhProCats) ?> categories</span>
-                </div>
-
-            </div>
-
-
-            <div class="pl-stat-item">
-
-                <div class="pl-stat-icon green">
-                    <i class="bi bi-building"></i>
-                </div>
-
-                <div>
-                    <strong><?= number_format($dhTotals['Business']) ?> Business<?= $dhTotals['Business'] === 1 ? '' : 'es' ?></strong>
-                    <span>Across <?= count($dhBizCats) ?> categories</span>
-                </div>
-
-            </div>
-
-
-            <div class="pl-stat-item">
-
-                <div class="pl-stat-icon orange">
-                    <i class="bi bi-geo-alt"></i>
-                </div>
-
-                <div>
-                    <strong><?= number_format($dhCities) ?> <?= $dhCities === 1 ? 'City' : 'Cities' ?></strong>
-                    <span>City to district discovery</span>
-                </div>
-
-            </div>
-
-
-            <div class="pl-stat-item">
-
-                <div class="pl-stat-icon purple">
-                    <i class="bi bi-people"></i>
-                </div>
-
-                <div>
-                    <strong><?= number_format($dhVerified) ?> Verified</strong>
-                    <span>Checked by the admin</span>
-                </div>
-
-            </div>
-
-        </div>
-
-    </section>
-
-
-    <!-- =====================================================
-         SEARCH DIRECTORY
-    ====================================================== -->
-
-    <section class="pl-directory-search-section"
-             id="directory-search">
-
-        <div class="pl-directory-container">
-
-            <div class="pl-directory-section-heading">
-
-                <span class="section-label">
-                    DIRECTORY SEARCH
-                </span>
-
-                <h2>
-                    Search the Directory
-                </h2>
-
-                <p>
-                    Find the right professional or business using
-                    multiple directory filters.
-                </p>
-
-            </div>
-
-
-            <div class="pl-directory-search-box">
-
-                <div class="pl-search-top">
-
-                    <div class="pl-search-main">
-
-                        <i class="bi bi-search"></i>
-
-                        <input type="text"
-                               id="directoryKeyword"
-                               placeholder="Search by name, profession or business...">
-
-                    </div>
-
-                    <button type="button"
-                            class="pl-directory-search-button"
-                            id="directorySearchBtn">
-
-                        <i class="bi bi-search"></i>
-                        Search
-
-                    </button>
-
-                </div>
-
-
-                <div class="pl-directory-filters">
-
-                    <div class="pl-filter">
-
-                        <label>
-                            Profession
-                        </label>
-
-                        <select id="professionFilter"><option value="">All Professions</option><?php foreach ($dhProCats as $c): ?><option value="<?= (int)$c['id'] ?>"><?= h($c['name']) ?></option><?php endforeach; ?></select>
-
-                    </div>
-
-
-                    <div class="pl-filter">
-
-                        <label>
-                            Business Category
-                        </label>
-
-                        <select id="businessFilter"><option value="">All Business Categories</option><?php foreach ($dhBizCats as $c): ?><option value="<?= (int)$c['id'] ?>"><?= h($c['name']) ?></option><?php endforeach; ?></select>
-
-                    </div>
-
-
-                    <div class="pl-filter">
-
-                        <label>
-                            Community
-                        </label>
-
-                        <select id="communityFilter" disabled><option value="" selected><?= h($webComm['name'] ?? 'Your community') ?></option></select>
-
-                    </div>
-
-
-                    <div class="pl-filter">
-
-                        <label>
-                            State
-                        </label>
-
-                        <select id="stateFilter"><option value="">All States</option><?php foreach ($dhLoc['state'] as $v): ?><option><?= h($v) ?></option><?php endforeach; ?></select>
-
-                    </div>
-
-
-                    <div class="pl-filter">
-
-                        <label>
-                            Area / Locality
-                        </label>
-
-                        <select id="districtFilter"><option value="">All Areas</option><?php foreach ($dhLoc['area'] as $v): ?><option><?= h($v) ?></option><?php endforeach; ?></select>
-
-                    </div>
-
-
-                    <div class="pl-filter">
-
-                        <label>
-                            City
-                        </label>
-
-                        <select id="cityFilter"><option value="">All Cities</option><?php foreach ($dhLoc['city'] as $v): ?><option><?= h($v) ?></option><?php endforeach; ?></select>
-
-                    </div>
-
-
-                    <div class="pl-filter">
-
-                        <label>
-                            Service Type
-                        </label>
-
-                        <select id="serviceFilter"><option value="">Professionals &amp; Businesses</option><option value="Professional">Professionals only</option><option value="Business">Businesses only</option></select>
-
-                    </div>
-
-                </div>
-
-
-                <div class="pl-search-actions">
-
-                    <button type="button"
-                            class="pl-reset-button"
-                            id="resetDirectory">
-
-                        <i class="bi bi-arrow-counterclockwise"></i>
-                        Reset Filters
-
-                    </button>
-
-                </div>
-
-            </div>
-
-        </div>
-
-    </section>
-
-
-    <!-- =====================================================
-         PROFESSIONAL CATEGORIES
-    ====================================================== -->
-
-    <section class="pl-directory-category-section">
-
-        <div class="pl-directory-container">
-
-            <div class="pl-directory-section-heading centered">
-
-                <span class="section-label">
-                    PROFESSIONAL CATEGORIES
-                </span>
-
-                <h2>
-                    Explore Professionals by Expertise
-                </h2>
-
-                <p>
-                    Browse professionals across different fields and
-                    areas of expertise.
-                </p>
-
-            </div>
-
-
-            <div class="pl-category-grid">
-                <?php foreach ($dhProCats as $i => $c): $n = $dhCount[(int)$c['id']]['Professional'] ?? 0; ?>
-                <a href="<?= h($dhUrl(['category' => $c['id'], 'profile_type' => 'Professional'])) ?>" class="pl-category-card"><div class="pl-category-icon <?= ['blue', 'purple', 'green', 'orange', 'red'][$i % 5] ?>"><i class="<?= h($dhIcon($c)) ?>"></i></div><strong><?= h($c['name']) ?></strong><span><?= $n ?> professional<?= $n === 1 ? '' : 's' ?></span><i class="bi bi-arrow-right"></i></a>
-                <?php endforeach; ?>
-                <?php if (!$dhProCats): ?><p style="grid-column:1/-1;text-align:center">Categories will appear here once the admin adds them.</p><?php endif; ?>
-            </div>
-
-        </div>
-
-    </section>
-
-
-    <!-- =====================================================
-         BUSINESS CATEGORIES
-    ====================================================== -->
-
-    <section class="pl-business-section"
-             id="businesses">
-
-        <div class="pl-directory-container">
-
-            <div class="pl-directory-section-heading">
-
-                <span class="section-label">
-                    BUSINESS CATEGORIES
-                </span>
-
-                <h2>
-                    Discover Community Businesses
-                </h2>
-
-                <p>
-                    Explore businesses and service providers across
-                    different industries.
-                </p>
-
-            </div>
-
-
-            <div class="pl-business-grid">
-                <?php foreach ($dhBizCats as $c): $n = $dhCount[(int)$c['id']]['Business'] ?? 0; ?>
-                <a class="pl-business-card" style="text-decoration:none;color:inherit" href="<?= h($dhUrl(['category' => $c['id'], 'profile_type' => 'Business'])) ?>"><i class="<?= h($dhIcon($c)) ?>"></i><strong><?= h($c['name']) ?></strong><span><?= $n ?> business<?= $n === 1 ? '' : 'es' ?></span></a>
-                <?php endforeach; ?>
-            </div>
-
-        </div>
-
-    </section>
-
-
-    <!-- =====================================================
-         PROFESSIONAL LISTING
-    ====================================================== -->
-
-    <section class="pl-listing-section">
-
-        <div class="pl-directory-container">
-
-            <div class="pl-directory-section-heading centered">
-
-                <span class="section-label">
-                    PROFESSIONAL DIRECTORY
-                </span>
-
-                <h2>
-                    Featured Professionals
-                </h2>
-
-                <p>
-                    Discover registered professionals and explore
-                    their expertise.
-                </p>
-
-            </div>
-
-
-            <div class="pl-professional-grid">
-                <?php if (!$dhPros): ?><p style="grid-column:1/-1;text-align:center">No professionals listed yet. <a href="bussiness/submit-professional-business-listing.php?type=Professional">Add your professional profile</a>.</p><?php endif; ?>
-                <?php foreach ($dhPros as $d): ?>
-                <div class="pl-professional-card">
-                    <div class="pl-profile-top"><div class="pl-profile-image"><?php if ($d['image']): ?><img src="<?= h($d['image']) ?>" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:inherit"><?php else: ?><i class="bi bi-person"></i><?php endif; ?></div><?php if (!empty($d['is_verified'])): ?><span class="pl-verified"><i class="bi bi-patch-check-fill"></i> Verified</span><?php endif; ?></div>
-                    <h3><?= h($d['title']) ?></h3>
-                    <strong><?= h($d['category_name']) ?></strong>
-                    <span class="pl-specialisation"><?= h($d['subcategory_name'] ?? $d['qualification'] ?? '') ?></span>
-                    <div class="pl-profile-info">
-                        <?php if (!empty($d['experience_years'])): ?><span><i class="bi bi-award"></i> <?= (int)$d['experience_years'] ?>+ Years Experience</span><?php endif; ?>
-                        <?php if (!empty($d['business_name'])): ?><span><i class="bi bi-building"></i> <?= h($d['business_name']) ?></span><?php endif; ?>
-                        <span><i class="bi bi-geo-alt"></i> <?= h($d['location_text']) ?></span>
-                    </div>
-                    <p><?= h(mb_strimwidth((string)$d['description'], 0, 140, '…')) ?></p>
-                    <a href="<?= h($d['url']) ?>" class="pl-card-button">View Profile <i class="bi bi-arrow-right"></i></a>
-                </div>
-                <?php endforeach; ?>
-            </div>
-            <div style="text-align:center;margin-top:20px"><a class="pl-card-button" style="display:inline-flex" href="bussiness/professional-and-business-directory-search-results.php?type=Professional">View all professionals <i class="bi bi-arrow-right"></i></a></div>
-        </div>
-    </section>
-
-
-    <!-- =====================================================
-         BUSINESS LISTINGS
-    ====================================================== -->
-
-    <section class="pl-business-listing-section">
-
-        <div class="pl-directory-container">
-
-            <div class="pl-directory-section-heading centered">
-
-                <span class="section-label">
-                    BUSINESS DIRECTORY
-                </span>
-
-                <h2>
-                    Discover Community Businesses
-                </h2>
-
-                <p>
-                    Find businesses, products and services registered
-                    within the PeopleLink ecosystem.
-                </p>
-
-            </div>
-
-
-            <div class="pl-business-listing-grid">
-                <?php if (!$dhBiz): ?><p style="grid-column:1/-1;text-align:center">No businesses listed yet. <a href="bussiness/submit-professional-business-listing.php?type=Business">Add your business</a>.</p><?php endif; ?>
-                <?php foreach ($dhBiz as $i => $d): ?>
-                <div class="pl-business-listing-card">
-                    <div class="pl-business-logo<?= ['', ' green', ' orange', ' purple'][$i % 4] ?>"><?php if ($d['image']): ?><img src="<?= h($d['image']) ?>" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:inherit"><?php else: ?><i class="bi bi-shop"></i><?php endif; ?></div>
-                    <div class="pl-business-listing-content">
-                        <div class="pl-business-title-row"><div><h3><?= h($d['title']) ?></h3><span><?= h($d['category_text']) ?></span></div><?php if (!empty($d['is_verified'])): ?><i class="bi bi-patch-check-fill" title="Verified"></i><?php endif; ?></div>
-                        <div class="pl-business-meta"><span><i class="bi bi-person"></i> <?= h($d['name']) ?></span><span><i class="bi bi-geo-alt"></i> <?= h($d['location_text']) ?></span></div>
-                        <p><?= h(mb_strimwidth((string)$d['description'], 0, 160, '…')) ?></p>
-                        <?php if ($d['services_list']): ?><div class="pl-business-services"><?php foreach (array_slice($d['services_list'], 0, 4) as $sv): ?><span><?= h($sv) ?></span><?php endforeach; ?></div><?php endif; ?>
-                        <div class="pl-business-actions"><a href="<?= h($d['url']) ?>">View Business <i class="bi bi-arrow-right"></i></a><?php if (!empty($d['website'])): ?><a href="<?= h($d['website']) ?>" target="_blank" rel="noopener"><i class="bi bi-globe"></i> Website</a><?php endif; ?></div>
-                    </div>
-                </div>
-                <?php endforeach; ?>
-            </div>
-            <div style="text-align:center;margin-top:20px"><a class="pl-card-button" style="display:inline-flex" href="bussiness/professional-and-business-directory-search-results.php?type=Business">View all businesses <i class="bi bi-arrow-right"></i></a></div>
-        </div>
-    </section>
-
-
-    <!-- =====================================================
-         COMMUNITY DIRECTORY
-    ====================================================== -->
-
-    <section class="pl-community-directory">
-
-        <div class="pl-directory-container">
-
-            <div class="pl-community-directory-inner">
-
-                <div class="pl-community-content">
-
-                    <span class="section-label">
-                        COMMUNITY-SPECIFIC DIRECTORY
-                    </span>
-
-                    <h2>
-                        Discover Professionals
-                        Within Your Community
-                    </h2>
-
-                    <p>
-                        Professional and business listings can remain
-                        associated with their respective communities.
-                    </p>
-
-                    <div class="pl-community-examples">
-
-                        <div>
-                            <i class="bi bi-people-fill"></i>
-
-                            <span>
-                                <?= h($webComm['name'] ?? 'Community') ?> Directory
-                            </span>
-
-                            <small>
-                                Professionals & Businesses
-                            </small>
-                        </div>
-
-                        <div>
-                            <i class="bi bi-people-fill"></i>
-
-                            <span>
-                                Reddy Directory
-                            </span>
-
-                            <small>
-                                Professionals & Businesses
-                            </small>
-                        </div>
-
-                    </div>
-
-                </div>
-
-
-                <div class="pl-community-visual">
-
-                    <div class="pl-community-circle large">
-
-                        <i class="bi bi-people-fill"></i>
-
-                    </div>
-
-                    <div class="pl-community-circle small one">
-                        <i class="bi bi-person-badge"></i>
-                    </div>
-
-                    <div class="pl-community-circle small two">
-                        <i class="bi bi-building"></i>
-                    </div>
-
-                    <div class="pl-community-circle small three">
-                        <i class="bi bi-briefcase"></i>
-                    </div>
-
-                </div>
-
-            </div>
-
-        </div>
-
-    </section>
-
-
-    <!-- =====================================================
-         NEAR ME
-    ====================================================== -->
-
-    <section class="pl-near-me-section">
-
-        <div class="pl-directory-container">
-
-            <div class="pl-near-me-box">
-
-                <div class="pl-near-me-icon">
-                    <i class="bi bi-geo-alt-fill"></i>
-                </div>
-
-                <div class="pl-near-me-content">
-
-                    <span>
-                        LOCATION DISCOVERY
-                    </span>
-
-                    <h2>
-                        Find Professionals & Businesses Near You
-                    </h2>
-
-                    <p>
-                        Users can discover registered businesses and
-                        professionals near their current location where
-                        location access is permitted.
-                    </p>
-
-                </div>
-
-                <button type="button"
-                        id="nearMeButton"
-                        class="pl-near-me-button">
-
-                    <i class="bi bi-crosshair"></i>
-                    Explore Near Me
-
-                </button>
-
-            </div>
-
-        </div>
-
-    </section>
-
-
-    <!-- =====================================================
-         ADD PROFILE / BUSINESS
-    ====================================================== -->
-
-    <section class="pl-add-directory-section">
-
-        <div class="pl-directory-container">
-
-            <div class="pl-add-directory-grid">
-
-
-                <!-- PROFESSIONAL -->
-
-                <div class="pl-add-card professional">
-
-                    <div class="pl-add-card-icon">
-                        <i class="bi bi-person-plus-fill"></i>
-                    </div>
-
-                    <span>
-                        FOR PROFESSIONALS
-                    </span>
-
-                    <h2>
-                        Add Your Professional Profile
-                    </h2>
-
-                    <p>
-                        Registered users can submit their professional
-                        information and connect with people looking for
-                        relevant expertise.
-                    </p>
-
-                    <div class="pl-add-items">
-
-                        <span>Profession</span>
-                        <span>Specialisation</span>
-                        <span>Experience</span>
-                        <span>Organisation</span>
-                        <span>Services</span>
-                        <span>Location</span>
-
-                    </div>
-
-                    <a href="#"
-                       class="pl-add-button">
-                        Register as Professional
-                        <i class="bi bi-arrow-right"></i>
-                    </a>
-
-                </div>
-
-
-                <!-- BUSINESS -->
-
-                <div class="pl-add-card business">
-
-                    <div class="pl-add-card-icon">
-                        <i class="bi bi-shop-window"></i>
-                    </div>
-
-                    <span>
-                        FOR BUSINESS OWNERS
-                    </span>
-
-                    <h2>
-                        List Your Business
-                    </h2>
-
-                    <p>
-                        Business owners can submit their business details,
-                        products, services and location for directory
-                        consideration.
-                    </p>
-
-                    <div class="pl-add-items">
-
-                        <span>Business Name</span>
-                        <span>Category</span>
-                        <span>Products</span>
-                        <span>Services</span>
-                        <span>Address</span>
-                        <span>Website</span>
-
-                    </div>
-
-                    <a href="#"
-                       class="pl-add-button">
-                        Add Business Listing
-                        <i class="bi bi-arrow-right"></i>
-                    </a>
-
-                </div>
-
-            </div>
-
-        </div>
-
-    </section>
-
-
-    <!-- =====================================================
-         APPROVAL & PRIVACY
-    ====================================================== -->
-
-    <section class="pl-directory-trust">
-
-        <div class="pl-directory-container">
-
-            <div class="pl-trust-grid">
-
-
-                <div class="pl-trust-card">
-
-                    <div class="pl-trust-icon green">
-                        <i class="bi bi-patch-check-fill"></i>
-                    </div>
-
-                    <div>
-
-                        <h3>
-                            Approval & Verification
-                        </h3>
-
-                        <p>
-                            New professional and business listings can be
-                            reviewed by the authorised admin before
-                            publication.
-                        </p>
-
-                        <div class="pl-status-list">
-
-                            <span>Pending</span>
-                            <span>Approved</span>
-                            <span>Requires Changes</span>
-                            <span>Rejected</span>
-
-                        </div>
-
-                    </div>
-
-                </div>
-
-
-                <div class="pl-trust-card">
-
-                    <div class="pl-trust-icon blue">
-                        <i class="bi bi-shield-lock-fill"></i>
-                    </div>
-
-                    <div>
-
-                        <h3>
-                            Privacy & Contact Controls
-                        </h3>
-
-                        <p>
-                            Personal contact details should only be displayed
-                            according to user consent, directory settings,
-                            community rules and admin approval.
-                        </p>
-
-                        <div class="pl-privacy-list">
-
-                            <span>
-                                <i class="bi bi-check"></i>
-                                User Consent
-                            </span>
-
-                            <span>
-                                <i class="bi bi-check"></i>
-                                Directory Settings
-                            </span>
-
-                            <span>
-                                <i class="bi bi-check"></i>
-                                Community Rules
-                            </span>
-
-                            <span>
-                                <i class="bi bi-check"></i>
-                                Admin Approval
-                            </span>
-
-                        </div>
-
-                    </div>
-
-                </div>
-
-            </div>
-
-        </div>
-
-    </section>
-
-
-    <!-- =====================================================
-         FINAL CTA
-    ====================================================== -->
-
-    <section class="pl-directory-final">
-
-        <div class="pl-directory-container">
-
-            <span class="pl-directory-final-icon">
-                <i class="bi bi-diagram-3-fill"></i>
-            </span>
-
-            <h2>
-                Build Stronger Community Connections
-            </h2>
-
-            <p>
-                Discover professionals, support community businesses and
-                connect with trusted service providers through PeopleLink.
-            </p>
-
-            <div class="pl-directory-final-buttons">
-
-                <a href="#directory-search"
-                   class="pl-directory-btn primary">
-                    <i class="bi bi-search"></i>
-                    Search Directory
+<main class="dh">
+    <section class="dh-hero">
+        <div class="dh-wrap">
+            <h1>Professional &amp; Business Directory</h1>
+            <p>Find people and businesses from <?= h($webComm['name'] ?? 'your community') ?> by profession, name or place. You can search any city, not only your own.</p>
+            <div class="dh-pick">
+                <?php foreach ($dhTypes as $k => [$name, $icon, $eg, $noun]): ?>
+                <a href="<?= h($dhUrl(['profile_type' => $k])) ?>">
+                    <i class="fa-solid <?= $icon ?>" aria-hidden="true"></i>
+                    <span><strong><?= $name ?></strong><small><?= $eg ?></small></span>
+                    <em><?= number_format($dhTotals[$k]) ?> <?= $noun ?></em>
                 </a>
-
-                <a href="#"
-                   class="pl-directory-btn light">
-                    <i class="bi bi-person-plus"></i>
-                    Add Professional Profile
-                </a>
-
-                <a href="#"
-                   class="pl-directory-btn light">
-                    <i class="bi bi-shop"></i>
-                    List Your Business
-                </a>
-
+                <?php endforeach; ?>
             </div>
-
         </div>
-
     </section>
 
-</div>
+    <div class="dh-wrap dh-body">
+        <?php $plHere = 'directory'; include __DIR__ . '/_near_or_directory.php'; ?>
 
+        <form class="dh-search" id="directory-search" action="<?= h($dhResults) ?>" method="get">
+            <h2>Search the directory</h2>
+            <div class="dh-seg" role="radiogroup" aria-label="Who are you looking for?">
+                <?php foreach (['' => 'Everyone', 'Professional' => 'Professionals', 'Business' => 'Businesses'] as $v => $l): ?>
+                <label><input type="radio" name="profile_type" value="<?= $v ?>"<?= $v === '' ? ' checked' : '' ?>><span><?= $l ?></span></label>
+                <?php endforeach; ?>
+            </div>
+            <div class="dh-fields">
+                <label class="dh-wide">Name, profession or service<input type="search" name="keyword" placeholder="e.g. Dentist, Tax filing, Lakshmi Stores" maxlength="80"></label>
+                <label><span id="dhCatLabel">Category</span><select name="category" id="dhCategory"><option value="">Any category</option>
+                    <?php foreach ($dhCats as $c): ?><option value="<?= (int)$c['id'] ?>" data-for="<?= h($c['for_type'] ?? '') ?>"><?= h($c['name']) ?></option><?php endforeach; ?></select></label>
+                <label>State<input type="text" name="state" data-master="state" placeholder="Any state" autocomplete="off"></label>
+                <label>City<input type="text" name="city" data-master="city" placeholder="Any city" autocomplete="off"></label>
+                <button type="submit"><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i> Search</button>
+            </div>
+            <a class="dh-more" href="<?= h($dhResults) ?>">More filters: district, qualification, experience, verified</a>
+        </form>
 
+        <?php foreach ($dhTypes as $k => [$name, $icon, $eg, $noun, $cats, $list]): $biz = $k === 'Business'; ?>
+        <section class="dh-sec" id="<?= $biz ? 'businesses' : 'professionals' ?>">
+            <div class="dh-head"><h2><?= $biz ? 'Businesses by category' : 'Professionals by category' ?></h2><a href="<?= h($dhUrl(['profile_type' => $k])) ?>">See all <?= $biz ? 'businesses' : 'professionals' ?></a></div>
+            <div class="dh-cats">
+                <?php foreach ($cats as $c): $n = $dhCount[(int)$c['id']][$k] ?? 0; ?>
+                <a href="<?= h($dhUrl(['category' => $c['id'], 'profile_type' => $k])) ?>"><i class="<?= h(web_dir_cat_icon($c)) ?>" aria-hidden="true"></i><span><?= h($c['name']) ?></span><?php if ($n): ?><b><?= $n ?></b><?php endif; ?></a>
+                <?php endforeach; ?>
+                <?php if (!$cats): ?><p>Categories will appear here once the admin adds them.</p><?php endif; ?>
+            </div>
+            <?php if ($list): ?>
+            <h3 class="dh-new">Recently added</h3>
+            <div class="dh-list">
+                <?php foreach ($list as $d): ?>
+                <a class="dh-card" href="<?= h($d['url']) ?>">
+                    <span class="dh-pic"><?php if ($d['image']): ?><img src="<?= h($d['image']) ?>" alt=""><?php else: ?><i class="fa-solid <?= $icon ?>" aria-hidden="true"></i><?php endif; ?></span>
+                    <span class="dh-info"><strong><?= h($d['title']) ?><?php if (!empty($d['is_verified'])): ?> <i class="fa-solid fa-circle-check" title="Verified by the admin"></i><?php endif; ?></strong>
+                        <small><?= h($d['category_text'] ?: $d['category_name']) ?><?= !$biz && !empty($d['experience_years']) ? ', ' . (int)$d['experience_years'] . ' years of experience' : '' ?></small>
+                        <small><i class="fa-solid fa-location-dot" aria-hidden="true"></i> <?= h($d['location_text']) ?></small></span>
+                </a>
+                <?php endforeach; ?>
+            </div>
+            <?php endif; ?>
+        </section>
+        <?php endforeach; ?>
 
+        <section class="dh-add">
+            <div>
+                <h2>Are you a professional or a business owner?</h2>
+                <p>Add your listing so members can find you here and in Near Me. The admin checks every new listing, and you choose whether your phone number is shown.</p>
+            </div>
+            <div class="dh-add-go">
+                <a href="<?= h($dhAdd . 'Professional') ?>"><i class="fa-solid fa-user-plus" aria-hidden="true"></i> Add my professional profile</a>
+                <a href="<?= h($dhAdd . 'Business') ?>"><i class="fa-solid fa-shop" aria-hidden="true"></i> Add my business</a>
+            </div>
+        </section>
+    </div>
+</main>
+
+<style>
+.dh { background: #f4f8fc; font-family: Inter, sans-serif; color: #092B4C; }
+.dh-wrap { max-width: 1240px; margin: 0 auto; padding: 0 20px; }
+.dh h1, .dh h2, .dh h3 { font-family: Manrope, sans-serif; font-weight: 800; color: #092B4C; }
+.dh-hero { padding: 40px 0 78px; background: linear-gradient(120deg, #092B4C, #07579D 60%, #1689CF); }
+.dh-hero h1 { margin: 0 0 10px; font-size: clamp(27px, 3.4vw, 40px); line-height: 1.2; color: #fff; }
+.dh-hero p { max-width: 720px; margin: 0; font-size: 16.5px; line-height: 1.6; color: #e3f0fa; }
+.dh-pick { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin: 26px 0 -120px; }
+.dh-pick a { display: flex; align-items: center; gap: 16px; padding: 22px; background: #fff; border: 1px solid #dfe9f2; border-radius: 16px; color: #092B4C; text-decoration: none; box-shadow: 0 10px 26px rgba(9,43,76,.12); }
+.dh-pick a:hover { border-color: #1689CF; }
+.dh-pick i { flex: none; width: 56px; height: 56px; display: flex; align-items: center; justify-content: center; border-radius: 14px; background: #07579D; color: #fff; font-size: 22px; }
+.dh-pick span { flex: 1; min-width: 0; }
+.dh-pick strong { display: block; font: 800 20px/1.3 Manrope, sans-serif; }
+.dh-pick small { display: block; margin-top: 3px; font-size: 14.5px; line-height: 1.45; color: #48607a; }
+.dh-pick em { flex: none; font: 700 14px Inter, sans-serif; color: #07579D; }
+.dh-body { padding-top: 66px; padding-bottom: 48px; }
+.dh a:focus-visible, .dh button:focus-visible, .dh input:focus-visible, .dh select:focus-visible { outline: 3px solid #1689CF; outline-offset: 2px; }
+.dh-search { margin-bottom: 32px; padding: 24px; background: #fff; border: 1px solid #dfe9f2; border-radius: 16px; }
+.dh-search h2, .dh-head h2 { margin: 0; font-size: 23px; line-height: 1.3; }
+.dh-seg { display: inline-flex; margin: 14px 0 18px; padding: 4px; background: #e8f1f8; border-radius: 12px; }
+.dh-seg input { position: absolute; opacity: 0; }
+.dh-seg span { display: block; padding: 9px 18px; border-radius: 9px; font-size: 14.5px; font-weight: 700; color: #48607a; cursor: pointer; }
+.dh-seg input:checked + span { background: #07579D; color: #fff; }
+.dh-seg input:focus-visible + span { outline: 3px solid #1689CF; outline-offset: 2px; }
+.dh-fields { display: grid; grid-template-columns: 1.6fr 1.1fr 1fr 1fr auto; gap: 14px; align-items: end; }
+.dh-fields label { position: relative; display: block; min-width: 0; font-size: 14px; font-weight: 700; color: #274760; }
+.dh-fields input, .dh-fields select { display: block; width: 100%; height: 48px; margin-top: 6px; padding: 0 14px; border: 1px solid #c9d8e5; border-radius: 10px; background: #fff; font: 500 15px Inter, sans-serif; color: #092B4C; }
+.dh-fields button { height: 48px; padding: 0 24px; border: 0; border-radius: 10px; background: #07579D; color: #fff; font: 800 15px Inter, sans-serif; cursor: pointer; white-space: nowrap; }
+.dh-fields button:hover { background: #092B4C; }
+.dh-more { display: inline-block; margin-top: 14px; font-size: 14.5px; font-weight: 600; color: #07579D; text-underline-offset: 3px; }
+.dh-sec { margin-bottom: 32px; }
+.dh-head { display: flex; align-items: baseline; justify-content: space-between; gap: 14px; margin-bottom: 14px; }
+.dh-head a { font-size: 14.5px; font-weight: 700; color: #07579D; text-underline-offset: 3px; white-space: nowrap; }
+.dh-cats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+.dh-cats a { display: flex; align-items: center; gap: 12px; min-width: 0; padding: 13px 15px; background: #fff; border: 1px solid #dfe9f2; border-radius: 12px; color: #092B4C; font-size: 15px; font-weight: 700; line-height: 1.35; text-decoration: none; }
+.dh-cats a:hover { border-color: #1689CF; background: #f7fbfe; }
+.dh-cats i { flex: none; width: 38px; height: 38px; display: flex; align-items: center; justify-content: center; border-radius: 10px; background: #e8f3fb; color: #07579D; font-size: 17px; }
+#businesses .dh-cats i { background: #e7f6ee; color: #14704f; }
+.dh-cats span { flex: 1; min-width: 0; }
+.dh-cats b { flex: none; min-width: 24px; padding: 3px 7px; border-radius: 20px; background: #07579D; color: #fff; font-size: 12.5px; text-align: center; }
+.dh-new { margin: 20px 0 12px; font-size: 17px; }
+.dh-list { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+.dh-card { display: flex; gap: 14px; min-width: 0; padding: 16px; background: #fff; border: 1px solid #dfe9f2; border-radius: 14px; color: #092B4C; text-decoration: none; }
+.dh-card:hover { border-color: #1689CF; }
+.dh-pic { flex: none; width: 64px; height: 64px; display: flex; align-items: center; justify-content: center; overflow: hidden; border-radius: 12px; background: #e8f3fb; color: #07579D; font-size: 24px; }
+.dh-pic img { width: 100%; height: 100%; object-fit: cover; }
+.dh-info { min-width: 0; }
+.dh-info strong { display: block; font: 800 16.5px/1.35 Manrope, sans-serif; overflow-wrap: anywhere; }
+.dh-info strong i { color: #12804a; font-size: 14px; }
+.dh-info small { display: block; margin-top: 3px; font-size: 14px; line-height: 1.45; color: #48607a; }
+.dh-add { display: grid; grid-template-columns: 1fr auto; gap: 24px; align-items: center; padding: 26px; background: #092B4C; border-radius: 16px; }
+.dh .dh-add h2 { margin: 0 0 6px; font-size: 22px; line-height: 1.3; color: #fff; }
+.dh-add p { max-width: 640px; margin: 0; font-size: 15px; line-height: 1.6; color: #d5e6f3; }
+.dh-add-go { display: grid; gap: 10px; }
+.dh-add-go a { padding: 13px 20px; border-radius: 10px; background: #fff; color: #07579D; font-size: 15px; font-weight: 800; text-align: center; text-decoration: none; }
+.dh-add-go a:hover { background: #e8f3fb; }
+@media (max-width: 1000px) { .dh-fields { grid-template-columns: 1fr 1fr; } .dh-wide, .dh-fields button { grid-column: 1 / -1; } .dh-cats { grid-template-columns: repeat(3, 1fr); } .dh-list { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 760px) {
+    .dh-hero { padding: 26px 0 24px; } .dh-pick { grid-template-columns: 1fr; gap: 10px; margin: 18px 0 0; } .dh-pick a { padding: 15px; gap: 13px; } .dh-pick i { width: 46px; height: 46px; font-size: 19px; } .dh-pick strong { font-size: 17.5px; }
+    .dh-body { padding-top: 20px; padding-bottom: 32px; } .dh-search { padding: 18px 16px; } .dh-seg { display: flex; } .dh-seg label { flex: 1; } .dh-seg span { padding: 10px 4px; text-align: center; font-size: 14px; }
+    .dh-cats { grid-template-columns: 1fr 1fr; gap: 9px; } .dh-cats a { padding: 11px; gap: 9px; font-size: 14px; } .dh-cats i { width: 32px; height: 32px; font-size: 14px; }
+    .dh-list { grid-template-columns: 1fr; } .dh-add { grid-template-columns: 1fr; padding: 20px; gap: 16px; }
+}
+@media (max-width: 480px) { .dh-fields { grid-template-columns: 1fr; } .dh-pick em { display: none; } .dh-head { flex-direction: column; gap: 4px; } }
+</style>
 <script>
-// Directory Home: real links (search, categories, add profile, near me)
-document.addEventListener('DOMContentLoaded', function () {
-  var R = 'bussiness/professional-and-business-directory-search-results.php';
-  var btn = document.getElementById('directorySearchBtn');
-  if (btn) btn.addEventListener('click', function (e) {
-    e.preventDefault(); e.stopImmediatePropagation();
-    var q = new URLSearchParams();
-    var k = document.getElementById('directoryKeyword'); if (k && k.value.trim()) q.set('keyword', k.value.trim());
-    var v = function (id) { var el = document.getElementById(id); return el && el.value ? el.value : ''; };
-    var p = v('professionFilter'), b = v('businessFilter'), t = v('serviceFilter');
-    if (p && !b) { q.set('category', p); q.set('profile_type', 'Professional'); }
-    else if (b && !p) { q.set('category', b); q.set('profile_type', 'Business'); }
-    else if (p) q.set('category', p);
-    if (t && !q.get('profile_type')) q.set('profile_type', t);
-    if (v('stateFilter')) q.set('state', v('stateFilter'));
-    if (v('cityFilter')) q.set('city', v('cityFilter'));
-    if (v('districtFilter')) q.set('area', v('districtFilter'));
-    location.href = R + '?' + q.toString();
-  }, true);
-  var kw = document.getElementById('directoryKeyword');
-  if (kw) kw.addEventListener('keydown', function (e) { if (e.key === 'Enter' && btn) { e.preventDefault(); btn.click(); } });
-  document.querySelectorAll('.pl-add-card.professional a.pl-add-button').forEach(function (a) { a.href = 'bussiness/submit-professional-business-listing.php?type=Professional'; });
-  document.querySelectorAll('.pl-add-card.business a.pl-add-button').forEach(function (a) { a.href = 'bussiness/submit-professional-business-listing.php?type=Business'; });
-  var nm = document.getElementById('nearMeButton');
-  if (nm) nm.addEventListener('click', function (e) { e.stopImmediatePropagation(); location.href = 'near-me.php'; }, true);
-});
+// only the categories that fit the chosen type (Professionals / Businesses)
+(function () {
+    var form = document.getElementById('directory-search'), cat = document.getElementById('dhCategory');
+    var all = Array.prototype.slice.call(cat.options);
+    function fit() {
+        var t = form.querySelector('input[name=profile_type]:checked').value.toLowerCase(), was = cat.value;
+        cat.innerHTML = '';
+        all.forEach(function (o) { if (!t || !o.dataset.for || o.dataset.for === t) cat.appendChild(o); });
+        cat.value = was; if (cat.selectedIndex < 0) cat.selectedIndex = 0;
+        document.getElementById('dhCatLabel').textContent = t === 'professional' ? 'Profession' : t === 'business' ? 'Type of business' : 'Category';
+    }
+    form.addEventListener('change', function (e) { if (e.target.name === 'profile_type') fit(); });
+    form.addEventListener('submit', function () { Array.prototype.forEach.call(form.elements, function (el) { if (el.name && el.type !== 'radio' && !el.value.trim()) el.disabled = true; }); });
+    window.addEventListener('pageshow', function () { Array.prototype.forEach.call(form.elements, function (el) { el.disabled = false; }); fit(); });
+})();
 </script>
 <?php include 'footer.php'; ?>

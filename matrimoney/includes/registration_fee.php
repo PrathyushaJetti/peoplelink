@@ -19,7 +19,7 @@ const PL_FREE_SERVICES = [
     ['Career Opportunities', 'fa-chart-line', '/peoplelink/first/job/jobs-home.php'],
     ['Emergency Help', 'fa-truck-medical', '/peoplelink/first/community/support-requests.php?category=emergency'],
     ['Education Help', 'fa-graduation-cap', '/peoplelink/first/community/support-requests.php?category=education'],
-    ['Near Me', 'fa-location-dot', '/peoplelink/first/near-me/near-me.php'],
+    ['Near Me: Shops & Services', 'fa-location-dot', '/peoplelink/first/near-me/near-me.php'],
     ['Family Registration', 'fa-people-roof', '/peoplelink/first/m-f-registration/member-family-registration.php'],
 ];
 

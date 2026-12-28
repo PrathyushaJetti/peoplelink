@@ -3,7 +3,7 @@
    (pl_ensure_schema runs again whenever PL_MIGRATIONS_VERSION changes). Every step is safe to run twice. */
 if (realpath($_SERVER['SCRIPT_FILENAME'] ?? '') === __FILE__) { http_response_code(404); exit; }
 
-const PL_MIGRATIONS_VERSION = 13;
+const PL_MIGRATIONS_VERSION = 14;
 // sign-up: surname and district are saved with the account
 pl_need_column('users', 'surname', 'VARCHAR(80) NULL');
 pl_need_column('users', 'district', 'VARCHAR(80) NULL');
@@ -27,7 +27,7 @@ function pl_run_migrations(): void {
     if (!scalar("SELECT GET_LOCK('pl_migrations', 90)")) return; // two visitors at once: the second one waits
     $done = (string)(rows("SELECT v FROM settings WHERE k='migrations_done'")[0]['v'] ?? '');
     $done = $done === '' ? [] : explode(',', $done);
-    foreach (['2026_11_communities' => 'pl_migrate_2026_11_communities', '2026_12_job_codes' => 'pl_migrate_2026_12_job_codes', '2026_12_master_prefill' => 'pl_migrate_2026_12_master_prefill', '2026_12_filter_lists' => 'pl_migrate_2026_12_filter_lists', '2026_12_reports' => 'pl_migrate_2026_12_reports', '2026_12_report_reasons' => 'pl_master_start_values', '2026_12_community_content' => 'pl_migrate_2026_12_community_content', '2026_12_leaders_live' => 'pl_migrate_2026_12_leaders_live', '2026_12_email_optional' => 'pl_migrate_2026_12_email_optional', '2026_12_ads_events' => 'pl_migrate_2026_12_ads_events', '2026_12_publish_notices' => 'pl_migrate_2026_12_publish_notices', '2026_12_places' => 'pl_migrate_2026_12_places'] as $key => $fn) {
+    foreach (['2026_11_communities' => 'pl_migrate_2026_11_communities', '2026_12_job_codes' => 'pl_migrate_2026_12_job_codes', '2026_12_master_prefill' => 'pl_migrate_2026_12_master_prefill', '2026_12_filter_lists' => 'pl_migrate_2026_12_filter_lists', '2026_12_reports' => 'pl_migrate_2026_12_reports', '2026_12_report_reasons' => 'pl_master_start_values', '2026_12_community_content' => 'pl_migrate_2026_12_community_content', '2026_12_leaders_live' => 'pl_migrate_2026_12_leaders_live', '2026_12_email_optional' => 'pl_migrate_2026_12_email_optional', '2026_12_ads_events' => 'pl_migrate_2026_12_ads_events', '2026_12_publish_notices' => 'pl_migrate_2026_12_publish_notices', '2026_12_places' => 'pl_migrate_2026_12_places', '2026_12_near_kinds' => 'pl_migrate_2026_12_near_kinds'] as $key => $fn) {
         if (in_array($key, $done, true)) continue;
         try { $fn(); $done[] = $key; }
         catch (Throwable $e) { error_log('PL migration ' . $key . ': ' . $e->getMessage()); continue; }
@@ -115,6 +115,32 @@ function pl_migrate_2026_12_places(): void {
     // the marketplace fields every seller fills in (brand, model, year, area ...) can be searched too; the admin can switch any of them off
     pl_mp_seed_fields();
     db()->exec('UPDATE marketplace_category_fields SET show_in_filters=1 WHERE is_required=1');
+}
+
+/* Directory categories: the everyday ones that were missing (restaurants, shops, engineers ...), who each one is for,
+   and where it shows in Near Me. Anything the admin already set stays. */
+function pl_migrate_2026_12_near_kinds(): void {
+    pl_seed_categories('directory');
+    $find = fn(string $name) => rows("SELECT * FROM categories WHERE module='directory' AND parent_id IS NULL AND name=? LIMIT 1", [$name])[0] ?? null;
+    if (($r = $find('Retail')) && !$find('Shops & Retail')) db()->prepare("UPDATE categories SET name='Shops & Retail', slug='shops-retail' WHERE id=?")->execute([$r['id']]);
+    $new = ['Shops & Retail', 'Restaurants & Food', 'Engineers & Architects', 'Home Services', 'Travel & Hotels', 'Vehicle Sales & Repair'];
+    foreach ($new as $name) {
+        $c = $find($name); $subs = $GLOBALS['PL_CAT_SEED']['directory'][$name] ?? [];
+        if (!$c) {
+            db()->prepare("INSERT INTO categories (module, name, slug, sort_order) VALUES ('directory',?,?,14)")->execute([$name, pl_slugify($name)]);
+            $c = $find($name);
+        }
+        if (scalar('SELECT COUNT(*) FROM categories WHERE parent_id=?', [$c['id']])) continue;
+        foreach ($subs as $i => $s) db()->prepare("INSERT INTO categories (module, parent_id, name, slug, sort_order) VALUES ('directory',?,?,?,?)")->execute([$c['id'], $s, pl_slugify($s), $i]);
+    }
+    db()->exec("UPDATE categories SET sort_order=99 WHERE module='directory' AND parent_id IS NULL AND name='Other' AND sort_order<99");
+    foreach (['Healthcare' => 'hospitals', 'Shops & Retail' => 'shops', 'Restaurants & Food' => 'food'] as $name => $kind)
+        db()->prepare("UPDATE categories SET near_kind=? WHERE module='directory' AND parent_id IS NULL AND name=? AND near_kind IS NULL")->execute([$kind, $name]);
+    foreach (['Shops & Retail' => 'business', 'Restaurants & Food' => 'business', 'Manufacturing' => 'business', 'Travel & Hotels' => 'business', 'Vehicle Sales & Repair' => 'business', 'Event Services' => 'business', 'Engineers & Architects' => 'professional'] as $name => $for) {
+        $c = $find($name); $other = $for === 'business' ? 'Professional' : 'Business';
+        if ($c && !$c['for_type'] && !scalar('SELECT COUNT(*) FROM directory_profiles WHERE category_id=? AND profile_type=?', [$c['id'], $other]))
+            db()->prepare('UPDATE categories SET for_type=? WHERE id=?')->execute([$for, $c['id']]);
+    }
 }
 
 /* "New ..." notifications go out from now on: whatever is already published, or was once approved, is marked as sent */
