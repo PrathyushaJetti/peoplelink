@@ -124,6 +124,17 @@ include 'header.php';
                 <div id="mapListingLinks" class="map-listing-links"></div>
             </div>
 
+            <!-- Before a place is chosen -->
+            <div class="near-empty-state nm-start" id="nmStart" hidden>
+                <div class="empty-state-icon"><i class="bi bi-geo-alt"></i></div>
+                <h3>Where should we look?</h3>
+                <p>Share your location or type a city, area or PIN code. We then list what is nearest to you.</p>
+                <div class="nm-start-btns">
+                    <button type="button" class="near-btn near-btn-primary" data-nm="useLocation"><i class="bi bi-crosshair" aria-hidden="true"></i> Use my current location</button>
+                    <button type="button" class="near-btn nm-btn-line" data-nm="chooseLocation"><i class="bi bi-geo" aria-hidden="true"></i> Type a place</button>
+                </div>
+            </div>
+
             <!-- No Results -->
             <div class="near-empty-state" id="noResults" hidden>
                 <div class="empty-state-icon"><i class="bi bi-search"></i></div>
@@ -144,12 +155,11 @@ include 'header.php';
             <p class="nm-credit">© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a></p>
         </section>
         <?php endif; ?>
+        <?php $plHere = 'near'; include dirname(__DIR__) . '/_near_or_directory.php'; ?>
             </div>
             </div>
 
         </section>
-
-        <?php $plHere = 'near'; include dirname(__DIR__) . '/_near_or_directory.php'; ?>
 
         <!-- Location Modal -->
         <div class="near-modal" id="locationModal" hidden>
@@ -206,7 +216,15 @@ include 'header.php';
 .near-page .near-search-field input, .near-page .near-search-field select { font-size: 14.5px; }
 .near-page .near-listings-heading p { font-size: 14.5px; }
 .near-page .near-empty-state { padding: 26px 20px; }
+.near-page .nm-start:not([hidden]) { display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.near-page .nm-start h3 { margin: 0; }
+.near-page .nm-start p { max-width: 440px; font-size: 14.5px; color: #48607a; }
+.nm-start-btns { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 6px; }
+.nm-btn-line { background: #fff; border: 1px solid #b9d3e6; color: #07579D; }
+.nm-btn-line:hover { background: #edf7fc; }
+@media (min-width: 992px) { .near-page .nm-start:not([hidden]) { min-height: 440px; } }
 .nm-places { margin: 26px 0 0; }
+.near-page .plf-results > .pl-two { margin: 20px 0 0; }
 .nm-places h2 { margin: 0 0 4px; font-size: 23px; font-weight: 800; color: #092B4C; }
 .nm-places-note { margin: 0 0 14px; font-size: 14.5px; color: #48607a; }
 .nm-place-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
@@ -229,7 +247,7 @@ include 'header.php';
 <script>window.NM=<?= json_encode(['enabled' => $nmOn, 'city' => (string)($webUser['city'] ?? ''), 'radius' => $nmDef, 'max' => $nmMax, 'places' => $nmOn && pl_setting('near_me_places')], JSON_HEX_TAG | JSON_HEX_AMP) ?>;</script>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin="" defer></script>
-<script src="near-me-live.js?v=7"></script>
+<script src="near-me-live.js?v=8"></script>
 <?php
  include 'footer.php';
 ?>

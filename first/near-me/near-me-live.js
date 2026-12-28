@@ -45,6 +45,7 @@
       history.replaceState(null, "", location.pathname + (c.p.toString() ? "?" + c.p : ""));
     }
     if (NM.enabled === false) { render([]); const s0 = $("resultsSummary"); if (s0) s0.textContent = "Near Me is switched off by the admin."; return; }
+    const start = $("nmStart"); if (start) start.hidden = !!q;
     if (!q) {
       status("Choose a location to see what is nearby.");
       const sum0 = $("resultsSummary"); if (sum0) sum0.textContent = "Use your current location, or type a city, area or PIN code.";
@@ -198,11 +199,11 @@
 
   document.addEventListener("click", function (e) {
     const sv = e.target.closest("[data-save]"); if (sv && sv.closest("#listingGrid")) { e.preventDefault(); e.stopPropagation(); toggleSave(sv); return; }
-    const t = e.target.closest("#useLocation, #chooseLocation, #nmKinds button, #nmPlacesMore, #nmAgain, #resetSearch, #listViewBtn, #mapViewBtn, [data-close-modal]");
+    const t = e.target.closest("[data-nm], #useLocation, #chooseLocation, #nmKinds button, #nmPlacesMore, #nmAgain, #resetSearch, #listViewBtn, #mapViewBtn, [data-close-modal]");
     if (!t) return;
     e.preventDefault(); e.stopPropagation();
-    if (t.id === "useLocation") useGps();
-    else if (t.id === "chooseLocation") openModal();
+    if (t.id === "useLocation" || t.dataset.nm === "useLocation") useGps();
+    else if (t.id === "chooseLocation" || t.dataset.nm) openModal();
     else if (t.matches("[data-close-modal]")) closeModal();
     else if (t.closest("#nmKinds")) { setKind(t.dataset.kind || ""); search(); }
     else if (t.id === "nmAgain") places();
