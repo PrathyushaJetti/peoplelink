@@ -1,7 +1,7 @@
 <?php
 // Settings stored in the settings table (keys / secrets stay in config.php).
 require __DIR__ . '/_boot.php';
-$S = $GLOBALS['PL_SETTINGS'];
+$S = array_filter($GLOBALS['PL_SETTINGS'], fn($d) => empty($d[3])); // the others have their own page (Contact Us)
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_check();

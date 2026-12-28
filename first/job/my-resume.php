@@ -150,29 +150,7 @@ $kb = fn($b) => $b >= 1048576 ? round($b / 1048576, 1) . ' MB' : max(1, round($b
                     and access trusted services.
                 </p>
 
-                <div class="pl-footer-social">
-
-                    <a href="#" aria-label="Facebook">
-                        <i class="fa-brands fa-facebook-f"></i>
-                    </a>
-
-                    <a href="#" aria-label="Instagram">
-                        <i class="fa-brands fa-instagram"></i>
-                    </a>
-
-                    <a href="#" aria-label="LinkedIn">
-                        <i class="fa-brands fa-linkedin-in"></i>
-                    </a>
-
-                    <a href="#" aria-label="YouTube">
-                        <i class="fa-brands fa-youtube"></i>
-                    </a>
-
-                    <a href="#" aria-label="X">
-                        <i class="fa-brands fa-x-twitter"></i>
-                    </a>
-
-                </div>
+                <?php include dirname(__DIR__) . '/_footer_social.php'; ?>
             </div>
 
 
@@ -187,7 +165,7 @@ $kb = fn($b) => $b >= 1048576 ? round($b / 1048576, 1) . ' MB' : max(1, round($b
                     <li><a href="#communityList">Our Communities</a></li>
                     <li><a href="service.php">Our Services</a></li>
                     <li><a href="#events">Events</a></li>
-                    <li><a href="#contact">Contact Us</a></li>
+                    <li><a href="/peoplelink/first/contact.php">Contact Us</a></li>
                 </ul>
 
             </div>
@@ -217,7 +195,7 @@ $kb = fn($b) => $b >= 1048576 ? round($b / 1048576, 1) . ' MB' : max(1, round($b
 
                 <ul>
                     <li><a href="#help">Help Center</a></li>
-                    <li><a href="#contact">Contact Support</a></li>
+                    <li><a href="/peoplelink/first/contact.php">Contact Support</a></li>
                     <li><a href="#faq">FAQs</a></li>
                     <li><a href="#privacy">Privacy Policy</a></li>
                     <li><a href="#terms">Terms &amp; Conditions</a></li>
@@ -228,52 +206,7 @@ $kb = fn($b) => $b >= 1048576 ? round($b / 1048576, 1) . ' MB' : max(1, round($b
 
 
             <!-- CONTACT -->
-            <div class="pl-footer-contact">
-
-                <h3>Get In Touch</h3>
-
-                <a href="#contact" class="pl-contact-item">
-
-                    <div class="pl-contact-icon">
-                        <i class="fa-solid fa-location-dot"></i>
-                    </div>
-
-                    <div>
-                        <span>Location</span>
-                        <strong>India</strong>
-                    </div>
-
-                </a>
-
-                <a href="mailto:info@peoplelink.com"
-                   class="pl-contact-item">
-
-                    <div class="pl-contact-icon">
-                        <i class="fa-solid fa-envelope"></i>
-                    </div>
-
-                    <div>
-                        <span>Email</span>
-                        <strong>info@peoplelink.com</strong>
-                    </div>
-
-                </a>
-
-                <a href="tel:+910000000000"
-                   class="pl-contact-item">
-
-                    <div class="pl-contact-icon">
-                        <i class="fa-solid fa-phone"></i>
-                    </div>
-
-                    <div>
-                        <span>Phone</span>
-                        <strong>+91 00000 00000</strong>
-                    </div>
-
-                </a>
-
-            </div>
+            <?php include dirname(__DIR__) . '/_footer_contact.php'; ?>
 
         </div>
     </div>

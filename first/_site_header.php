@@ -30,11 +30,11 @@
 
             <div class="pl-top-right">
 
-                <a href="#contact">
+                <a href="/peoplelink/module-4/Frontend/pages/support.php">
                     Help & Support
                 </a>
 
-                <a href="#contact">
+                <a href="/peoplelink/first/contact.php">
                     Contact Us
                 </a>
 
@@ -169,7 +169,7 @@
                 ============================================== -->
 
                 <a
-                    href="#contact"
+                    href="/peoplelink/first/contact.php"
                     class="pl-nav-link"
                 >
                     Contact

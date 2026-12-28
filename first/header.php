@@ -1,5 +1,5 @@
 <?php
-require_once __DIR__ . '/../matrimoney/config.php';
+require_once __DIR__ . '/../matrimoney/includes/bridge.php';
 if (session_status() === PHP_SESSION_NONE) { @session_start(); }
 $plLoggedIn = !empty($_SESSION['uid']);
 $plUserName = 'My Account';
@@ -37,7 +37,7 @@ if ($plLoggedIn) {
             </div>
             <div class="pl-top-right">
                 <a href="/peoplelink/module-4/Frontend/pages/support.php">Help & Support</a>
-                <a href="/peoplelink/module-4/Frontend/pages/support.php">Contact Us</a>
+                <a href="/peoplelink/first/contact.php">Contact Us</a>
             </div>
         </div>
     </div>
@@ -53,7 +53,8 @@ if ($plLoggedIn) {
             </button>
 
             <nav class="pl-main-nav" id="plMainNav" aria-label="Main Navigation">
-                <a href="index.php" class="pl-nav-link active">Home</a>
+                <?php $plNav = fn($p) => 'pl-nav-link' . (basename((string)($_SERVER['SCRIPT_NAME'] ?? '')) === $p ? ' active' : ''); ?>
+                <a href="index.php" class="<?= $plNav('index.php') ?>">Home</a>
                 <div class="pl-nav-dropdown">
                     <button type="button" class="pl-nav-dropdown-btn">
                         Communities <i class="fa-solid fa-chevron-down"></i>
@@ -63,9 +64,9 @@ if ($plLoggedIn) {
                     </div>
                 </div>
                 <?php include __DIR__ . '/_services_menu.php'; /* Services dropdown with every service */ ?>
-                <a href="about.php" class="pl-nav-link">About Us</a>
+                <a href="about.php" class="<?= $plNav('about.php') ?>">About Us</a>
                 <a href="events-ads.php" class="pl-nav-link">Events</a>
-                <a href="/peoplelink/module-4/Frontend/pages/support.php" class="pl-nav-link">Contact</a>
+                <a href="/peoplelink/first/contact.php" class="<?= $plNav('contact.php') ?>">Contact</a>
 
                 <div class="pl-mobile-actions">
                     <a href="community-page.php" class="pl-mobile-community"><i class="fa-solid fa-users"></i> Join the Community</a>

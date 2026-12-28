@@ -6,6 +6,10 @@
    ============================================================ */
 
 $logo = "images/logo.jpeg?v=plc1";
+require_once dirname(__DIR__) . '/matrimoney/includes/bridge.php';
+$csC = pl_contact_info(); // same details as the Contact Us page
+$csH = fn($v) => htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8');
+$csWa = array_values(array_filter($csC['social'], fn($s) => $s['key'] === 'whatsapp'))[0]['url'] ?? '';
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -3372,7 +3376,7 @@ body {
             </a>
 
 
-            <a href="#contact"
+            <a href="/peoplelink/first/contact.php"
                class="pl-header-cta">
 
                 <i class="bi bi-envelope-fill"></i>
@@ -3443,7 +3447,7 @@ body {
         </a>
 
 
-        <a href="#contact">
+        <a href="/peoplelink/first/contact.php">
 
             <i class="bi bi-envelope-fill"></i>
 
@@ -4775,7 +4779,7 @@ body {
                     </small>
 
                     <strong>
-                        info@peoplelink.in
+                        <?= $csH($csC['email']) ?>
                     </strong>
 
                 </span>
@@ -4784,26 +4788,10 @@ body {
             </div>
 
 
-            <div class="pl-contact-item">
-
-
+            <?php if ($csC['phone'] !== ''): ?><div class="pl-contact-item">
                 <i class="bi bi-phone-fill"></i>
-
-
-                <span>
-
-                    <small>
-                        Phone
-                    </small>
-
-                    <strong>
-                        Coming Soon
-                    </strong>
-
-                </span>
-
-
-            </div>
+                <span><small>Phone</small> <strong><?= $csH($csC['phone']) ?></strong></span>
+            </div><?php endif; ?>
 
 
             <div class="pl-contact-item">
@@ -4818,9 +4806,7 @@ body {
                         Website
                     </small>
 
-                    <strong>
-                        peoplelink.in
-                    </strong>
+                    <strong>www.peoplelinkcommunities.com</strong>
 
                 </span>
 
@@ -4878,32 +4864,10 @@ body {
 
     <!-- FLOATING BUTTONS -->
 
-    <div class="pl-floating-actions">
-
-
-        <a
-            href="tel:+910000000000"
-            class="pl-call"
-            aria-label="Call PeopleLink">
-
-            <i class="bi bi-telephone-fill"></i>
-
-        </a>
-
-
-        <a
-            href="https://wa.me/910000000000"
-            target="_blank"
-            rel="noopener"
-            class="pl-whatsapp"
-            aria-label="WhatsApp PeopleLink">
-
-            <i class="bi bi-whatsapp"></i>
-
-        </a>
-
-
-    </div>
+    <?php if ($csC['phone'] !== '' || $csWa !== ''): ?><div class="pl-floating-actions">
+        <?php if ($csC['phone'] !== ''): ?><a href="<?= $csH($csC['phone_link']) ?>" class="pl-call" aria-label="Call PeopleLink"><i class="bi bi-telephone-fill"></i></a><?php endif; ?>
+        <?php if ($csWa !== ''): ?><a href="<?= $csH($csWa) ?>" target="_blank" rel="noopener" class="pl-whatsapp" aria-label="WhatsApp PeopleLink"><i class="bi bi-whatsapp"></i></a><?php endif; ?>
+    </div><?php endif; ?>
 
 
 </footer>

@@ -7,7 +7,7 @@
             </div>
             <div class="pl-top-right">
                 <a href="/peoplelink/module-4/Frontend/pages/support.php">Help & Support</a>
-                <a href="/peoplelink/module-4/Frontend/pages/support.php">Contact Us</a>
+                <a href="/peoplelink/first/contact.php">Contact Us</a>
             </div>
         </div>
     </div>
@@ -35,7 +35,7 @@
                 <?php include dirname(__DIR__, 3) . '/first/_services_menu.php'; /* Services dropdown with every service */ ?>
                 <a href="<?= $F ?>about-us.php" class="pl-nav-link">About Us</a>
                 <a href="<?= $F ?>events-ads.php" class="pl-nav-link">Events</a>
-                <a href="/peoplelink/module-4/Frontend/pages/support.php" class="pl-nav-link">Contact</a>
+                <a href="/peoplelink/first/contact.php" class="pl-nav-link">Contact</a>
 
                 <div class="pl-mobile-actions">
                     <a href="<?= $F ?>community-page.php" class="pl-mobile-community"><i class="fa-solid fa-users"></i> Join the Community</a>

@@ -2066,7 +2066,7 @@ $logo = "images/logo.jpeg";
                         Careers
                     </a>
 
-                    <a href="#contact">
+                    <a href="/peoplelink/first/contact.php">
                         Contact
                     </a>
 
@@ -2076,7 +2076,7 @@ $logo = "images/logo.jpeg";
                 <!-- HEADER CTA -->
 
                 <a
-                    href="#contact"
+                    href="/peoplelink/first/contact.php"
                     class="plt-header-cta"
                 >
 
@@ -2164,7 +2164,7 @@ $logo = "images/logo.jpeg";
                 </a>
 
 
-                <a href="#contact">
+                <a href="/peoplelink/first/contact.php">
 
                     <i class="bi bi-envelope"></i>
 
@@ -2630,7 +2630,7 @@ $logo = "images/logo.jpeg";
                             </a>
 
 
-                            <a href="#contact">
+                            <a href="/peoplelink/first/contact.php">
 
                                 <i class="bi bi-chevron-right"></i>
 

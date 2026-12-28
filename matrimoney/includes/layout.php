@@ -126,6 +126,10 @@ function menu_items(array $community = []): array {
             ['Packages & Pricing', $m('package'), 'fa-gift'],
             ['Daily / Monthly Reports', 'admin/payment-reports.php', 'fa-chart-column'],
         ]],
+        'Contact Us' => ['fa-envelope', [
+            ['Contact Enquiries', 'admin/contact.php', 'fa-envelope-open-text', ['_contact', '']],
+            ['Contact Page Details', 'admin/contact.php?tab=details', 'fa-address-card'],
+        ]],
         'Notifications' => ['fa-bell', [
             ['Admin Alerts (Bell)', 'admin/activity.php', 'fa-bell'],
             ['Send Notification', 'admin/notifications.php', 'fa-paper-plane'],
@@ -167,7 +171,7 @@ function render_header(string $title, string $active, array $user, array $commun
     $menu = menu_items($community);
     // hide what this admin's role cannot open
     foreach ($menu as $label => [$ic, $children]) {
-        $children = array_values(array_filter($children, fn($it) => pl_admin_can(pl_admin_area($it[1]), 'view', $user)));
+        $children = array_values(array_filter($children, fn($it) => pl_admin_can(pl_admin_area($it[1]), 'view', $user) && ($it[1] !== 'admin/contact.php?tab=details' || pl_admin_can('settings', 'edit', $user))));
         if ($children) $menu[$label] = [$ic, $children]; else unset($menu[$label]);
     }
     if ($active === 'auto') $active = pl_menu_match($menu);
@@ -180,6 +184,7 @@ function render_header(string $title, string $active, array $user, array $commun
             if (empty($it[3])) continue;
             [$ek, $sql] = $it[3];
             if ($ek === '_reports') { $badges[$it[0]] = scalar("SELECT COUNT(*) FROM content_reports WHERE status IN ('submitted','under_review') AND (community_id=? OR community_id IS NULL)", [$cid]); continue; }
+            if ($ek === '_contact') { $sc = pl_admin_communities($user); $badges[$it[0]] = scalar("SELECT COUNT(*) FROM contact_messages WHERE status='new'" . ($sc ? ' AND community_id IN (' . implode(',', $sc) . ')' : '')); continue; }
             $E = pl_entity($ek); $a = [];
             $w = $E['scope'] === 'global' ? '1=1' : 'community_id=?'; if ($E['scope'] !== 'global') $a[] = $cid;
             foreach ($E['fixed'] as $k => $v) { $w .= " AND $k=?"; $a[] = $v; }
