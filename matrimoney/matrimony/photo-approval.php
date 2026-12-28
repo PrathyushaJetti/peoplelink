@@ -7,7 +7,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_check(); $id = (int)($_POST['id'] ?? 0); $a = $_POST['action'] ?? '';
     $new = $a === 'approve' ? 'approved' : ($a === 'reject' ? 'rejected' : null);
     if ($new && $id) {
-        db()->prepare('UPDATE matrimony_photos SET status=? WHERE id=? AND profile_id IN (SELECT id FROM matrimony_profiles WHERE community_id=?)')->execute([$new, $id, $cid]);
+        $q = db()->prepare('UPDATE matrimony_photos SET status=? WHERE id=? AND status<>? AND profile_id IN (SELECT id FROM matrimony_profiles WHERE community_id=?)');
+        $q->execute([$new, $id, $new, $cid]);
+        if ($q->rowCount()) pl_mat_photo_reviewed((int)scalar('SELECT profile_id FROM matrimony_photos WHERE id=?', [$id]), $new === 'approved');
         flash('Photo ' . $new);
     }
     back('status=' . urlencode($_POST['back_status'] ?? 'pending'));

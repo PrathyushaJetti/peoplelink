@@ -24,6 +24,7 @@ include __DIR__ . '/../components/header.php';
           <a href="photos.php"><i class="fa-solid fa-images"></i> Photos</a>
           <a href="preferences.php"><i class="fa-solid fa-heart-circle-check"></i> Partner preferences</a>
           <a href="privacy.php"><i class="fa-solid fa-user-shield"></i> Privacy & blocked</a>
+          <a href="privacy.php#email"><i class="fa-solid fa-sliders"></i> Notification settings</a>
           <a href="saved.php"><i class="fa-solid fa-bookmark"></i> Saved profiles</a>
           <a href="packages.php"><i class="fa-solid fa-crown"></i> Packages & payments</a>
           <a href="notifications.php"><i class="fa-solid fa-bell"></i> Notifications</a>

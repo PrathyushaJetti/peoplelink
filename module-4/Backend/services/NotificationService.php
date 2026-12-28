@@ -1,21 +1,13 @@
 <?php
-/* Matrimony notifications go to the common user_notifications table (type='matrimony'), with push via pl_notify_user().
+/* Matrimony notifications go to the common user_notifications table (type='matrimony') and by email, both through pl_mat_alert() (matrimoney/includes/mat_alerts.php).
    Older admin notices (approval etc.) live in matrimony_notifications with audience 'all' or 'profile:ID'; the list merges them read-only. */
 
 function mat_notify(int $profileId, int $cid, string $title, string $message, string $event, ?int $relatedProfileId = null): void {
-    $uid = mat_profile_user($profileId);
-    if (!$uid) return;
-    $prefs = pl_mat_privacy(rows('SELECT details FROM matrimony_profiles WHERE id=?', [$profileId])[0] ?? []);
-    $push = true;
-    if (str_contains($event, 'interest') && !$prefs['notifyInterests']) $push = false;
-    if (str_contains($event, 'contact') && !$prefs['notifyContacts']) $push = false;
-    pl_notify_user($uid, $cid, $title, $message, MAT_NOTIFY_TYPE, $event, $relatedProfileId, $push);
-    // The same event also sends an email (the member's email settings decide)
-    try { pl_mat_email_from_notice($profileId, $title, $message, $event, $relatedProfileId); } catch (Throwable $e) { error_log('PL mat email: ' . $e->getMessage()); }
+    try { pl_mat_between($profileId, $title, $message, $event, (int)$relatedProfileId); } catch (Throwable $e) { error_log('PL mat alert: ' . $e->getMessage()); }
 }
 
 function mat_notifications(int $uid, int $cid, ?array $me): array {
-    $own = array_map(fn($n) => ['id' => 'u' . $n['id'], 'title' => $n['title'], 'message' => $n['message'], 'event' => $n['entity'], 'profile_id' => $n['entity_id'] ? (int)$n['entity_id'] : null,
+    $own = array_map(fn($n) => ['id' => 'u' . $n['id'], 'title' => $n['title'], 'message' => $n['message'], 'event' => $n['entity'], 'profile_id' => $n['entity_id'] ? (int)$n['entity_id'] : null, 'link' => basename(pl_notif_link($n)), 'icon' => pl_notif_icon($n),
         'is_read' => (bool)$n['is_read'], 'created_at' => $n['created_at']],
         rows('SELECT * FROM user_notifications WHERE user_id=? AND type=? ORDER BY id DESC LIMIT 200', [$uid, MAT_NOTIFY_TYPE]));
     $legacy = [];

@@ -62,4 +62,4 @@ document.addEventListener('click', function (e) {
     b.parentNode.classList.toggle('mobile-open');
 }, true);
 </script>
-<?php endif;
+<?php include __DIR__ . '/_bell_panel.php'; endif;

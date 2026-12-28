@@ -78,7 +78,9 @@ function pl_activate_package(array $t): void {
     $end = date('Y-m-d H:i:s', strtotime($start . ' +' . max(1, (int)$pk['validity_days']) . ' days'));
     db()->prepare("INSERT INTO user_packages (user_id, community_id, package_id, module_key, transaction_id, starts_at, expires_at, status) VALUES (?,?,?,?,?,?,?, 'active')")
         ->execute([$t['user_id'], $t['community_id'], $pk['id'], $t['module_key'], $t['id'], $start, $end]);
-    if ($t['module_key'] === 'jobs') pl_job_package_activated($t, $pk, (int)db()->lastInsertId(), $end);
+    $upId = (int)db()->lastInsertId();
+    if ($t['module_key'] === 'jobs') pl_job_package_activated($t, $pk, $upId, $end);
+    if ($t['module_key'] === 'matrimony') try { pl_mat_membership_started($upId); } catch (Throwable $e) { error_log('PL mat alert: ' . $e->getMessage()); }
     if ($t['module_key'] === 'registration') pl_reg_fee_paid((int)$t['user_id']); // one-time registration fee
     if ($t['ref_entity'] === 'mp_listing' && $t['ref_id']) pl_mp_fee_paid($t); // marketplace listing fee
     if (in_array($t['ref_entity'], ['ad', 'event'], true) && $t['ref_id']) pl_ads_paid($t); // ad package / event posting fee

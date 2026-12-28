@@ -6,9 +6,11 @@
     if (form.profile_visibility.value !== "visible" && !(await Mat.ask("Hide your profile from search?", "Yes, hide it", true))) return;
     report(await busy(e.submitter, () => post("matrimony_privacy_save", new FormData(form))));
   });
-  // The email kinds show only while "Send me matrimony emails" is on
-  const allMail = form.querySelector("[name=email_all]"), mailList = form.querySelector(".mat-email-list");
-  if (allMail && mailList) allMail.addEventListener("change", () => { mailList.hidden = !allMail.checked; });
+  // a column is greyed out while its main switch is off; the choices below it are kept
+  form.querySelectorAll("[data-col]").forEach((all) => {
+    const show = () => form.querySelectorAll(".mat-switch." + all.dataset.col).forEach((s) => { s.classList.toggle("off", !all.checked); s.firstElementChild.tabIndex = all.checked ? 0 : -1; });
+    all.addEventListener("change", show); show();
+  });
   async function blocked() {
     const r = await get("blocked_profiles"), box = $("#blocked");
     if (!r.ok) { box.textContent = r.error; return; }

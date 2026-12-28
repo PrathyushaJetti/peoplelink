@@ -109,6 +109,21 @@
 .mat-check input { width: 20px; height: 20px; accent-color: var(--m-rose); margin-top: 2px; }
 .mat-check b { display: block; color: var(--m-dark); font-size: 14px; }
 .mat-check small { color: var(--m-muted); }
+.mat-alerts { width: 100%; border-collapse: collapse; margin-top: 6px; }
+.mat-alerts th, .mat-alerts td { padding: 11px 0; border-bottom: 1px solid var(--m-border); text-align: left; font-weight: 400; vertical-align: middle; }
+.mat-alerts td, .mat-alerts thead th:not(:first-child) { width: 74px; text-align: center; }
+.mat-alerts thead th { padding: 6px 0; color: var(--m-muted); font-size: 12.5px; font-weight: 600; }
+.mat-alerts tbody tr:last-child > * { border-bottom: 0; }
+.mat-alerts th b { display: block; color: var(--m-dark); font-size: 14px; }
+.mat-alerts th small { color: var(--m-muted); }
+.mat-switch { position: relative; display: inline-block; width: 44px; height: 26px; cursor: pointer; }
+.mat-switch input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.mat-switch i { position: absolute; inset: 0; border-radius: 26px; background: #c3ccd6; transition: background .15s; pointer-events: none; }
+.mat-switch i::after { content: ""; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff; transition: transform .15s; }
+.mat-switch input:checked + i { background: var(--m-rose); }
+.mat-switch input:checked + i::after { transform: translateX(18px); }
+.mat-switch input:focus-visible + i { outline: 3px solid #92c5ee; outline-offset: 2px; }
+.mat-switch.off { opacity: .35; pointer-events: none; }
 
 /* results bar */
 .mat-toolbar { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 14px; flex-wrap: wrap; }

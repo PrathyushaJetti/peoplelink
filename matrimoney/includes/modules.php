@@ -1090,16 +1090,19 @@ function pl_notif_module(string $type, ?string $entity = null): string {
     return PL_NOTIF_TEMPLATES[$type][0] ?? 'community';
 }
 
-function pl_notify_user(?int $uid, ?int $cid, string $title, string $msg, string $type = 'general', ?string $entity = null, ?int $entityId = null, bool $push = true): void {
-    if (!$uid) return;
+/* returns the notification id, 0 when it was not made. $once: a key that is used one time only, so the same event is never told twice */
+function pl_notify_user(?int $uid, ?int $cid, string $title, string $msg, string $type = 'general', ?string $entity = null, ?int $entityId = null, bool $push = true, ?string $once = null): int {
+    if (!$uid) return 0;
     $tpl = pl_notif_templates()[$type] ?? null;
-    if ($tpl && !(int)$tpl['is_active']) return;
+    if ($tpl && !(int)$tpl['is_active']) return 0;
     try {
         require_once __DIR__ . '/notifications.php';
         $module = pl_notif_module($type, $entity);
         $route = pl_notif_link(['type' => $type, 'entity' => $entity, 'entity_id' => $entityId, 'title' => $title, 'user_id' => $uid]);
-        db()->prepare("INSERT INTO user_notifications (user_id, community_id, title, message, type, module, entity, entity_id, route, delivery_status, created_by) VALUES (?,?,?,?,?,?,?,?,?,'queued',?)")
-            ->execute([$uid, $cid, mb_substr($title, 0, 160), $msg, $type, $module, $entity, $entityId, $route, $_SESSION['uid'] ?? null]);
+        $q = db()->prepare('INSERT ' . ($once !== null ? 'IGNORE ' : '') . 'INTO user_notifications (user_id, community_id, title, message, type, module, entity, entity_id, route, delivery_status, created_by' . ($once !== null ? ', dedupe_key' : '') . ")
+            VALUES (?,?,?,?,?,?,?,?,?,'queued',?" . ($once !== null ? ',?' : '') . ')');
+        $q->execute(array_merge([$uid, $cid, mb_substr($title, 0, 160), $msg, $type, $module, $entity, $entityId, $route, $_SESSION['uid'] ?? null], $once !== null ? [mb_substr($once, 0, 190)] : []));
+        if ($q->rowCount() !== 1) return 0;
         $nid = (int)db()->lastInsertId();
         // the in-app copy is delivered; push follows the member's per-module choice
         $prefs = json_decode((string)(rows('SELECT prefs FROM users WHERE id=?', [$uid])[0]['prefs'] ?? ''), true) ?: [];
@@ -1110,7 +1113,8 @@ function pl_notify_user(?int $uid, ?int $cid, string $title, string $msg, string
             $status = $sent ? 'sent' : 'failed';
         }
         db()->prepare('UPDATE user_notifications SET delivery_status=?, pushed=? WHERE id=?')->execute([$status, $sent, $nid]);
-    } catch (Throwable $e) { error_log('PL notify: ' . $e->getMessage()); }
+        return $nid;
+    } catch (Throwable $e) { error_log('PL notify: ' . $e->getMessage()); return 0; }
 }
 
 function pl_fcm_token(): ?array {

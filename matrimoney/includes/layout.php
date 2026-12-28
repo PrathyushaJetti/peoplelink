@@ -28,7 +28,7 @@ function menu_items(array $community = []): array {
             ['Payments', 'matrimony/payments.php', 'fa-credit-card'],
             ['Reported Profiles', 'admin/abuse-reports.php?module=matrimony', 'fa-flag'],
             ['Notifications', 'matrimony/notifications.php', 'fa-bell'],
-            ['Email Logs', 'matrimony/email-logs.php', 'fa-envelope-circle-check'],
+            ['Notification Logs', 'matrimony/email-logs.php', 'fa-envelope-circle-check'],
             ['Support Requests', 'matrimony/support.php', 'fa-headset'],
             ['Reports', 'matrimony/reports.php', 'fa-chart-line'],
         ]],

@@ -150,8 +150,7 @@ function pl_create_profile(int $uid, int $cid, array $in): array {
     db()->prepare('INSERT INTO matrimony_profiles (' . implode(',', $cols) . ') VALUES (' . implode(',', array_fill(0, count($cols), '?')) . ')')->execute($vals);
     $id = (int)db()->lastInsertId();
     db()->prepare('UPDATE matrimony_profiles SET profile_code=? WHERE id=?')->execute(['PL-MAT-' . (1000 + $id), $id]);
-    notify($cid, 'Profile submitted', $c['full_name'] . ' — your matrimony profile is submitted and waiting for approval.', 'approval', 'profile:' . $id);
-    pl_mat_email_registered($id);
+    pl_mat_registered($id); // bell + email
     admin_notify('matrimony', 'New matrimony profile waiting for approval', $c['full_name'] . ' (PL-MAT-' . (1000 + $id) . ', ' . ($c['gender'] ?? '') . ') registered a matrimony profile.', 'matrimony/profiles.php?status=pending&q=' . urlencode('PL-MAT-' . (1000 + $id)), $cid, 'matrimony_profiles', $id);
     if (!empty($in['partner_age_min']) || !empty($in['partner_education']) || !empty($in['partner_location']) || !empty($in['other_preferences'])) pl_save_prefs($uid, $cid, $in);
     return ['id' => $id, 'profile_code' => 'PL-MAT-' . (1000 + $id), 'message' => 'Profile submitted for approval.'];
@@ -166,11 +165,11 @@ function pl_update_profile(int $uid, int $cid, array $in): array {
     if (!$d) return ['error' => 'Nothing to update.'];
     $c['details'] = json_encode(array_merge(pl_details($p), $d), JSON_UNESCAPED_UNICODE);
     $set = implode(',', array_map(fn($k) => "$k=?", array_keys($c)));
-    $status = $p['status'] === 'approved' ? ", status='pending'" : '';
+    $status = $p['status'] !== 'pending' ? ", status='pending'" : ''; // a profile that was not approved comes back for review once it is changed
     db()->prepare("UPDATE matrimony_profiles SET $set$status WHERE id=?")->execute(array_merge(array_values($c), [$p['id']]));
-    admin_notify('update', $status ? 'Matrimony profile changed — needs re-approval' : 'Matrimony profile updated', $p['full_name'] . ' (' . $p['profile_code'] . ') updated the matrimony profile.', 'matrimony/profiles.php?' . ($status ? 'status=pending&' : '') . 'q=' . urlencode($p['profile_code']), $cid, 'matrimony_profiles', (int)$p['id'], 1800);
+    admin_notify('update', $status ? 'Matrimony profile changed — needs approval' : 'Matrimony profile updated', $p['full_name'] . ' (' . $p['profile_code'] . ') updated the matrimony profile.', 'matrimony/profiles.php?' . ($status ? 'status=pending&' : '') . 'q=' . urlencode($p['profile_code']), $cid, 'matrimony_profiles', (int)$p['id'], 1800);
     if (!empty($in['partner_age_min']) || !empty($in['partner_education']) || !empty($in['partner_location']) || !empty($in['other_preferences'])) pl_save_prefs($uid, $cid, $in);
-    return ['id' => (int)$p['id'], 'message' => $status ? 'Profile updated and sent for re-approval.' : 'Profile updated.'];
+    return ['id' => (int)$p['id'], 'message' => $status ? 'Profile updated and sent for approval.' : 'Profile updated.'];
 }
 
 function pl_prefs(int $profileId): array {
@@ -436,7 +435,6 @@ function pl_send_interest(int $uid, int $cid, int $receiverId, string $message =
     if (!pl_mat_privacy($toRow)['receiveInterests']) return ['error' => $to['full_name'] . ' is not accepting new interests right now.'];
     if (scalar('SELECT COUNT(*) FROM matrimony_interests WHERE sender_id=? AND receiver_id=?', [$me['id'], $to['id']])) return ['error' => 'Interest already sent.'];
     db()->prepare("INSERT INTO matrimony_interests (community_id,sender_id,receiver_id,status,message) VALUES (?,?,?, 'sent', ?)")->execute([$cid, $me['id'], $to['id'], mb_substr(trim($message), 0, 1000)]);
-    notify($cid, 'New interest received', $me['full_name'] . ' has shown interest in your profile.', 'general', 'profile:' . $to['id']);
     return ['message' => 'Interest sent.'];
 }
 
@@ -446,7 +444,6 @@ function pl_respond_interest(int $uid, int $cid, int $interestId, string $decisi
     $i = rows('SELECT * FROM matrimony_interests WHERE id=? AND receiver_id=? AND community_id=?', [$interestId, $me['id'], $cid])[0] ?? null;
     if (!$i) return ['error' => 'Interest not found.'];
     db()->prepare('UPDATE matrimony_interests SET status=? WHERE id=?')->execute([$decision, $interestId]);
-    notify($cid, 'Interest ' . $decision, $me['full_name'] . ' has ' . ($decision === 'accepted' ? 'accepted' : 'declined') . ' your interest.', 'general', 'profile:' . $i['sender_id']);
     return ['message' => 'Interest ' . $decision . '.'];
 }
 
@@ -523,11 +520,13 @@ function pl_save_mat_privacy(int $uid, int $cid, array $in): array {
     $priv = ['profileVisibility' => $vis, 'photoPrivacy' => $photo];
     foreach (['receiveInterests' => 'receive_interests', 'allowContactRequests' => 'allow_contact_requests', 'profileRecommendations' => 'profile_recommendations',
         'notifyInterests' => 'notify_interests', 'notifyContacts' => 'notify_contacts', 'notifyPackages' => 'notify_packages', 'notifyProfile' => 'notify_profile'] as $k => $f) $priv[$k] = !empty($in[$f]);
-    $d = pl_details($p); $d['privacy'] = $priv;
-    if (!empty($in['email_form'])) { // Email notification settings, saved with the privacy form
-        $d['email_prefs'] = ['all' => !empty($in['email_all'])];
-        foreach (PL_MAT_EMAIL_EVENTS as $k => $_) $d['email_prefs'][$k] = !empty($in['email_' . $k]);
+    $d = pl_details($p);
+    foreach (['email' => 'email_prefs', 'site' => 'site_prefs'] as $ch => $key) if (!empty($in[$ch . '_form'])) { // email / website notification settings, saved with the privacy form
+        $d[$key] = ['all' => !empty($in[$ch . '_all'])];
+        foreach (PL_MAT_EMAIL_EVENTS as $k => $_) $d[$key][$k] = !empty($in[$ch . '_' . $k]);
     }
+    if (!empty($in['site_form'])) $priv = array_merge($priv, ['notifyInterests' => true, 'notifyContacts' => true, 'notifyPackages' => true, 'notifyProfile' => true]); // phone alerts follow the website column
+    $d['privacy'] = $priv;
     db()->prepare('UPDATE matrimony_profiles SET details=?, is_active=? WHERE id=?')->execute([json_encode($d, JSON_UNESCAPED_UNICODE), $vis === 'visible' ? 1 : 0, $p['id']]);
     return ['message' => 'Privacy settings saved.' . ($vis === 'visible' ? '' : ' Your profile is now hidden from other members.'), 'privacy' => $priv];
 }
@@ -665,7 +664,8 @@ require_once __DIR__ . '/master_data.php';
 require_once __DIR__ . '/filters.php'; // Advanced filters shared by every search
 require_once __DIR__ . '/places.php'; // State > District > Mandal > Village behind every location filter
 require_once __DIR__ . '/mailer.php'; // branded email layout and sender
-require_once __DIR__ . '/mat_email.php'; // Automatic matrimony emails + delivery log
+require_once __DIR__ . '/mat_email.php'; // Matrimony emails: settings, queue, template and log
+require_once __DIR__ . '/mat_alerts.php'; // Matrimony alerts: every event to the bell and by email
 require_once __DIR__ . '/integrations.php';
 require_once __DIR__ . '/admin_access.php';
 require_once __DIR__ . '/site_control.php';
@@ -675,4 +675,5 @@ require_once __DIR__ . '/near_me.php'; // Near Me: kinds of places, other places
 require_once __DIR__ . '/migrations.php';
 require_once __DIR__ . '/community_icons.php';
 require_once __DIR__ . '/login_otp.php'; // OTP login by email / mobile
+pl_mat_tick(); // waiting emails and daily reminders, after the page is delivered
 pl_site_gate(); // maintenance mode and switched-off modules (website pages)

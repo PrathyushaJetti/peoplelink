@@ -14,12 +14,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 ->execute([$n, (int)$_POST['age'], trim($_POST['education']), trim($_POST['profession']), trim($_POST['city']), $id]); flash('Profile details saved'); }
         } elseif (in_array($act, ['approve', 'reject', 'activate', 'deactivate'], true)) {
             $set = ['approve' => "status='approved'", 'reject' => "status='rejected'", 'activate' => 'is_active=1', 'deactivate' => 'is_active=0'][$act];
-            db()->prepare("UPDATE matrimony_profiles SET $set WHERE id=?")->execute([$id]);
-            if ($act === 'approve' || $act === 'reject') {
-                $nm = rows('SELECT full_name FROM matrimony_profiles WHERE id=?', [$id])[0]['full_name'];
-                notify($cid, $act === 'approve' ? 'Profile approved' : 'Profile needs changes', $nm . ($act === 'approve' ? ' — your matrimony profile is now live.' : ' — your matrimony profile was not approved. Please update and resubmit.'), 'approval', 'profile:' . $id);
-            }
-            if ($act === 'approve') pl_mat_email_approved($id); // Email the member + matching / new-profile emails to the community
+            $q = db()->prepare("UPDATE matrimony_profiles SET $set WHERE id=?"); $q->execute([$id]);
+            if ($q->rowCount() && in_array($act, ['approve', 'reject'], true)) pl_mat_reviewed($id); // tells the member, and the community about a new profile
             flash('Profile ' . ['approve'=>'approved','reject'=>'rejected','activate'=>'activated','deactivate'=>'deactivated'][$act]);
         }
     }

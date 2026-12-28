@@ -3,7 +3,7 @@
    (pl_ensure_schema runs again whenever PL_MIGRATIONS_VERSION changes). Every step is safe to run twice. */
 if (realpath($_SERVER['SCRIPT_FILENAME'] ?? '') === __FILE__) { http_response_code(404); exit; }
 
-const PL_MIGRATIONS_VERSION = 14;
+const PL_MIGRATIONS_VERSION = 15;
 // sign-up: surname and district are saved with the account
 pl_need_column('users', 'surname', 'VARCHAR(80) NULL');
 pl_need_column('users', 'district', 'VARCHAR(80) NULL');
@@ -27,7 +27,7 @@ function pl_run_migrations(): void {
     if (!scalar("SELECT GET_LOCK('pl_migrations', 90)")) return; // two visitors at once: the second one waits
     $done = (string)(rows("SELECT v FROM settings WHERE k='migrations_done'")[0]['v'] ?? '');
     $done = $done === '' ? [] : explode(',', $done);
-    foreach (['2026_11_communities' => 'pl_migrate_2026_11_communities', '2026_12_job_codes' => 'pl_migrate_2026_12_job_codes', '2026_12_master_prefill' => 'pl_migrate_2026_12_master_prefill', '2026_12_filter_lists' => 'pl_migrate_2026_12_filter_lists', '2026_12_reports' => 'pl_migrate_2026_12_reports', '2026_12_report_reasons' => 'pl_master_start_values', '2026_12_community_content' => 'pl_migrate_2026_12_community_content', '2026_12_leaders_live' => 'pl_migrate_2026_12_leaders_live', '2026_12_email_optional' => 'pl_migrate_2026_12_email_optional', '2026_12_ads_events' => 'pl_migrate_2026_12_ads_events', '2026_12_publish_notices' => 'pl_migrate_2026_12_publish_notices', '2026_12_places' => 'pl_migrate_2026_12_places', '2026_12_near_kinds' => 'pl_migrate_2026_12_near_kinds'] as $key => $fn) {
+    foreach (['2026_11_communities' => 'pl_migrate_2026_11_communities', '2026_12_job_codes' => 'pl_migrate_2026_12_job_codes', '2026_12_master_prefill' => 'pl_migrate_2026_12_master_prefill', '2026_12_filter_lists' => 'pl_migrate_2026_12_filter_lists', '2026_12_reports' => 'pl_migrate_2026_12_reports', '2026_12_report_reasons' => 'pl_master_start_values', '2026_12_community_content' => 'pl_migrate_2026_12_community_content', '2026_12_leaders_live' => 'pl_migrate_2026_12_leaders_live', '2026_12_email_optional' => 'pl_migrate_2026_12_email_optional', '2026_12_ads_events' => 'pl_migrate_2026_12_ads_events', '2026_12_publish_notices' => 'pl_migrate_2026_12_publish_notices', '2026_12_places' => 'pl_migrate_2026_12_places', '2026_12_near_kinds' => 'pl_migrate_2026_12_near_kinds', '2026_12_mat_alerts' => 'pl_migrate_2026_12_mat_alerts'] as $key => $fn) {
         if (in_array($key, $done, true)) continue;
         try { $fn(); $done[] = $key; }
         catch (Throwable $e) { error_log('PL migration ' . $key . ': ' . $e->getMessage()); continue; }
@@ -141,6 +141,12 @@ function pl_migrate_2026_12_near_kinds(): void {
         if ($c && !$c['for_type'] && !scalar('SELECT COUNT(*) FROM directory_profiles WHERE category_id=? AND profile_type=?', [$c['id'], $other]))
             db()->prepare('UPDATE categories SET for_type=? WHERE id=?')->execute([$for, $c['id']]);
     }
+}
+
+/* Matrimony alerts: one notification per event, and profiles that are already live are not announced again */
+function pl_migrate_2026_12_mat_alerts(): void {
+    if (!rows("SHOW INDEX FROM user_notifications WHERE Key_name='uq_dedupe'")) db()->exec('ALTER TABLE user_notifications ADD UNIQUE KEY uq_dedupe (dedupe_key)');
+    db()->exec("UPDATE matrimony_profiles SET announced_at=NOW() WHERE announced_at IS NULL AND (status='approved' OR EXISTS (SELECT 1 FROM mat_email_log l WHERE l.profile_id=matrimony_profiles.id AND l.dedupe_key LIKE CONCAT('p', matrimony_profiles.id, ':approved:%')))");
 }
 
 /* "New ..." notifications go out from now on: whatever is already published, or was once approved, is marked as sent */

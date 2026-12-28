@@ -13,6 +13,24 @@ if (isset($_GET['open'])) {
     $to = $n ? pl_notif_link($n) : null;
     header('Location: ' . ($to ?: 'notifications.php')); exit;
 }
+/* small answers for the bell in the header (first/_bell_panel.php) */
+if (isset($_GET['count'])) {
+    header('X-PL-Panel: 1'); header('Content-Type: application/json'); header('Cache-Control: no-store');
+    exit(json_encode(['unread' => pl_notif_unread($acUid)]));
+}
+if (isset($_GET['panel'])) {
+    if ($_SERVER['REQUEST_METHOD'] === 'POST' && hash_equals((string)($_SESSION['csrf'] ?? ''), (string)($_POST['csrf'] ?? ''))) pl_notif_mark_read($acUid);
+    header('X-PL-Panel: 1'); header('Cache-Control: no-store');
+    $n = pl_notif_unread($acUid); $items = pl_notif_list($acUid, '', 1, 8)['items']; ?>
+<div class="pl-bp-top" data-unread="<?= $n ?>"><strong>Notifications<?= $n ? ' (' . ($n > 99 ? '99+' : $n) . ' new)' : '' ?></strong><?php if ($n): ?><button type="button" data-read-all="<?= ac_e(csrf_token()) ?>">Mark all as read</button><?php endif; ?></div>
+<div class="pl-bp-list">
+<?php foreach ($items as $i): ?>
+  <a class="pl-bp-item<?= $i['is_read_now'] ? '' : ' new' ?>" href="/peoplelink/first/profile/notifications.php?open=<?= (int)$i['id'] ?>"><i class="bi <?= ac_e($i['icon']) ?>" aria-hidden="true"></i><span><b><?= ac_e($i['title']) ?></b><?php if (trim((string)$i['message']) !== ''): ?><em><?= ac_e($i['message']) ?></em><?php endif; ?><small><?= ac_e(pl_notif_ago($i['created_at'])) ?></small></span></a>
+<?php endforeach; if (!$items): ?><div class="pl-bp-empty">You have no notifications yet.<br>Approvals, interests and community news will show here.</div><?php endif; ?>
+</div>
+<div class="pl-bp-foot"><a href="/peoplelink/first/profile/notifications.php">See all notifications</a><a href="<?= $acMat ? '/peoplelink/module-4/Frontend/pages/privacy.php#email' : '/peoplelink/first/profile/account-settings.php#notifications' ?>"><?= $acMat ? 'Matrimony settings' : 'Settings' ?></a></div>
+<?php exit;
+}
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && hash_equals((string)($_SESSION['csrf'] ?? ''), (string)($_POST['csrf'] ?? ''))) {
     if (($_POST['op'] ?? '') === 'all') { pl_notif_mark_read($acUid); $_SESSION['nf_flash'] = 'All notifications marked as read.'; }
     elseif (($id = (int)($_POST['id'] ?? 0))) pl_notif_mark_read($acUid, $id);

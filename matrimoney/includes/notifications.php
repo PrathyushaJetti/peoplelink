@@ -85,6 +85,21 @@ function pl_notif_mark_read(int $uid, ?int $id = null): void {
     db()->prepare("INSERT IGNORE INTO notification_reads (notification_id, user_id) SELECT n.id, ? FROM user_notifications n WHERE n.user_id IS NULL AND $w")->execute(array_merge([$uid], $a));
 }
 
+/* matrimony events: [setting it belongs to (PL_MAT_EMAIL_EVENTS), page it opens ("=" at the end takes the profile id), icon] */
+const PL_MAT_NOTICE = [
+    'matrimony_profile_received' => ['profile', 'my-profile.php', 'bi-hourglass-split'], 'matrimony_profile_approved' => ['profile', 'search.php', 'bi-patch-check-fill'],
+    'matrimony_profile_rejected' => ['profile', 'my-profile.php', 'bi-exclamation-circle-fill'], 'matrimony_photo_approved' => ['profile', 'photos.php', 'bi-image-fill'],
+    'matrimony_photo_rejected' => ['profile', 'photos.php', 'bi-image'], 'matrimony_warning' => ['profile', 'my-profile.php', 'bi-shield-exclamation'],
+    'matrimony_new_profile' => ['new_profiles', 'profile.php?id=', 'bi-person-plus-fill'], 'matrimony_new_match' => ['matches', 'profile.php?id=', 'bi-stars'],
+    'matrimony_mutual_match' => ['mutual', 'profile.php?id=', 'bi-hearts'], 'matrimony_new_interest' => ['interests', 'interests.php', 'bi-heart-fill'],
+    'matrimony_interest_accepted' => ['interest_replies', 'profile.php?id=', 'bi-heart-fill'], 'matrimony_interest_declined' => ['interest_replies', 'interests.php', 'bi-heart'],
+    'matrimony_contact_request' => ['messages', 'contacts.php#received', 'bi-chat-dots-fill'], 'matrimony_contact_approved' => ['messages', 'contacts.php#sent', 'bi-telephone-fill'],
+    'matrimony_contact_declined' => ['messages', 'contacts.php#sent', 'bi-chat-dots'], 'matrimony_profile_viewed' => ['views', 'visitors.php', 'bi-eye-fill'],
+    'matrimony_package_active' => ['membership', 'packages.php', 'bi-gem'], 'matrimony_package_ending' => ['membership', 'packages.php', 'bi-hourglass-split'],
+    'matrimony_package_ended' => ['membership', 'packages.php', 'bi-hourglass-bottom'], 'matrimony_new_package' => ['offers', 'packages.php', 'bi-gem'],
+    'matrimony_team_message' => ['team', 'notifications.php', 'bi-megaphone-fill'],
+];
+
 /* where a notification should take the member on the website (null = no page) */
 function pl_notif_link(array $n): ?string {
     $base = '/peoplelink/first/'; $ent = (string)($n['entity'] ?? ''); $type = (string)($n['type'] ?? ''); $title = (string)($n['title'] ?? '');
@@ -93,7 +108,11 @@ function pl_notif_link(array $n): ?string {
         'directory_profiles' => 'bussiness/professional-business-profile-details.php?id=', 'support_requests' => 'community/support-request-details.php?id=',
         'leaders' => (stripos($title, 'New global leader') === 0 ? 'global-leadership.php' : 'community-leadership.php') . '?id='][$ent] ?? null;
     if (empty($n['user_id']) && $page && !empty($n['entity_id'])) return $base . $page . (int)$n['entity_id'];
-    if ($type === 'matrimony') return '/peoplelink/module-4/Frontend/pages/notifications.php';
+    if ($type === 'matrimony') {
+        $to = PL_MAT_NOTICE[$ent][1] ?? 'notifications.php';
+        if (str_ends_with($to, '=')) $to = !empty($n['entity_id']) ? $to . (int)$n['entity_id'] : 'notifications.php';
+        return '/peoplelink/module-4/Frontend/pages/' . $to;
+    }
     if ($type === 'family_tree') return $base . 'family-tree/family-tree-enquiry.php#track';
     if ($ent === 'families' && stripos($title, 'tree') !== false) return $base . 'family-tree/family-tree.php';
     if (in_array($ent, ['families', 'family_members'], true)) return $base . 'm-f-registration/family-profile.php';
@@ -117,6 +136,7 @@ function pl_notif_link(array $n): ?string {
 function pl_notif_icon(array $n): string {
     $t = (string)($n['type'] ?? '');
     if ($n['user_id'] === null && empty($n['entity'])) return 'bi-megaphone-fill';
+    if ($t === 'matrimony' && isset(PL_MAT_NOTICE[$n['entity'] ?? ''])) return PL_MAT_NOTICE[$n['entity']][2];
     return ['new_event' => 'bi-calendar-event-fill', 'new_ad' => 'bi-badge-ad-fill', 'new_job' => 'bi-briefcase-fill', 'new_listing' => 'bi-shop', 'new_directory' => 'bi-person-vcard-fill', 'new_support' => 'bi-life-preserver', 'new_leader' => 'bi-award-fill',
         'matrimony' => 'bi-heart-fill', 'family_tree' => 'bi-diagram-3-fill', 'approval' => 'bi-patch-check-fill', 'payment' => 'bi-credit-card-fill',
         'account' => 'bi-person-fill-gear', 'support' => 'bi-life-preserver', 'event' => 'bi-calendar-event-fill', 'ad_expiry' => 'bi-hourglass-split', 'job_closing' => 'bi-briefcase-fill',

@@ -30,3 +30,7 @@ pl_action('matrimony_notifications', function ($x) {
     return $r;
 }, false, false);
 pl_action('matrimony_notification_read', fn($x) => mat_notification_read($x['uid'], (string)($_POST['id'] ?? ''), !empty($_POST['all'])));
+
+/* ON / OFF for each kind, website and email. Save sends only what changes: website, email, website_<kind>, email_<kind> = 1 or 0 */
+pl_action('matrimony_notification_settings', fn($x) => ($p = pl_my_profile($x['uid'], $x['cid'] ?: null)) ? ['settings' => pl_mat_alert_settings($p)] : mat_err('Create your matrimony profile first.', 'PROFILE_REQUIRED'), false, false);
+pl_action('matrimony_notification_settings_save', fn($x) => ($p = pl_my_profile($x['uid'], $x['cid'] ?: null)) ? ['message' => 'Notification settings saved.', 'settings' => pl_mat_alert_settings_save((int)$p['id'], $_POST)] : mat_err('Create your matrimony profile first.', 'PROFILE_REQUIRED'));

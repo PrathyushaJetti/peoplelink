@@ -25,9 +25,10 @@ elseif (!$me) $__menu['me'] = ['profile-form.php?first=1', 'fa-user-plus', 'Crea
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
 <link rel="stylesheet" href="<?= $F ?>header.css?v=8">
 <link rel="stylesheet" href="<?= $F ?>footer.css">
-<link rel="stylesheet" href="../css/matrimony.css?v=29">
+<link rel="stylesheet" href="../css/matrimony.css?v=30">
 <script>
 window.MAT = <?= json_encode([
     'api' => DASHBOARD_URL . 'api.php',
