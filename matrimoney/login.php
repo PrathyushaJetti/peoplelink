@@ -105,7 +105,7 @@ $pageTitle = 'Login'; include __DIR__ . '/includes/auth_top.php'; ?>
 .lg-secure i{color:var(--green)}
 </style>
 <h2>Welcome back</h2><div class="sub">Login to your PeopleLink account.</div>
-<?php if (!empty($_GET['reset']) && !$error): ?><div class="alert success">Your password has been changed. Please login with your new password.</div><?php elseif ($next && !$error && !$codeStep): ?><div class="auth-note"><i class="fa-solid fa-circle-info"></i> Please login to continue.</div><?php endif; ?>
+<?php if (!empty($_GET['reset']) && !$error): ?><div class="alert success">Your password has been changed. Please login with your new password.</div><?php elseif ($next && !$error && !$codeStep): ?><div class="auth-note"><i class="fa-solid fa-circle-info"></i> <?= str_contains($next, 'post-event-ad.php?kind=advertisement') ? 'Please login to see the advertisement packages and post your ad.' : 'Please login to continue.' ?></div><?php endif; ?>
 <?php if ($error): ?><div class="alert error"><?= e($error) ?></div><?php endif; ?>
 
 <?php if ($codeStep): /* ---------- step 2: enter the code ---------- */ ?>

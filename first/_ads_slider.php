@@ -1,11 +1,13 @@
 <?php
 // Scrolling advertisement banner (homepage, community dashboard, Events & Ads home).
 // Every live ad takes its turn in all communities; the last slide invites businesses to advertise.
+// Package prices are for logged-in users only; visitors see what an advertisement includes.
 // The page must load matrimoney/includes/bridge.php before any output.
 if (realpath($_SERVER['SCRIPT_FILENAME'] ?? '') === __FILE__) { http_response_code(404); exit; }
 if (!function_exists('pl_ads_banner')) return;
 $asAds = pl_ads_banner(0, null);
-$asPackages = pl_ads_packages();
+$asLogged = (bool)current_user();
+$asPackages = $asLogged ? pl_ads_packages() : [];
 $asComms = (int)scalar('SELECT COUNT(*) FROM communities WHERE is_active=1');
 $asE = fn($v) => htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8');
 $asPost = '/peoplelink/first/events-ads/post-event-ad.php?kind=advertisement';
@@ -38,12 +40,25 @@ $asPost = '/peoplelink/first/events-ads/post-event-ad.php?kind=advertisement';
         <a class="as-slide as-slide--own" href="<?= $asPost ?>">
           <span class="as-own">
             <strong>Show your business in all <?= $asComms ?> communities</strong>
+            <?php if ($asLogged): ?>
             <span class="as-text">Hospitals, clinics, shops, schools and organisations: add your photos, video and contact details. Your advertisement runs here on the homepage.</span>
             <b class="as-btn">Post an advertisement</b>
+            <?php else: ?>
+            <span class="as-text">For hospitals, clinics, shops, schools, businesses and organisations of every size.</span>
+            <b class="as-btn">Post an advertisement</b>
+            <span class="as-login"><i class="fa-solid fa-lock" aria-hidden="true"></i> Login to see packages and post your ad</span>
+            <?php endif; ?>
           </span>
           <?php if ($asPackages): ?>
           <span class="as-prices">
             <?php foreach (array_slice($asPackages, 0, 4) as $p): ?><span><em>₹<?= number_format((float)$p['price']) ?></em><?= $asE($p['name']) ?></span><?php endforeach; ?>
+          </span>
+          <?php elseif (!$asLogged): ?>
+          <span class="as-prices as-gets">
+            <span><i class="fa-solid fa-people-group" aria-hidden="true"></i><em>All <?= $asComms ?> communities</em><small>Not only your own</small></span>
+            <span><i class="fa-solid fa-images" aria-hidden="true"></i><em>Photos and video</em><small>Show what you offer</small></span>
+            <span><i class="fa-solid fa-phone" aria-hidden="true"></i><em>Call and WhatsApp</em><small>Customers reach you directly</small></span>
+            <span><i class="fa-solid fa-house" aria-hidden="true"></i><em>Homepage banner</em><small>Seen by every visitor</small></span>
           </span>
           <?php endif; ?>
         </a>

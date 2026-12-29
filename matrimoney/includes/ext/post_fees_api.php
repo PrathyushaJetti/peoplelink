@@ -127,11 +127,12 @@ unset($__a, $__k);
 foreach (['ads', 'events'] as $__p) { pl_mp_alias($__p . '_post', $__p . '_create'); pl_mp_alias($__p . '_edit', $__p . '_update'); }
 unset($__p);
 
+/* prices are shown only after login */
 pl_action('ads_packages', function () {
     $ev = pl_event_fee();
     return ['fee_enabled' => pl_ads_fee_on('ad'), 'packages' => array_map('pl_ads_package_out', pl_ads_packages()),
         'event_fee_enabled' => pl_ads_fee_on('event'), 'event_fee_per_day' => $ev ? (float)$ev['price'] : 0, 'event_package_id' => $ev ? (int)$ev['id'] : null];
-}, true, false);
+}, false, false);
 pl_action_nocomm('ads_packages');
 
 /* rotating homepage ads for the app: show each one for "interval" seconds, open ads_details on tap */

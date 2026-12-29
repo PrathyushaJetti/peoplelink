@@ -3,7 +3,12 @@
 // The webhook (razorpay-webhook.php) confirms the payment too, so a closed app still gets its package.
 require_once __DIR__ . '/../payments.php';
 
-pl_action('payment_packages', fn($x) => ['packages' => pl_packages_for($x['cid'], isset(PL_PACKAGE_MODULES[$_GET['module'] ?? '']) ? $_GET['module'] : null)], true, false);
+pl_action('payment_packages', function ($x) {
+    $m = isset(PL_PACKAGE_MODULES[$_GET['module'] ?? '']) ? $_GET['module'] : null;
+    $hide = $x['uid'] ? [] : ['ads', 'events']; // these prices are shown only after login
+    if (in_array($m, $hide, true)) return ['error' => 'Please login to continue.', 'login' => true, '_code' => 401];
+    return ['packages' => array_values(array_filter(pl_packages_for($x['cid'], $m), fn($p) => !in_array($p['module'], $hide, true)))];
+}, true, false);
 pl_action('payment_create_order', fn($x) => pl_txn_create($x['user'], $x['cid'], (int)($_POST['package_id'] ?? 0),
     ($_POST['ref_entity'] ?? '') !== '' ? (string)$_POST['ref_entity'] : null, ($_POST['ref_id'] ?? '') !== '' ? (int)$_POST['ref_id'] : null));
 pl_action('payment_verify', fn($x) => pl_txn_verify($x['uid'], (string)($_POST['razorpay_order_id'] ?? ''), (string)($_POST['razorpay_payment_id'] ?? ''), (string)($_POST['razorpay_signature'] ?? '')));
