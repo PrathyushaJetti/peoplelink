@@ -47,12 +47,12 @@ function web_require_login(): void {
     exit;
 }
 
-/* Every service needs a login. Open to visitors: browsing the marketplace (seller details after login), events and advertisements. */
+/* Every service needs a login. Open to visitors: browsing the marketplace (seller details after login), events, advertisements and leaders. */
 function web_guard_services(): void {
     $p = (string)parse_url($_SERVER['SCRIPT_NAME'] ?? '', PHP_URL_PATH);
     if (preg_match('#/first/events-ads/(event-ad-details|events-ads-home|events-ads-listings|global-advertisements)\.php$#', $p)) return;
     if (preg_match('#/first/(job|events-ads|community|near-me|bussiness|family-tree|m-f-registration)/#', $p)
-        || preg_match('#/first/(professional-and-business-directory|community-leadership|global-leadership)\.php$#', $p)) web_require_login();
+        || preg_match('#/first/professional-and-business-directory\.php$#', $p)) web_require_login();
 }
 web_guard_services();
 

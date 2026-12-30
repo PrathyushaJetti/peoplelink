@@ -396,12 +396,14 @@ $GLOBALS['PL_ENTITIES'] = [
     ],
     'community_leader' => [
         'table' => 'leaders', 'module' => 'leadership', 'label' => 'Leader', 'plural' => 'Community Leaders', 'icon' => 'fa-user-tie',
+        'public' => true,
         'scope' => 'community', 'fixed' => ['leader_scope' => 'community'], 'ordered' => true, 'api' => 'leaders', 'approval' => true, 'user_post' => true, 'reject_reason' => true, 'contact_rule' => ['show_contact', 1],
         'title' => 'name', 'sub' => 'leadership_role', 'thumb' => 'photo', 'list' => ['designation', 'city', 'term_period'],
         'search' => ['name', 'leadership_role', 'designation', 'organisation', 'region', 'city'], 'fields' => $__leaderFields,
     ],
     'global_leader' => [
         'table' => 'leaders', 'module' => 'global_leadership', 'label' => 'Global Leader', 'plural' => 'Global Leaders', 'icon' => 'fa-globe',
+        'public' => true,
         'scope' => 'global', 'fixed' => ['leader_scope' => 'global'], 'ordered' => true, 'api' => 'global_leaders', 'contact_rule' => ['show_contact', 1],
         'title' => 'name', 'sub' => 'leadership_role', 'thumb' => 'photo', 'list' => ['designation', 'region'],
         'search' => ['name', 'leadership_role', 'designation', 'organisation', 'region', 'country'],

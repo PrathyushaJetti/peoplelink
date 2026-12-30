@@ -5,21 +5,25 @@ require_once __DIR__ . '/_web.php';
 require_once __DIR__ . '/_filters.php';
 $ldGlobal = !empty($ldGlobal);
 $ldE = pl_entity($ldGlobal ? 'global_leader' : 'community_leader');
-if (!$ldGlobal) { web_require_login(); web_require_community(); }
+if (!$ldGlobal && $webUser && $webUser['role'] !== 'admin') web_require_community();
+// visitors see every community, or the one they came from (?c=)
+$ldCid = $webCid && ($webUser || !empty($_GET['c'])) ? $webCid : $webViewCid;
+$ldName = $ldCid > 0 ? ($webComm['name'] ?? '') : '';
+$ldKeep = $ldCid > 0 && !$webUser ? ['q', 'c'] : ['q'];
 // older links: ?level=State, ?role=..., ?position=...
 foreach (['level' => 'leader_level', 'role' => 'leadership_role', 'position' => 'position_type'] as $old => $new) { if (!isset($_GET[$new]) && !empty($_GET[$old])) $_GET[$new] = $_GET[$old]; unset($_GET[$old]); }
 $ldQ = is_scalar($_GET['q'] ?? null) ? trim((string)$_GET['q']) : '';
 $ldGroups = [
-    ['title' => 'Leader', 'icon' => 'fa-user-tie', 'fields' => array_merge(['name'], $ldGlobal ? ['position_type', 'community'] : [], ['leader_level', 'leadership_role', 'designation', 'company' => ['Organisation', 'text', 'company', 'Any organisation'], 'with_photo'])],
+    ['title' => 'Leader', 'icon' => 'fa-user-tie', 'fields' => array_merge(['name'], $ldGlobal ? ['position_type'] : ($ldCid > 0 ? [] : ['community']), ['leader_level', 'leadership_role', 'designation', 'company' => ['Organisation', 'text', 'company', 'Any organisation'], 'with_photo'])],
     ['title' => 'Location', 'icon' => 'fa-location-dot', 'fields' => ['country', 'state', 'district', 'mandal', 'village', 'city', 'region']],
     ['title' => 'Added', 'icon' => 'fa-calendar-days', 'fields' => ['registered' => ['Added between', 'date']]],
 ];
 $ldPage = max(1, (int)($_GET['page'] ?? 1));
-$ldRes = pl_ent_list($ldE, $webCid, $_GET, $webUid, $ldPage, 24);
+$ldRes = pl_ent_list($ldE, $ldCid, $_GET, $webUid, $ldPage, 24);
 plf_count_reply((int)$ldRes['total']);
 $ldFiltered = $ldQ !== '' || plf_count($ldGroups, $_GET) > 0;
 // Founder / Chairman / President highlighted at the top of Global Leadership
-$ldTop = $ldGlobal && !$ldFiltered ? pl_ent_list($ldE, $webCid, [], $webUid, 1, 50, "t.position_type IN ('Founder','Co-Founder','Chairman','President')", [])['items'] : [];
+$ldTop = $ldGlobal && !$ldFiltered ? pl_ent_list($ldE, $ldCid, [], $webUid, 1, 50, "t.position_type IN ('Founder','Co-Founder','Chairman','President')", [])['items'] : [];
 usort($ldTop, fn($a, $b) => array_search($a['position_type'], ['Founder', 'Co-Founder', 'Chairman', 'President']) <=> array_search($b['position_type'], ['Founder', 'Co-Founder', 'Chairman', 'President']));
 $ldOne = null;
 if (!empty($_GET['id'])) {
@@ -60,7 +64,7 @@ include('header.php'); ?>
 
                     <h1>
                         Meet The People
-                        <span><?= $ldGlobal ? 'Serving Every Community' : 'Serving ' . h($webComm['name'] ?? 'Our Community') ?></span>
+                        <span><?= $ldGlobal ? 'Serving Every Community' : 'Serving ' . h($ldName ?: 'Every Community') ?></span>
                     </h1>
 
                     <p>
@@ -100,7 +104,7 @@ include('header.php'); ?>
 
                         <span>
                             <i class="bi bi-geo-alt-fill"></i>
-                            Community Specific
+                            <?= $ldCid > 0 && !$ldGlobal ? h($ldName) : 'All Communities' ?>
                         </span>
 
                     </div>
@@ -186,7 +190,7 @@ include('header.php'); ?>
                 <div>
 
                     <p>
-                        <?= $ldGlobal ? 'These leaders represent PeopleLink across all communities.' : 'Leadership information displayed here is specific to the ' . h($webComm['name'] ?? 'selected') . ' community.' ?> Discover representatives,
+                        <?= $ldGlobal ? 'These leaders represent PeopleLink across all communities.' : ($ldName ? 'These leaders serve the ' . h($ldName) . ' community.' : 'These leaders serve their own communities across India.') ?> Discover representatives,
                         committee members and contributors working across
                         different regions.
                     </p>
@@ -215,6 +219,7 @@ include('header.php'); ?>
                     <h2 style="margin:8px 0 4px"><?= h($ldOne['name']) ?></h2>
                     <strong class="pl-role"><?= h($ldOne['leadership_role']) ?></strong>
                     <div class="pl-profile-meta" style="margin:10px 0">
+                        <?php if (!empty($ldOne['community_name'])): ?><span><i class="bi bi-people-fill"></i> <?= h($ldOne['community_name']) ?></span><?php endif; ?>
                         <?php if (!empty($ldOne['term_period'])): ?><span><i class="bi bi-calendar3"></i> <?= h($ldOne['term_period']) ?></span><?php endif; ?>
                         <?php if (!empty($ldOne['position_type'])): ?><span><i class="bi bi-award-fill"></i> <?= h($ldOne['position_type']) ?></span><?php endif; ?>
                         <?php $loc = trim(implode(', ', array_filter([$ldOne['city'] ?? '', $ldOne['region'] ?? '', $ldOne['country'] ?? ''])), ', '); if ($loc !== ''): ?><span><i class="bi bi-geo-alt-fill"></i> <?= h($loc) ?></span><?php endif; ?>
@@ -288,10 +293,10 @@ include('header.php'); ?>
 
             <?php if ($ldPanel = $ldFiltered || $ldRes['total']): ?>
             <div class="plf-layout">
-            <?= plf_panel($ldGroups, ['action' => $ldAction, 'total' => (int)$ldRes['total'], 'noun' => 'leaders', 'keep' => ['q'], 'title' => 'Filter Leaders']) ?>
+            <?= plf_panel($ldGroups, ['action' => $ldAction, 'total' => (int)$ldRes['total'], 'noun' => 'leaders', 'keep' => $ldKeep, 'title' => 'Filter Leaders']) ?>
             <div class="plf-results">
             <div class="plf-only-small"><?= plf_toggle($ldGroups) ?></div>
-            <?= plf_chips($ldGroups, $ldAction, $_GET, ['q']) ?>
+            <?= plf_chips($ldGroups, $ldAction, $_GET, $ldKeep) ?>
             <?php endif; ?>
             <div class="pl-leader-card-grid"<?= $ldPanel ? ' style="grid-template-columns:repeat(auto-fill,minmax(250px,1fr))"' : '' ?>>
                 <?php if (!$ldRes['items']): ?>
@@ -308,6 +313,7 @@ include('header.php'); ?>
                         <strong class="pl-role"><?= h($l['leadership_role']) ?></strong>
                         <?php if (!empty($l['organisation'])): ?><div style="font-size:13px;color:#475569;margin-top:4px"><i class="bi bi-building"></i> <?= h($l['organisation']) ?></div><?php endif; ?>
                         <div class="pl-profile-meta">
+                            <?php if ($ldCid < 0 && !empty($l['community_name'])): ?><span><i class="bi bi-people-fill"></i> <?= h($l['community_name']) ?></span><?php endif; ?>
                             <?php if (!empty($l['term_period'])): ?><span><i class="bi bi-calendar3"></i> <?= h($l['term_period']) ?></span><?php endif; ?>
                             <?php $loc = trim(implode(', ', array_filter([$l['city'] ?? '', $l['region'] ?? '', $l['country'] ?? ''])), ', '); if ($loc !== ''): ?><span><i class="bi bi-geo-alt-fill"></i> <?= h($loc) ?></span><?php endif; ?>
                         </div>

@@ -30,6 +30,14 @@ document.querySelectorAll('.hf').forEach(function (box) {
     if (b.dataset.hf === 'pause') { stopped = !stopped; held = false; icon(); run(); }
     else go(b.dataset.hf === 'next' ? 1 : -1);
   });
+  // marketplace: show one category
+  box.querySelectorAll('.hf-kinds button').forEach(function (b, i, all) {
+    b.addEventListener('click', function () {
+      all.forEach(function (o) { o.setAttribute('aria-pressed', o === b); });
+      rail.querySelectorAll('[data-kind]').forEach(function (c) { c.hidden = b.dataset.kind !== '' && c.dataset.kind !== b.dataset.kind; });
+      rail.scrollLeft = 0; fit();
+    });
+  });
   rail.addEventListener('mouseenter', hold(true)); rail.addEventListener('mouseleave', hold(false));
   rail.addEventListener('focusin', hold(true)); rail.addEventListener('focusout', hold(false));
   rail.addEventListener('touchstart', hold(true), { passive: true });
@@ -37,6 +45,16 @@ document.querySelectorAll('.hf').forEach(function (box) {
   document.addEventListener('visibilitychange', run);
   window.addEventListener('resize', fit); window.addEventListener('load', fit);
   new IntersectionObserver(function (s) { seen = s[0].isIntersecting; run(); }, { threshold: .35 }).observe(rail);
+
+  // a photo that nearly has the shape of its frame fills it; others are shown whole
+  rail.querySelectorAll('.hf-photo').forEach(function (p) {
+    function shape() {
+      var r = p.naturalWidth / p.naturalHeight / (p.clientWidth / p.clientHeight);
+      p.style.objectFit = r > .82 && r < 1.22 ? 'cover' : '';
+    }
+    if (p.complete && p.naturalWidth) shape();
+    p.addEventListener('load', shape); window.addEventListener('resize', shape);
+  });
 
   icon(); fit();
 });

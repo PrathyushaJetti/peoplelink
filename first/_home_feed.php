@@ -5,6 +5,7 @@ if (realpath($_SERVER['SCRIPT_FILENAME'] ?? '') === __FILE__) { http_response_co
 if (!function_exists('pl_home_feed')) return;
 require_once __DIR__ . '/_cards.php';
 $hf = pl_home_feed(PL_ANY_COMMUNITY, null);
+unset($hf['ads']); // shown by _ads_slider.php
 if (!array_filter($hf)) return;
 $hfE = fn($v) => htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8');
 $hfCut = fn($v, int $n) => $hfE(mb_strimwidth(trim(preg_replace('/\s+/', ' ', (string)$v)), 0, $n, '…'));
@@ -47,6 +48,56 @@ $hfInvite = function (string $title, string $text, string $btn, string $url) use
       </article>
       <?php endforeach; ?>
       <?php $hfInvite('Have a function coming up?', 'Birthdays, anniversaries, weddings, family functions and live streams.', 'Post your event', '/peoplelink/first/events-ads/post-event-ad.php'); ?>
+    </div>
+  </div>
+</section>
+<?php endif; ?>
+<?php if ($hf['listings']):
+    $hfItems = array_map('web_mp_card', $hf['listings']);
+    $hfKinds = array_count_values(array_filter(array_column($hfItems, 'category_name'))); arsort($hfKinds); ?>
+<section class="hf" aria-label="Marketplace">
+  <div class="hf-wrap">
+    <?php $hfHead('New in the marketplace', 'Property, vehicles, electronics and more from sellers in every community.', 'All listings', '/peoplelink/first/marketplace/marketplace-search-results.php'); ?>
+    <?php if (count($hfKinds) > 1): ?>
+    <div class="hf-kinds" role="group" aria-label="Show">
+      <button type="button" aria-pressed="true" data-kind="">All</button>
+      <?php foreach (array_keys($hfKinds) as $k): ?><button type="button" aria-pressed="false" data-kind="<?= $hfE($k) ?>"><?= $hfE($k) ?></button><?php endforeach; ?>
+    </div>
+    <?php endif; ?>
+    <div class="hf-rail">
+      <?php foreach ($hfItems as $m): ?>
+      <article class="hf-item" data-kind="<?= $hfE($m['category_name']) ?>">
+        <div class="hf-pic"><?php if ($m['image']): ?><?= $hfPic($m['image'], $m['title']) ?><?php else: ?><i class="fa-solid fa-store" aria-hidden="true"></i><?php endif; ?></div>
+        <div class="hf-item-text">
+          <strong><?= $hfE($m['price_text']) ?></strong>
+          <h3><a href="/peoplelink/first/marketplace/marketplace-listing-details.php?id=<?= (int)$m['id'] ?>"><?= $hfE($m['title']) ?></a></h3>
+          <span><i class="fa-solid fa-location-dot" aria-hidden="true"></i> <?= $hfE($m['location_text']) ?></span>
+        </div>
+      </article>
+      <?php endforeach; ?>
+      <?php $hfInvite('Something to sell or rent out?', 'Post it once and buyers from every community can find it.', 'Create a listing', '/peoplelink/first/marketplace/post-marketplace-listing.php'); ?>
+    </div>
+  </div>
+</section>
+<?php endif; ?>
+<?php if ($hf['leaders']): ?>
+<section class="hf hf--leaders" aria-label="Leaders">
+  <div class="hf-wrap">
+    <?php $hfHead('Leaders who serve our communities', 'Presidents, secretaries and representatives you can turn to.', 'All leaders', '/peoplelink/first/community-leadership.php'); ?>
+    <div class="hf-rail">
+      <?php foreach ($hf['leaders'] as $l): $hfAll = $l['leader_scope'] === 'global'; $hfPlace = implode(', ', array_filter([$l['city'] ?? '', $l['region'] ?? '', $hfAll ? $l['country'] ?? '' : ''])); ?>
+      <article class="hf-lead">
+        <span class="hf-face"><?php if ($l['photo']): ?><img src="<?= $hfE($l['photo']) ?>" alt="" loading="lazy"><?php else: ?><i class="fa-solid fa-user-tie" aria-hidden="true"></i><?php endif; ?></span>
+        <div>
+          <small><?= $hfE($hfAll ? 'Global leader' : $l['community_name']) ?></small>
+          <h3><a href="/peoplelink/first/<?= $hfAll ? 'global' : 'community' ?>-leadership.php?id=<?= (int)$l['id'] ?>#leader-profile"><?= $hfE($l['name']) ?></a></h3>
+          <p><?= $hfE($l['designation'] ?: $l['leadership_role']) ?></p>
+          <?php if ($l['organisation']): ?><p><?= $hfE($l['organisation']) ?></p><?php endif; ?>
+          <?php if ($hfPlace !== ''): ?><span><i class="fa-solid fa-location-dot" aria-hidden="true"></i> <?= $hfE($hfPlace) ?></span><?php endif; ?>
+        </div>
+      </article>
+      <?php endforeach; ?>
+      <?php $hfInvite('Do you lead a community group?', 'Send your photo and details. They appear here once the admin approves them.', 'Submit your profile', '/peoplelink/first/submit-leader.php'); ?>
     </div>
   </div>
 </section>
