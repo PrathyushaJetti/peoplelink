@@ -55,6 +55,7 @@ if (empty($_SESSION['uid'])) return;
     function place() {
         var r = bell.getBoundingClientRect(), w = panel.offsetWidth;
         panel.style.top = Math.round(r.bottom + 10) + 'px';
+        panel.style.maxHeight = 'min(560px, calc(100vh - ' + Math.round(r.bottom + 22) + 'px))';
         panel.style.left = Math.round(Math.max(10, Math.min(r.right - w + 20, document.documentElement.clientWidth - w - 10))) + 'px';
     }
     function close(back) {

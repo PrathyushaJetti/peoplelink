@@ -38,15 +38,34 @@ if (realpath($_SERVER['SCRIPT_FILENAME'] ?? '') === __FILE__) { http_response_co
 }
 @media (max-width: 380px) { .pl-logo { gap: 7px; } .pl-logo .pl-brand-mark { height: 40px; } .pl-brand-name { font-size: 15px; } .pl-brand-ltd { font-size: 7.5px; letter-spacing: .08em; } .pl-brand-domain { font-size: 9.5px; } }
 
-/* The header (logo, name, menu) stays fixed at the top while scrolling.
-   position:sticky keeps the header's own space in the page, so it never covers content.
-   The thin top bar scrolls away (the script below sets top = -topbar height); the logo + menu row stays. */
-.pl-header { position: sticky !important; top: 0; z-index: 9999; background: #fff; transition: box-shadow .25s ease; }
-.pl-header.pl-header-scrolled { box-shadow: 0 6px 24px rgba(9, 43, 76, .13) !important; border-bottom-color: rgba(9, 43, 76, .10); }
-/* overflow-x:hidden on both html and body turns body into a scroll box, which stops sticky working: clip instead */
-html { overflow-x: hidden !important; }
-body { overflow-x: visible !important; }
-@supports (overflow-x: clip) { html, body { overflow-x: clip !important; } }
+/* The whole header stays at the top while scrolling: the blue bar and the logo + menu row under it.
+   position:sticky keeps the header's own space in the page, so it never covers content. */
+.pl-header { position: sticky !important; top: 0 !important; z-index: 9999; background: #fff; transition: box-shadow .25s ease; }
+/* The menu row gets slimmer once the page scrolls. The margin gives that height back, so the page below does not jump. */
+.pl-header.pl-header-scrolled { margin-bottom: var(--pl-shrink, 0px); box-shadow: 0 6px 24px rgba(9, 43, 76, .13) !important; border-bottom-color: rgba(9, 43, 76, .10); }
+.pl-header.pl-header-scrolled .pl-navbar, .pl-header.pl-header-scrolled .pl-navbar > .pl-container { min-height: 72px !important; }
+@media (min-width: 951px) { .pl-header.pl-header-scrolled .pl-main-nav .pl-nav-link, .pl-header.pl-header-scrolled .pl-main-nav .pl-nav-dropdown-btn { min-height: 72px !important; } }
+/* Phones and tablets: a slim blue bar above the logo row */
+@media (max-width: 950px) {
+  .pl-header .pl-topbar { display: block !important; min-height: 30px !important; }
+  .pl-header .pl-topbar > .pl-container { min-height: 30px !important; gap: 12px; }
+  .pl-header .pl-top-left, .pl-header .pl-top-right { gap: 18px; }
+  .pl-header .pl-top-left span, .pl-header .pl-top-right a { font-size: 11px !important; white-space: nowrap; }
+  .pl-header.pl-header-scrolled .pl-navbar, .pl-header.pl-header-scrolled .pl-navbar > .pl-container { min-height: 58px !important; }
+  .pl-header .pl-main-nav .pl-nav-link, .pl-header .pl-main-nav .pl-nav-dropdown-btn { min-height: 58px !important; }
+  .pl-header.pl-header-scrolled .pl-brand-mark { height: 42px; }
+}
+@media (max-width: 640px) {
+  .pl-header .pl-top-right { display: none !important; }
+  .pl-header .pl-top-left { width: 100%; justify-content: space-between; gap: 8px; }
+}
+@media (max-width: 350px) { .pl-header .pl-top-left span { font-size: 10px !important; gap: 5px; } }
+/* Only body hides sideways overflow. With a value on html as well, body becomes its own scroll box, and the header
+   disappears whenever a menu or pop-up locks the page with body { overflow: hidden }. */
+html { overflow: visible !important; }
+body { overflow-x: hidden !important; }
+/* long menus scroll inside themselves on short screens */
+@media (min-width: 951px) { .pl-header .pl-dropdown-menu { max-height: calc(100vh - var(--pl-header-h, 112px) - 20px); overflow-y: auto; } }
 /* pop-ups must open above the fixed header */
 .pl-modal-backdrop, .mat-modal { z-index: 10050 !important; }
 </style>
@@ -55,8 +74,14 @@ body { overflow-x: visible !important; }
   var s = document.currentScript, h = (s && s.closest('.pl-header')) || document.querySelector('.pl-header');
   if (!h || h.dataset.plSticky) return; h.dataset.plSticky = '1';
   var sticky = [];
-  function barH() { var t = h.querySelector('.pl-topbar'); return t ? t.offsetHeight : 0; }
-  function stuckH() { return Math.max(0, h.offsetHeight - barH()); }
+  /* how much shorter the header is once scrolled; the same class is also set by each folder's main.js */
+  function measure() {
+    var on = h.classList.contains('pl-header-scrolled');
+    h.classList.remove('pl-header-scrolled'); var full = h.offsetHeight;
+    h.classList.add('pl-header-scrolled'); var small = h.offsetHeight;
+    h.classList.toggle('pl-header-scrolled', on);
+    h.style.setProperty('--pl-shrink', (full - small) + 'px');
+  }
   /* other sticky boxes (sidebars, filters, sub-menus) sit just below the header instead of under it */
   function findSticky() {
     sticky.forEach(function (o) { o.el.style.top = ''; });
@@ -69,13 +94,12 @@ body { overflow-x: visible !important; }
     });
   }
   function apply() {
-    var bar = barH(), sh = stuckH();
-    h.style.top = (-bar) + 'px';
+    var sh = h.offsetHeight;
     document.documentElement.style.setProperty('--pl-header-h', sh + 'px');
     document.documentElement.style.scrollPaddingTop = (sh + 12) + 'px';
     sticky.forEach(function (o) { o.el.style.top = (o.top + sh) + 'px'; });
   }
-  function all() { findSticky(); apply(); }
+  function all() { measure(); findSticky(); apply(); }
   /* shadow once the page scrolls (every header, not only the ones with id="peoplelinkHeader") */
   function onScroll() { h.classList.toggle('pl-header-scrolled', (window.pageYOffset || document.documentElement.scrollTop) > 30); }
   window.addEventListener('scroll', onScroll, { passive: true }); onScroll();
