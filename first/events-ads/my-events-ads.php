@@ -2,6 +2,7 @@
 // My Events & Advertisements (live: events_my / ads_my, registrations and enquiries received, events I registered for)
 require_once dirname(__DIR__) . '/_web.php';
 web_require_login();
+if (isset($_GET['deleted'])) { flash('Your post was deleted.'); header('Location: my-events-ads.php'); exit; }
 $myEv = web_call('events_my', ['per' => 50])['items'] ?? [];
 $myAd = web_call('ads_my', ['per' => 50])['items'] ?? [];
 $EE = pl_entity('event'); $AE = pl_entity('ad');
@@ -115,7 +116,7 @@ function plma_e($value) { return htmlspecialchars((string)$value, ENT_QUOTES, 'U
         $statusKey = $item['status_key'];
         $isEvent = $item['type'] === 'event';
       ?>
-      <article class="plma-item" data-api="<?= plma_e($item['api']) ?>" data-id="<?= (int)$item['id'] ?>" data-type="<?= plma_e($item['type']) ?>" data-status="<?= plma_e($statusKey) ?>" data-title="<?= plma_e(strtolower($item['title'])) ?>" data-category="<?= plma_e(strtolower($item['category'])) ?>" data-location="<?= plma_e(strtolower($item['location'])) ?>" data-reason="<?= plma_e($item['reason']) ?>">
+      <article class="plma-item" data-api="<?= plma_e($item['api']) ?>" data-id="<?= (int)$item['id'] ?>" data-type="<?= plma_e($item['type']) ?>" data-status="<?= plma_e($statusKey) ?>" data-title="<?= plma_e(strtolower($item['title'])) ?>" data-category="<?= plma_e(strtolower($item['category'])) ?>" data-location="<?= plma_e(strtolower($item['location'])) ?>" data-reason="<?= plma_e($item['reason']) ?>" data-delete-note="<?= plma_e(web_delete_note($isEvent, (int)$item['registrations'], $item['paid'], (bool)$item['delete_on'])) ?>">
         <div class="plma-item-image">
           <img src="<?= plma_e($item['image']) ?>" alt="<?= plma_e($item['title']) ?>" loading="lazy" onerror="this.style.display='none';this.nextElementSibling.style.display='grid'">
           <span class="plma-image-fallback" style="display:none"><i class="fa-solid <?= $isEvent ? 'fa-calendar-days' : 'fa-bullhorn' ?>"></i></span>

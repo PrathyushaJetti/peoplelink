@@ -209,6 +209,7 @@ include 'header.php';
             <?php if (!empty($item['website']) && ($edOwn || !$edLive || $edCtaUrl !== $item['website'])): ?><a href="<?php echo plDetailEscape($item['website']); ?>" target="_blank" rel="noopener noreferrer" class="pl-detail-secondary-button"><i class="fa-solid fa-arrow-up-right-from-square"></i> Visit Website</a><?php endif; ?>
           <?php endif; ?>
           <button type="button" class="pl-detail-secondary-button" id="plShareButtonSide"><i class="fa-solid fa-share-nodes"></i> Share Listing</button>
+          <?php if ($edOwn): ?><button type="button" class="pl-detail-secondary-button pl-detail-delete" id="edDeleteBtn"><i class="fa-regular fa-trash-can"></i> Delete <?php echo $isEvent ? 'Event' : 'Advertisement'; ?></button><?php endif; ?>
         </div>
       </section>
 
@@ -241,6 +242,17 @@ include 'header.php';
   </section>
 
   <div class="pl-detail-toast" id="plDetailToast" role="status" aria-live="polite"></div>
+  <?php if ($edOwn): ?>
+  <div class="plma-modal" id="edDeleteBox" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="edDeleteTitle">
+    <div class="plma-modal-shade" data-close></div>
+    <div class="plma-modal-box">
+      <header><span class="plma-modal-icon is-danger"><i class="fa-regular fa-trash-can"></i></span><button type="button" aria-label="Close" data-close><i class="fa-solid fa-xmark"></i></button></header>
+      <h2 id="edDeleteTitle">Delete “<?php echo h($item['title']); ?>”?</h2>
+      <p><?php echo h(web_delete_note($isEvent, $isEvent ? $edRegCount : 0, ($edRow['payment_status'] ?? '') === 'paid', !empty($c['past']))); ?></p>
+      <footer><button type="button" class="plma-btn plma-btn-light" data-close>Keep it</button><button type="button" class="plma-btn plma-btn-danger" id="edDeleteYes">Delete</button></footer>
+    </div>
+  </div>
+  <?php endif; ?>
   <script>
   (function () {
     document.querySelectorAll('.pg-thumbs button').forEach(function (b) {
@@ -266,6 +278,19 @@ include 'header.php';
       if (r.error) { cr.disabled = false; return PL.toast(r.error, true); }
       PL.toast(r.message); setTimeout(function () { location.reload(); }, 700);
     });
+    var del = document.getElementById('edDeleteBtn'), box = document.getElementById('edDeleteBox');
+    if (del) {
+      var show = function (on) { box.classList.toggle('open', on); box.setAttribute('aria-hidden', on ? 'false' : 'true'); document.body.style.overflow = on ? 'hidden' : ''; (on ? box.querySelector('footer [data-close]') : del).focus(); };
+      del.addEventListener('click', function () { show(true); });
+      box.addEventListener('click', function (e) { if (e.target.closest('[data-close]')) show(false); });
+      document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && box.classList.contains('open')) show(false); });
+      document.getElementById('edDeleteYes').addEventListener('click', async function () {
+        this.disabled = true;
+        var r = await PL.post(api + '_delete', { id: id });
+        if (r.error) { this.disabled = false; show(false); return PL.toast(r.error, true); }
+        location.href = 'my-events-ads.php?deleted=1';
+      });
+    }
     var rp = document.getElementById('edReportBtn');
     if (rp) rp.addEventListener('click', async function () {
       var reason = prompt('Why are you reporting this listing? (for example: misleading, spam, offensive)');

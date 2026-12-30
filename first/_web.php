@@ -94,6 +94,13 @@ function web_js_boot(): string {
 /* Context array the backend actions expect. */
 function web_ctx(): array { global $webUser, $webUid, $webCid, $webComm; return ['user' => $webUser, 'uid' => $webUid, 'cid' => $webCid, 'comm' => $webComm]; }
 
+/* What the owner reads before an event or ad is deleted. */
+function web_delete_note(bool $event, int $registered, bool $paid, bool $over = false): string {
+    return ($event ? 'The event, its photos, videos, registrations and enquiries' : 'The advertisement, its photos, videos and enquiries') . ' will be permanently deleted. This cannot be undone.'
+        . ($event && $registered && !$over ? ' ' . ($registered === 1 ? '1 registered member' : $registered . ' registered members') . ' will be told that it is cancelled.' : '')
+        . ($paid ? ' Fees already paid follow the refund policy.' : '');
+}
+
 /* A job from the backend (pl_job_out) in the field names the job page designs use. */
 function web_job_card(array $j): array {
     $loc = (string)($j['location'] ?? ''); // add city / state only when the location text does not already have them
