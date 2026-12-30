@@ -218,6 +218,7 @@ $GLOBALS['PL_ENTITIES'] = [
         // draft = saved, posting fee not paid yet (includes/ads.php)
         'statuses' => ['pending', 'approved', 'rejected', 'draft', 'expired'], 'reject_reason' => true, 'photo_mb' => 'ads_photo_mb',
         'live_where' => 'COALESCE(t.end_date, t.event_date) >= CURDATE()', // a finished event is not shown any more
+        'public' => true, // visitors can list and open it
         'api' => 'events', 'user_post' => true, 'save' => true, 'enquiry' => true, 'report' => true,
         'title' => 'title', 'sub' => 'venue', 'thumb' => 'image', 'list' => ['event_date', 'start_time', 'city', 'organizer', 'payment_status'],
         'search' => ['title', 'description', 'venue', 'city', 'organizer'], 'public_order' => 't.event_date ASC, t.start_time ASC',
@@ -240,6 +241,8 @@ $GLOBALS['PL_ENTITIES'] = [
             'registration_link' => ['Registration link', 'url'],
             'registration_details' => ['Registration details', 'textarea'],
             'live_link' => ['External live program link', 'url'],
+            'video_link' => ['Video link (YouTube)', 'url'],
+            'video_file' => ['Video file', 'video'],
             'max_registrations' => ['Maximum registrations', 'int'],
             'registration_open' => ['Members can register on PeopleLink', 'bool', ['default' => 1]],
             'registration_deadline' => ['Registration closes on', 'date'],
@@ -904,13 +907,21 @@ function pl_entity_title(array $E, array $r): string { return (string)($r[$E['ti
 
 /* ---------- public listing / output (API) ---------- */
 
+/* In place of a community id: visitors see the approved posts of every active community that uses the module. */
+const PL_ANY_COMMUNITY = -1;
+/* Whose posts a person may list: members their own community and the global ones, visitors every community. */
+function pl_view_cid(?array $user, int $cid): int { return $user && ($user['role'] !== 'admin' || $cid) ? $cid : PL_ANY_COMMUNITY; }
+
 function pl_ent_where(array $E, int $cid, array &$a, string $t = 't'): string {
     $w = [];
     foreach ($E['fixed'] as $k => $v) { $w[] = "$t.$k=?"; $a[] = $v; }
     if ($E['statuses']) { $w[] = "$t.{$E['status_col']} IN (" . implode(',', array_fill(0, count($E['public_statuses']), '?')) . ')'; array_push($a, ...$E['public_statuses']); }
     $w[] = "$t.{$E['active_col']}=1";
-    if ($E['scope'] === 'community') { $w[] = "$t.community_id=?"; $a[] = $cid; }
-    elseif ($E['scope'] === 'mixed' && empty($E['open_all'])) { $w[] = "($t.visibility_type='global' OR $t.community_id=?)"; $a[] = $cid; }
+    $in = "$t.community_id=?";
+    if ($cid === PL_ANY_COMMUNITY) $in = "$t.community_id IN (SELECT c.id FROM communities c WHERE c.is_active=1 AND NOT FIND_IN_SET(?, COALESCE(c.modules_disabled, '')))";
+    $who = $cid === PL_ANY_COMMUNITY ? $E['module'] : $cid;
+    if ($E['scope'] === 'community') { $w[] = $in; $a[] = $who; }
+    elseif ($E['scope'] === 'mixed' && empty($E['open_all'])) { $w[] = "($t.visibility_type='global' OR $in)"; $a[] = $who; }
     if ($E['expires']) $w[] = "($t.{$E['expires']} IS NULL OR $t.{$E['expires']} >= " . ($E['fields'][$E['expires']]['type'] === 'date' ? 'CURDATE()' : 'NOW()') . ')';
     foreach (['live_where', 'base_where'] as $x) if (!empty($E[$x])) $w[] = str_replace('t.', "$t.", $E[$x]);
     return implode(' AND ', $w);
@@ -959,7 +970,7 @@ function pl_ent_covers(array $E, array $ids): array {
 function pl_ent_out(array $E, array $r, ?int $viewer, bool $full = false, bool $admin = false): array {
     $own = $viewer && (int)($r['user_id'] ?? 0) === $viewer;
     $cats = pl_cat_names();
-    $showContact = $own || $admin || ($viewer && (!$E['contact_rule'] || (string)($r[$E['contact_rule'][0]] ?? '') === (string)$E['contact_rule'][1]));
+    $showContact = $own || $admin || ($viewer && (!$E['contact_rule'] || (string)($r[$E['contact_rule'][0]] ?? '') === (string)$E['contact_rule'][1])) || !empty($r['contact_public']);
     $o = ['id' => (int)$r['id']];
     foreach ($E['fields'] as $col => $f) {
         $v = $r[$col] ?? null;

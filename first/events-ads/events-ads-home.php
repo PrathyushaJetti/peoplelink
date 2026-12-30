@@ -1,7 +1,7 @@
 <?php
-// Events & Ads home (live: upcoming approved events + current advertisements for the viewer's community and global ones)
+// Events & Ads home (live: upcoming approved events + current advertisements for the viewer's community and global ones; visitors see all communities)
 require_once dirname(__DIR__) . '/_web.php';
-$ehEvents = array_map('web_event_card', pl_ent_list(pl_entity('event'), $webCid, ['sort' => 'date'], $webUid, 1, 6, 'COALESCE(t.end_date, t.event_date) >= CURDATE()', [])['items']);
+$ehEvents = array_map('web_event_card', pl_ent_list(pl_entity('event'), $webViewCid, ['sort' => 'date'], $webUid, 1, 6)['items']);
 $ehAds = array_map('web_ad_card', pl_ent_list(pl_entity('ad'), $webCid, ['sort' => 'recent'], $webUid, 1, 6)['items']);
 $ehCats = pl_categories('events');
 $ehIcons = ['community-meet' => 'fa-people-group', 'cultural' => 'fa-masks-theater', 'educational' => 'fa-graduation-cap', 'sports' => 'fa-futbol', 'business-networking' => 'fa-briefcase',

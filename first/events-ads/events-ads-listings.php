@@ -41,7 +41,7 @@ $elEventOnly = $elOn(['event_category', 'event_when', 'event_between', 'event_ti
 $elAdOnly = $elOn(['ad_category', 'advertiser', 'ad_media', 'ad_between']);
 $elEvents = $elAds = ['items' => [], 'total' => 0, 'total_pages' => 0];
 if ($elType !== 'advertisement' && !($elAdOnly && !$elEventOnly)) {
-    $elEvents = pl_ent_list(pl_entity('event'), $webCid, ['category' => $g('event_category'), 'sort' => $elSort === 'latest' ? 'recent' : 'date'] + $_GET,
+    $elEvents = pl_ent_list(pl_entity('event'), $webViewCid, ['category' => $g('event_category'), 'sort' => $elSort === 'latest' ? 'recent' : 'date'] + $_GET,
         $webUid, $elPage, $elPer);
 }
 if ($elType !== 'event' && !($elEventOnly && !$elAdOnly)) {

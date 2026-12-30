@@ -82,6 +82,7 @@ pl_mp_wrap('events_create', function ($x, $next) {
     $res = $next($x);
     $GLOBALS['PL_AN_QUIET'] = false;
     if (!empty($res['error'])) return $res;
+    db()->prepare('UPDATE events SET contact_public=1 WHERE id=?')->execute([(int)$res['id']]);
     if ($fee) return pl_ads_hold('event', $res);
     // posted without a fee: these days count as settled, days added later do not
     $r = pl_entity_row(pl_entity('event'), (int)$res['id']);
@@ -102,6 +103,7 @@ pl_mp_wrap('events_update', function ($x, $next) {
     $res = $next($x);
     $GLOBALS['PL_AN_QUIET'] = false;
     if (!empty($res['error'])) return $res;
+    db()->prepare('UPDATE events SET contact_public=1, updated_at=updated_at WHERE id=?')->execute([(int)$r['id']]);
     $now = pl_entity_row($E, (int)$r['id']); $due = pl_event_due_days($now);
     if ($due && pl_ads_fee_on('event')) return pl_ads_hold('event', $res + ['id' => (int)$r['id']]);
     if ($r['status'] !== 'draft') return $res;

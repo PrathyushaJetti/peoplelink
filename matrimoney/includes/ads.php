@@ -11,6 +11,10 @@ pl_need_column('advertisements', 'renewed_at', 'DATETIME NULL');
 pl_need_column('advertisements', 'expiry_notice', 'INT NULL');
 pl_need_column('events', 'payment_status', "VARCHAR(60) NULL DEFAULT 'not_required'");
 pl_need_column('events', 'paid_days', 'INT NULL');
+pl_need_column('events', 'video_link', 'VARCHAR(500) NULL');
+pl_need_column('events', 'video_file', 'VARCHAR(500) NULL');
+// 1 = visitors see the organiser's contact details too. Older events were posted for members only and stay that way until they are saved again.
+pl_need_column('events', 'contact_public', 'TINYINT NOT NULL DEFAULT 0');
 foreach (['advertisements', 'events'] as $__t) {
     pl_need_column($__t, 'paid_txn_id', 'INT NULL');
     pl_need_column($__t, 'rejection_reason', 'VARCHAR(500) NULL');
@@ -22,7 +26,7 @@ $GLOBALS['PL_SETTINGS']['ads_fee_enabled'] = ['Advertisements: members pay for a
 $GLOBALS['PL_SETTINGS']['event_fee_enabled'] = ['Events: members pay the posting fee for each day (Admin > Packages, module Events) before an event is published', 1, 'bool'];
 $GLOBALS['PL_SETTINGS']['ads_banner_seconds'] = ['Advertisement banner: seconds before the next ad', 5, 'int'];
 $GLOBALS['PL_SETTINGS']['ads_photo_mb'] = ['Events & Advertisements: largest photo (MB)', 15, 'int'];
-$GLOBALS['PL_SETTINGS']['ads_video_mb'] = ['Advertisements: largest video (MB)', 30, 'int'];
+$GLOBALS['PL_SETTINGS']['ads_video_mb'] = ['Events & Advertisements: largest video (MB)', 30, 'int'];
 
 $GLOBALS['PL_SETTINGS']['posts_delete_days'] = ['Events & Advertisements: days a finished post is kept before it is deleted for good, with its photos and videos (0 = no waiting)', 7, 'int'];
 

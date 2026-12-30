@@ -43,7 +43,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
     if ($v('link') !== '' && !preg_match('~^https?://~i', $v('link'))) $in['link'] = 'https://' . $v('link');
     if ($v('live_link') !== '' && !preg_match('~^https?://~i', $v('live_link'))) $in['live_link'] = 'https://' . $v('live_link');
-    if ($paAd && $v('video_link') !== '' && !pl_video_embed($v('video_link'))) $fail('Paste a YouTube video link, for example https://youtu.be/…', 'video_link');
+    if ($v('video_link') !== '' && !pl_video_embed($v('video_link'))) $fail('Paste a YouTube video link, for example https://youtu.be/…', 'video_link');
 
     // photos: new ones from the picker, old ones taken off by the member
     $drop = array_map('strval', (array)($_POST['remove_photo'] ?? []));
@@ -53,18 +53,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if ($kept + $new > $paMax) $fail("You can add up to $paMax photos.");
 
     $keys = $paAd ? ['advertiser', 'category_id', 'title', 'description', 'video_link', 'contact_phone', 'whatsapp', 'contact_email', 'link', 'address', 'contact_person', 'start_date', 'package_id']
-        : ['category_id', 'title', 'organizer', 'description', 'event_date', 'end_date', 'start_time', 'end_time', 'venue', 'city', 'live_link', 'contact_phone', 'contact_email'];
+        : ['category_id', 'title', 'organizer', 'description', 'event_date', 'end_date', 'start_time', 'end_time', 'venue', 'city', 'live_link', 'video_link', 'contact_phone', 'contact_email'];
     $map = [];
     foreach ($keys as $k) if (array_key_exists($k, $in)) $map[$k] = $v($k);
     if ($paAd) {
         $map += ['advertiser_city' => $v('city'), 'placement' => 'Home banner'];
-        if (!empty($in['remove_video'])) $map['remove_video_file'] = 1;
     } else {
         $open = !empty($in['registration_open']);
         $map += ['visibility_type' => $v('visibility_type') === 'global' ? 'global' : 'community', 'registration_open' => $open ? 1 : 0,
             'max_registrations' => $open ? $v('max_registrations') : '', 'registration_deadline' => $open ? $v('registration_deadline') : ''];
         if ($open && $v('registration_deadline') !== '' && $v('registration_deadline') > ($v('end_date') ?: $v('event_date'))) $fail('Registration must close on or before the event date.', 'registration_deadline');
     }
+    if (!empty($in['remove_video'])) $map['remove_video_file'] = 1;
     if ($paRow) $map['id'] = $paId;
 
     $files = $_FILES;
@@ -174,7 +174,7 @@ include 'header.php';
       <?php endif; ?>
 
       <fieldset>
-        <legend><?= $paAd ? 'Photos and video' : 'Photos' ?></legend>
+        <legend>Photos and video</legend>
         <p class="pa-help"><?= $paAd ? 'Posters and phone photos of any size work. The first photo is used in the homepage banner.' : 'Add the invitation card or family photos, any size. The first photo is the cover.' ?> Up to <?= $paMax ?> photos.</p>
         <div class="pa-photos" id="paPhotos">
           <?php foreach ($paPhotos as $m): ?>
@@ -182,14 +182,12 @@ include 'header.php';
           <?php endforeach; ?>
           <label class="pa-add"><i class="fa-solid fa-images"></i><b>Add photos</b><input type="file" id="paPhotoInput" accept="image/*" multiple></label>
         </div>
-        <?php if ($paAd): ?>
         <div class="pa-grid pa-gap">
           <?= $paField('video_link', 'YouTube video link', $paIn('video_link', 'text', 'https://youtu.be/…', false, 'inputmode="url"')) ?>
           <div class="pa-field"><label for="paVideo">Or upload a video <i>optional</i></label>
             <?php if (!empty($paRow['video_file'])): ?><label class="pa-check"><input type="checkbox" name="remove_video" value="1"> Remove the video uploaded earlier</label><?php endif; ?>
             <input type="file" id="paVideo" name="video_file" accept="video/mp4,video/webm,video/quicktime"><small>MP4 or WebM, up to <?= $paVideoMb ?> MB.</small></div>
         </div>
-        <?php endif; ?>
       </fieldset>
 
       <fieldset>
@@ -204,14 +202,15 @@ include 'header.php';
           <?= $paField('city', 'City', $paIn('city', 'text', 'e.g. Vijayawada', true, 'maxlength="100"'), true) ?>
           <?= $paField('address', 'Address', $paIn('address', 'text', 'Door number, street, area', false, 'maxlength="300"'), false, '', 'is-wide') ?>
           <?php else: ?>
-          <?= $paField('contact_phone', 'Mobile number', $paIn('contact_phone', 'tel', '10-digit number', true, 'maxlength="14" inputmode="tel"'), true, 'Only logged-in members can see it.') ?>
+          <?= $paField('contact_phone', 'Mobile number', $paIn('contact_phone', 'tel', '10-digit number', true, 'maxlength="14" inputmode="tel"'), true, 'Shown on the event page so guests can call you.') ?>
           <?= $paField('contact_email', 'Email', $paIn('contact_email', 'email', 'name@example.com')) ?>
           <?php $paGlobal = ($paFill['visibility_type'] ?? '') === 'global'; ?>
-          <div class="pa-field is-wide"><span class="pa-label" id="paWho">Who can see this event?</span>
+          <div class="pa-field is-wide"><span class="pa-label" id="paWho">Who is this event for?</span>
             <div class="pa-pick" role="radiogroup" aria-labelledby="paWho">
-              <label><input type="radio" name="visibility_type" value="community"<?= !$paGlobal ? ' checked' : '' ?>><span><b><?= h($webComm['name'] ?? 'My community') ?></b>Only my community</span></label>
+              <label><input type="radio" name="visibility_type" value="community"<?= !$paGlobal ? ' checked' : '' ?>><span><b><?= h($webComm['name'] ?? 'My community') ?></b>My community</span></label>
               <label><input type="radio" name="visibility_type" value="global"<?= $paGlobal ? ' checked' : '' ?>><span><b>Everyone</b>All <?= $paComms ?> communities</span></label>
             </div>
+            <small>These members are told about it. An approved event is also shown to visitors on the homepage.</small>
           </div>
           <div class="pa-field is-wide">
             <label class="pa-check"><input type="checkbox" name="registration_open" id="paReg" value="1"<?= !empty($paRow['registration_open']) ? ' checked' : '' ?>> Members can register to attend</label>

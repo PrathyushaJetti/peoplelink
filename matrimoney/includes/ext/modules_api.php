@@ -162,15 +162,19 @@ function pl_api_filters(array $E): array {
 
 function pl_api_register(string $key): void {
     $E = pl_entity($key); $p = $E['api'];
-    $list = fn($x) => pl_ent_list($E, $x['cid'], $_GET + $_POST, $x['uid'], ...pl_api_page());
+    $cid = fn($x) => !empty($E['public']) && !$x['cid'] ? pl_view_cid($x['user'], 0) : $x['cid'];
+    $list = fn($x) => pl_ent_list($E, $cid($x), $_GET + $_POST, $x['uid'], ...pl_api_page());
     pl_action("{$p}_list", $list, true, false);
     pl_action("{$p}_search", $list, true, false);
     pl_action("{$p}_filters", fn($x) => pl_api_filters($E), true, false);
     pl_action("{$p}_details", function ($x) use ($E) {
         $r = pl_api_visible($E, (int)($_REQUEST['id'] ?? 0), $x['cid'], $x['uid']);
+        // a shared event link opens for everyone; other lists stay with the member's own community
+        if (!$r && !empty($E['public']) && (!$x['uid'] || $E['key'] === 'event')) $r = pl_api_visible($E, (int)($_REQUEST['id'] ?? 0), PL_ANY_COMMUNITY, null);
         return $r ? ['item' => pl_api_details($E, $r, $x['uid'])] : ['error' => $E['label'] . ' not found.', 'code' => 'NOT_FOUND', '_code' => 404];
     }, true, false);
     if ($E['cat']) pl_action("{$p}_categories", fn($x) => ['categories' => pl_categories($E['cat'])], true, false);
+    if (!empty($E['public'])) foreach (['list', 'search', 'details', 'filters', 'categories'] as $s) pl_action_nocomm("{$p}_$s");
     if ($E['user_post']) {
         pl_action("{$p}_create", fn($x) => pl_api_create($E, $x));
         pl_action("{$p}_update", fn($x) => pl_api_update($E, $x, pl_api_own($E, (int)($_POST['id'] ?? 0), $x['uid'])));
@@ -377,12 +381,13 @@ pl_action('nearme_config', fn($x) => ['enabled' => (bool)pl_setting('near_me_ena
 
 /* ---------- Events & Ads extras ---------- */
 
-pl_action('events_upcoming', fn($x) => pl_ent_list(pl_entity('event'), $x['cid'], ($_GET + $_POST) + ['sort' => 'date'], $x['uid'], ...array_merge(pl_api_page(), ['t.event_date >= CURDATE()', []])), true, false);
+pl_action('events_upcoming', fn($x) => pl_ent_list(pl_entity('event'), $x['cid'] ?: pl_view_cid($x['user'], 0), ($_GET + $_POST) + ['sort' => 'date'], $x['uid'], ...array_merge(pl_api_page(), ['t.event_date >= CURDATE()', []])), true, false);
+pl_action_nocomm('events_upcoming');
 pl_action('events_register', function ($x) {
     $E = pl_entity('event');
     $r = pl_api_visible($E, (int)($_POST['id'] ?? 0), $x['cid'], $x['uid']);
     if (!$r) return ['error' => 'Event not found.', 'code' => 'NOT_FOUND', '_code' => 404];
-    if ($r['event_date'] < date('Y-m-d')) return ['error' => 'This event is over.', 'code' => 'VALIDATION_ERROR'];
+    if (($r['end_date'] ?: $r['event_date']) < date('Y-m-d')) return ['error' => 'This event is over.', 'code' => 'VALIDATION_ERROR'];
     return pl_api_enquiry($E, $x, $r, ($_POST['kind'] ?? 'register') === 'enquiry' ? 'enquiry' : 'register');
 });
 pl_action('events_cancel_registration', function ($x) {
@@ -391,7 +396,7 @@ pl_action('events_cancel_registration', function ($x) {
     $reg = rows("SELECT * FROM enquiries WHERE entity='events' AND entity_id=? AND user_id=? AND kind='register' LIMIT 1", [$id, $x['uid']])[0] ?? null;
     if (!$reg) return ['error' => 'You are not registered for this event.', 'code' => 'NOT_FOUND', '_code' => 404];
     $r = rows('SELECT * FROM events WHERE id=?', [$id])[0] ?? null;
-    if ($r && $r['event_date'] < date('Y-m-d')) return ['error' => 'This event is over.', 'code' => 'VALIDATION_ERROR'];
+    if ($r && ($r['end_date'] ?: $r['event_date']) < date('Y-m-d')) return ['error' => 'This event is over.', 'code' => 'VALIDATION_ERROR'];
     db()->prepare('DELETE FROM enquiries WHERE id=?')->execute([$reg['id']]);
     if ($r && $r['user_id'] && (int)$r['user_id'] !== $x['uid']) pl_notify_user((int)$r['user_id'], $r['community_id'] ? (int)$r['community_id'] : null, 'Registration cancelled',
         $x['user']['name'] . ' cancelled their registration for "' . pl_entity_title($E, $r) . '".', 'enquiry', 'events', $id);

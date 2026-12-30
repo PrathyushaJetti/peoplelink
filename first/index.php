@@ -276,6 +276,7 @@ include('header.php'); ?>
 </section>
 
 <?php include __DIR__ . '/_ads_slider.php'; ?>
+<?php include __DIR__ . '/_home_feed.php'; ?>
 
 <!-- =========================================================
      PEOPLELINK COMMUNITIES SECTION
