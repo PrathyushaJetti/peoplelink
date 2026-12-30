@@ -34,7 +34,8 @@ function pl_comm_icon_data(array $c): array {
         try { $st = db()->prepare(!empty($c['id']) ? 'SELECT icon, icon_image FROM communities WHERE id=?' : 'SELECT icon, icon_image FROM communities WHERE slug=?'); $st->execute([!empty($c['id']) ? (int)$c['id'] : $slug]); $c += ($st->fetch(PDO::FETCH_ASSOC) ?: []); } catch (Throwable $e) {}
     }
     $icon = preg_match('/^fa-[a-z0-9-]{2,40}$/', (string)($c['icon'] ?? '')) ? $c['icon'] : $def[0];
-    return [$icon, $def[1], trim((string)($c['icon_image'] ?? ''))];
+    $img = trim((string)($c['icon_image'] ?? ''));
+    return [$icon, $def[1], $img !== '' && function_exists('pl_thumb') ? pl_thumb($img) : $img]; // icons are small, so the small copy is enough
 }
 /* HTML: $style 'badge' = coloured tile, 'inline' = small icon in the community colour (header button, labels) */
 function pl_comm_icon(array $c, string $style = 'badge', string $extraClass = ''): string {
