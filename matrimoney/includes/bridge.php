@@ -84,6 +84,7 @@ function pl_resolve_community(?int $uid = null): ?array {
             if (empty($u['community_id'])) db()->prepare('UPDATE users SET community_id=? WHERE id=?')->execute([(int)$own['id'], $uid]);
             if ($req && (int)$req['id'] !== (int)$own['id']) $GLOBALS['PL_COMMUNITY_MISMATCH'] = true;
             $_SESSION['community_slug'] = $own['slug'];
+            pl_profile_ensure($uid, (int)$own['id']);
             return $own;
         }
     }
@@ -660,6 +661,7 @@ require_once __DIR__ . '/emergency.php'; // Emergency Help: short form, private 
 require_once __DIR__ . '/home_feed.php'; // approved posts for the public homepage
 require_once __DIR__ . '/publish_notify.php'; // every module: tell the community or all members when something new is published
 require_once __DIR__ . '/registration_fee.php';
+require_once __DIR__ . '/profile.php'; // automatic member profile, profile photo
 require_once __DIR__ . '/reports.php';
 require_once __DIR__ . '/master_data.php';
 require_once __DIR__ . '/filters.php'; // Advanced filters shared by every search

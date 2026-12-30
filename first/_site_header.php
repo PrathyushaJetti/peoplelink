@@ -182,17 +182,7 @@
                 ============================================== -->
 
                 <div class="pl-mobile-actions">
-
-                    <a
-                        href="/peoplelink/first/community-page.php?join=1"
-                        class="pl-mobile-community"
-                    >
-
-                        <i class="fa-solid fa-users"></i>
-
-                        Join the Community
-
-                    </a>
+                    <?php include __DIR__ . '/_mobile_account.php'; ?>
 
 
                     <a

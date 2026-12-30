@@ -124,3 +124,38 @@ html body .pl-header-actions a.pl-login-btn:focus-visible, html body .pl-header-
 html body .pl-header-actions a.pl-login-btn + .pl-community-button { margin-left: 6px; }
 /* the blue bar has the app buttons on every screen, so the menu row does not repeat them */
 @media (min-width: 951px) { html body .pl-navbar .pl-header-actions .pl-download-button { display: none !important; } }
+
+/* member photo or initials: header, dashboard and profile */
+.pl-ava { position: relative; display: inline-grid; place-items: center; flex: none; width: 30px; height: 30px; border-radius: 50%; overflow: hidden; background: #1261a8; color: #fff; }
+.pl-ava b { font: 700 12px/1 "Inter", sans-serif; letter-spacing: .02em; color: #fff; }
+.pl-ava img { position: absolute; inset: 0; width: 100% !important; height: 100% !important; max-width: none; object-fit: cover; background: #edf2ff; }
+.pl-login-user { gap: 8px; }
+.pp { width: max-content; max-width: 100%; text-align: center; }
+.pp-face { position: relative; width: 116px; height: 116px; margin: 0 auto; }
+.pp-face .pl-ava { width: 100%; height: 100%; border: 4px solid #e6eefb; box-sizing: border-box; }
+.pp-face .pl-ava b { font-size: 36px; }
+.pp-cam { position: absolute; top: -2px; left: -2px; width: 38px; height: 38px; display: grid; place-items: center; border: 3px solid #fff; border-radius: 50%; background: #f58a16; color: #fff; font-size: 14px; cursor: pointer; transition: background .15s; }
+.pp-cam:hover { background: #d97408; }
+.pp-links { display: flex; justify-content: center; gap: 4px; margin-top: 8px; }
+.pp-links button { min-height: 32px; padding: 4px 8px; border: 0; border-radius: 7px; background: none; font: 600 13px/1.3 "Inter", sans-serif; color: #07579d; cursor: pointer; }
+.pp-links button:hover { background: #eaf2fb; }
+.pp-links button[hidden] { display: none; }
+.pp-links .pp-remove { color: #b42318; }
+.pp-links .pp-remove:hover { background: #fdeeec; }
+.pp-cam:focus-visible, .pp-links button:focus-visible { outline: 3px solid #1689cf; outline-offset: 2px; }
+.pp-msg { max-width: 200px; margin: 6px auto 0; font: 500 12.5px/1.45 "Inter", sans-serif; color: #187c4c; }
+.pp-msg.bad { color: #b42318; }
+.pp.busy .pl-ava { opacity: .55; }
+@media (max-width: 600px) { .pp-face { width: 92px; height: 92px; } .pp-face .pl-ava b { font-size: 29px; } .pp-msg { max-width: 130px; } .pp-links { flex-direction: column; gap: 0; } }
+/* phone menu: member */
+.pl-ma-row { display: flex; align-items: center; gap: 10px; }
+.pl-ma-user { display: flex; align-items: center; gap: 12px; flex: 1; min-width: 0; padding: 4px 0; color: #092b4c; text-decoration: none; }
+.pl-ma-user .pl-ava { width: 44px; height: 44px; }
+.pl-ma-user > span:last-child { min-width: 0; } .pl-ma-user > span > b { display: block; font: 700 15px/1.35 "Inter", sans-serif; overflow-wrap: anywhere; } .pl-ma-user small { font: 600 13px/1.4 "Inter", sans-serif; color: #07579d; }
+.pl-ma-user .pl-ava b { font: 700 15px/1 "Inter", sans-serif; }
+.pl-ma-out { flex: none; display: inline-flex; align-items: center; gap: 7px; min-height: 44px; padding: 0 12px; border-radius: 10px; font: 600 14px/1 "Inter", sans-serif; color: #b42318; text-decoration: none; }
+.pl-ma-out:hover { background: #fdeeec; }
+/* edit profile: photo on the left, text beside it */
+.ep-photo-card { display: flex; flex-direction: row-reverse; justify-content: flex-end; align-items: center; gap: 28px; }
+.ep-photo-card .ep-section-heading { margin: 0; }
+@media (max-width: 600px) { .ep-photo-card { gap: 18px; } }

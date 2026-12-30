@@ -165,6 +165,13 @@ echo '<style>/* the community\'s own pictures */.leader-image{position:relative}
 .peoplelink-community .ch-news-empty .news-content { padding: 28px 32px; }
 .peoplelink-community .pl-jobs-layout { align-items: center !important; }
 @media (max-width: 700px) { .peoplelink-community .ch-news-empty { grid-template-columns: 1fr; } }
+/* the member: photo and name */
+@media (max-width: 900px) { .peoplelink-community .ch-me { margin-left: auto !important; margin-right: auto !important; text-align: left; } }
+.peoplelink-community .ch-me { display: flex; width: fit-content; max-width: 100%; align-items: center; gap: 12px; margin-bottom: 18px; color: #092b4c; text-decoration: none; }
+.peoplelink-community .ch-me .pl-ava { width: 52px; height: 52px; }
+.peoplelink-community .ch-me > span:last-child { min-width: 0; } .peoplelink-community .ch-me > span b { display: block; font: 700 17px/1.3 "Manrope", "Inter", sans-serif; overflow-wrap: anywhere; }
+.peoplelink-community .ch-me .pl-ava b { font: 700 18px/1 "Inter", sans-serif; } .peoplelink-community .ch-me small { font: 600 13px/1.4 "Inter", sans-serif; color: #07579d; }
+.peoplelink-community .ch-me:hover small { text-decoration: underline; } .peoplelink-community .ch-me:focus-visible { outline: 3px solid #1689cf; outline-offset: 4px; border-radius: 10px; }
 </style>
  <!-- ==========================================================
      PEOPLELINK COMMUNITY HOME
@@ -190,6 +197,7 @@ echo '<style>/* the community\'s own pictures */.leader-image{position:relative}
 
                 <div class="pl-hero-text">
 
+                    <?php if ($chUser): ?><a href="profile/my-profile.php" class="ch-me"><?= pl_avatar($chUser['photo'] ?? null, $chUser['name'], 'pl-ava-me') ?><span><b>Welcome, <?= $chE($chUser['name']) ?></b><small>View my profile</small></span></a><?php endif; ?>
                     <div class="pl-small-label">
                         <?= pl_comm_icon($chComm, 'inline') ?>
                         <?= $chE(strtoupper($chName)) ?> COMMUNITY

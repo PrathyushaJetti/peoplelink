@@ -11,8 +11,8 @@ $visLabels = ['public' => 'Public', 'members' => 'Members Only', 'private' => 'O
 
 $profile = [
     'id'              => $acMember ? 'PL-M-' . str_pad((string)$acMember['id'], 5, '0', STR_PAD_LEFT) : 'PL-U-' . str_pad((string)$acUid, 5, '0', STR_PAD_LEFT),
-    'full_name'       => ac_val('full_name') ?: $acUser['name'],
-    'photo'           => ac_val('photo') ?: 'assets/images/default-profile.png',
+    'full_name'       => $acUser['name'],
+    'photo'           => $acUser['photo'],
     'community'       => $acComm['name'] ?? 'No community selected',
     'sub_community'   => $d('sub_community'),
     'gotram'          => $d('gotram') ?: $d('gotra'),
@@ -28,11 +28,11 @@ $profile = [
     'profession'      => $acMember['occupation'] ?? '',
     'company'         => $d('company'),
     'designation'     => $d('designation'),
-    'account_status'  => ucfirst($acUser['status'] ?? 'active') . ($memberStatus && $memberStatus !== 'approved' ? ' · member profile ' . $memberStatus : ''),
+    'account_status'  => ucfirst($acUser['status'] ?? 'active') . ($memberStatus && $memberStatus !== 'approved' ? ' · ' . (['pending' => 'waiting for admin approval', 'rejected' => 'not approved, please edit and save again'][$memberStatus] ?? $memberStatus) : ''),
     'visibility'      => $visLabels[$acMember['profile_visibility'] ?? ($acPrefs['profile_visibility'] ?? 'members')] ?? 'Members Only',
 ];
 $__fill = ['full_name', 'photo', 'gender', 'dob', 'marital_status', 'mobile', 'email', 'city', 'native_place', 'education', 'profession', 'company', 'designation', 'gotram', 'surname'];
-$profile['completion'] = (int)round(100 * count(array_filter($__fill, fn($k) => $profile[$k] !== '' && $profile[$k] !== null && $profile[$k] !== 'assets/images/default-profile.png')) / count($__fill));
+$profile['completion'] = (int)round(100 * count(array_filter($__fill, fn($k) => $profile[$k] !== '' && $profile[$k] !== null)) / count($__fill));
 
 
 $linkedSections = [
@@ -181,16 +181,7 @@ $communityFields = [
 
             <div class="profile-hero-main">
 
-                <div class="profile-photo-wrap">
-                    <img
-                        src="<?= profileEscape($profile['photo']) ?>"
-                        alt="Profile photo of <?= profileEscape($profile['full_name']) ?>"
-                        class="profile-photo"
-                        onerror="this.onerror=null;this.src='assets/images/default-profile.png';">
-
-                    <span class="profile-photo-status"
-                          title="Account active"></span>
-                </div>
+                <?php include __DIR__ . '/_photo.php'; ?>
 
                 <div class="profile-hero-info">
 
@@ -202,8 +193,8 @@ $communityFields = [
 
                     <p class="profile-community-line">
                         <?= profileEscape($profile['community']) ?>
-                        <span class="profile-dot">•</span>
-                        <?= profileEscape($profile['city']) ?>
+                        <?php if ($profile['city']): ?><span class="profile-dot">•</span>
+                        <?= profileEscape($profile['city']) ?><?php endif; ?>
                     </p>
 
                     <div class="profile-meta-row">

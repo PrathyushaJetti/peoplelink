@@ -31,15 +31,29 @@ pl_action('account_update', function ($x) {
     if (isset($_POST['dob'])) $set['dob'] = ($ts = strtotime((string)$_POST['dob'])) ? date('Y-m-d', $ts) : null;
     foreach (['city' => 80, 'state' => 80, 'country' => 80, 'about' => 2000] as $k => $len) if (isset($_POST[$k])) $set[$k] = mb_substr(trim((string)$_POST[$k]), 0, $len);
     if (!empty($_FILES['photo']) && ($_FILES['photo']['error'] ?? 4) !== UPLOAD_ERR_NO_FILE) {
-        $r = pl_store_upload($_FILES['photo'], 'users');
+        $r = pl_profile_photo($u, $_FILES['photo']);
         if (!empty($r['error'])) return ['error' => $r['error'], 'code' => 'VALIDATION_ERROR'];
-        pl_delete_file($u['photo'] ?? null); $set['photo'] = $r['url'];
+        $set['photo'] = $r['photo'];
     }
     if (!$set) return ['error' => 'Nothing to update.', 'code' => 'VALIDATION_ERROR'];
     db()->prepare('UPDATE users SET ' . implode(',', array_map(fn($k) => "$k=?", array_keys($set))) . ' WHERE id=?')->execute(array_merge(array_values($set), [$x['uid']]));
+    // the member profile carries the same name; other members see a new name after approval
+    $m = isset($set['name']) && $x['cid'] ? pl_my_member($x['uid'], $x['cid']) : null;
+    if ($m && $m['full_name'] !== $set['name']) pl_entity_update(pl_entity('member'), (int)$m['id'], ['full_name' => $set['name'], 'status' => 'pending']);
     return ['message' => 'Profile updated.', 'account' => pl_account_out(rows('SELECT * FROM users WHERE id=?', [$x['uid']])[0])];
 });
 pl_action_nocomm('account_update');
+
+// profile photo: send "photo" to upload or change it, or remove=1
+pl_action('profile_photo_save', function ($x) {
+    $file = $_FILES['photo'] ?? null; $has = $file && ($file['error'] ?? 4) !== UPLOAD_ERR_NO_FILE;
+    if (!$has && empty($_POST['remove'])) return ['error' => 'Choose a photo.', 'code' => 'VALIDATION_ERROR'];
+    $r = pl_profile_photo($x['user'], $has ? $file : null);
+    if (!empty($r['error'])) return ['error' => $r['error'], 'code' => 'VALIDATION_ERROR'];
+    return ['message' => !$r['photo'] ? 'Photo removed.' : ($r['pending'] ? 'Photo saved. Other members see it after the admin approves it.' : 'Photo saved.'),
+        'photo' => $r['photo'], 'photo_thumbnail' => pl_thumb($r['photo']), 'waiting_for_approval' => $r['pending']];
+});
+pl_action_nocomm('profile_photo_save');
 
 pl_action('account_settings', fn($x) => ['settings' => pl_account_out($x['user'])['settings']], false, false);
 pl_action('account_settings_save', function ($x) {

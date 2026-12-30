@@ -50,8 +50,9 @@ pl_action('member_profile_save', function ($x) {
     }
     // name / photo changes need a fresh approval; other edits stay live
     if ($old['status'] === 'rejected' || (isset($cols['full_name']) && $cols['full_name'] !== $old['full_name']) || array_key_exists('photo', $cols)) $cols['status'] = 'pending';
-    if (array_key_exists('photo', $cols)) pl_delete_file($old['photo']);
+    if (array_key_exists('photo', $cols)) { pl_profile_photo_set($x['uid'], $cols['photo'] ?: null); unset($cols['photo']); }
     pl_entity_update($E, (int)$old['id'], $cols);
+    if (!empty($cols['full_name'])) db()->prepare('UPDATE users SET name=? WHERE id=?')->execute([mb_substr($cols['full_name'], 0, 120), $x['uid']]); // one name everywhere
     $m = pl_entity_row($E, (int)$old['id']);
     return ['message' => ($cols['status'] ?? '') === 'pending' ? 'Profile updated and sent for approval.' : 'Profile updated.', 'profile' => pl_member_out($m, $x, true) + ['status' => $m['status']]];
 });

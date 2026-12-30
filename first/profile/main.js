@@ -5958,16 +5958,9 @@ document.addEventListener("DOMContentLoaded", function () {
     const form = document.getElementById("epProfileForm");
     if (!form) return;
 
-    const photoInput = document.getElementById("epPhotoInput");
-    const photoPreview = document.getElementById("epPhotoPreview");
-    const removeButton = document.getElementById("epRemovePhoto");
-    const removeFlag = document.getElementById("epRemovePhotoFlag");
-    const photoMessage = document.getElementById("epPhotoMessage");
     const saveButton = document.getElementById("epSaveButton");
     const toast = document.getElementById("epToast");
 
-    const originalPhoto = photoPreview.src;
-    let selectedObjectUrl = null;
     let toastTimer;
 
     function showToast(message) {
@@ -5980,64 +5973,6 @@ document.addEventListener("DOMContentLoaded", function () {
             toast.classList.remove("show");
         }, 3500);
     }
-
-    function clearObjectUrl() {
-        if (selectedObjectUrl) {
-            URL.revokeObjectURL(selectedObjectUrl);
-            selectedObjectUrl = null;
-        }
-    }
-
-    // Photo preview and validation
-    photoInput.addEventListener("change", function () {
-        const file = photoInput.files && photoInput.files[0];
-
-        photoMessage.textContent = "";
-
-        if (!file) return;
-
-        const allowedTypes = [
-            "image/jpeg",
-            "image/png",
-            "image/webp"
-        ];
-
-        if (!allowedTypes.includes(file.type)) {
-            photoInput.value = "";
-            photoMessage.textContent =
-                "Please select a JPG, PNG or WebP image.";
-            showToast("Unsupported image format.");
-            return;
-        }
-
-        if (file.size > 2 * 1024 * 1024) {
-            photoInput.value = "";
-            photoMessage.textContent =
-                "Image size must not exceed 2 MB.";
-            showToast("Please choose an image under 2 MB.");
-            return;
-        }
-
-        clearObjectUrl();
-
-        selectedObjectUrl = URL.createObjectURL(file);
-        photoPreview.src = selectedObjectUrl;
-
-        removeFlag.value = "0";
-        photoMessage.textContent = "New photo selected.";
-    });
-
-    // Remove photo
-    removeButton.addEventListener("click", function () {
-        photoInput.value = "";
-        clearObjectUrl();
-
-        photoPreview.src = "assets/images/default-profile.png";
-        removeFlag.value = "1";
-
-        photoMessage.textContent =
-            "Default photo selected. Save changes to confirm removal.";
-    });
 
     // Basic client-side validation
     form.addEventListener("submit", function (event) {
@@ -6105,7 +6040,6 @@ document.addEventListener("DOMContentLoaded", function () {
     });
 
     // Prevent temporary object URLs from being retained unnecessarily.
-    window.addEventListener("pagehide", clearObjectUrl);
 });
 
 

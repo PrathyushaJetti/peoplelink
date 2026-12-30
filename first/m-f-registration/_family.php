@@ -26,7 +26,7 @@ function mf_family(int $uid, int $cid, ?int $id): ?array {
         $f = rows('SELECT * FROM families WHERE id=? AND community_id=?', [$id, $cid])[0] ?? null;
         if ($f && (int)$f['user_id'] !== $uid && ($f['status'] !== 'approved' || !$f['is_active'])) return null; // others see only approved families
         // a family made only for a private tree has no profile to show
-        if ($f && (int)$f['user_id'] !== $uid && empty(pl_ft_privacy($f)['show_family_members']) && !scalar('SELECT COUNT(*) FROM members WHERE user_id=? AND community_id=?', [$f['user_id'], $cid])) return null;
+        if ($f && (int)$f['user_id'] !== $uid && empty(pl_ft_privacy($f)['show_family_members']) && !scalar("SELECT COUNT(*) FROM members WHERE user_id=? AND community_id=? AND (details IS NULL OR details NOT LIKE '%\"auto_profile\"%')", [$f['user_id'], $cid])) return null;
         return $f;
     }
     return rows('SELECT * FROM families WHERE user_id=? AND community_id=? ORDER BY id DESC LIMIT 1', [$uid, $cid])[0] ?? null;

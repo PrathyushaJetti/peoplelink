@@ -101,6 +101,7 @@ try {
     $ME = pl_entity('member'); $FE = pl_entity('family'); $FME = pl_entity('family_member');
     $oldM = rows('SELECT * FROM members WHERE user_id=? AND community_id=? ORDER BY id DESC LIMIT 1', [$uid, $cid])[0] ?? null;
     $md = json_decode($oldM['details'] ?? '', true) ?: [];
+    unset($md['auto_profile']);
     $md = array_merge($md, ['district' => $P('address', 'district', 80), 'mandal' => $P('address', 'mandal', 80), 'village' => $P('address', 'village', 80), 'blood_group' => $P('primary', 'blood_group', 10), 'gotram' => $P('community', 'gotram', 120), 'native_place' => $P('community', 'native_place', 120), 'surname' => $familyName,
         // Searched by the Community Members filters
         'sub_community' => $P('community', 'sub_community', 120), 'qualification' => $P('primary', 'education', 150), 'specialization' => $P('primary', 'specialization', 120),
@@ -111,9 +112,10 @@ try {
         'email' => $email ?: $user['email'], 'education' => $P('primary', 'education'), 'occupation' => $P('primary', 'occupation'), 'address' => $address, 'area' => $area,
         'city' => $city, 'state' => $state, 'pincode' => $pin, 'status' => 'pending', 'details' => json_encode($md, JSON_UNESCAPED_UNICODE),
         'contact_visibility' => $vis(!empty($priv['show_mobile']) || !empty($priv['show_email'])), 'family_visibility' => $vis(!empty($priv['show_family_members']))];
-    if ($pf = mf_file('primary', 'profile_photo')) { $up = pl_store_upload($pf, 'members'); if (!empty($up['error'])) $warn[] = 'Your photo was not saved: ' . $up['error']; else { $mcols['photo'] = $up['url']; if ($oldM) pl_delete_file($oldM['photo'] ?? null); } }
+    if ($pf = mf_file('primary', 'profile_photo')) { $up = pl_store_upload($pf, 'members'); if (!empty($up['error'])) $warn[] = 'Your photo was not saved: ' . $up['error']; else $mcols['photo'] = $up['url']; }
     if ($oldM) pl_entity_update($ME, (int)$oldM['id'], $mcols);
     else pl_entity_insert($ME, $mcols, ['community_id' => $cid, 'user_id' => $uid, 'created_by' => $uid]);
+    db()->prepare('UPDATE users SET name=?, photo=COALESCE(?, photo) WHERE id=?')->execute([mb_substr($name, 0, 120), $mcols['photo'] ?? null, $uid]); // same name and photo on every page
 
     $oldF = rows('SELECT * FROM families WHERE user_id=? AND community_id=? ORDER BY id DESC LIMIT 1', [$uid, $cid])[0] ?? null;
     $fd = json_decode($oldF['details'] ?? '', true) ?: [];
@@ -141,6 +143,7 @@ try {
         else { pl_entity_insert($FME, $cols + ['family_id' => $fid], ['community_id' => $cid, 'user_id' => $uid, 'created_by' => $uid]); $added++; }
     }
     $db->commit();
+    if (isset($mcols['photo'])) pl_photo_drop($oldM['photo'] ?? null);
 } catch (Throwable $e) {
     $db->rollBack();
     error_log('PL member-family registration: ' . $e->getMessage());

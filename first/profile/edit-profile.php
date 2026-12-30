@@ -22,39 +22,32 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if ($gender !== '' && !in_array($gender, ['Male', 'Female', 'Other', 'Prefer not to say'], true)) $gender = '';
     if ($marital !== '' && !in_array($marital, ['Single', 'Married', 'Divorced', 'Widowed', 'Other'], true)) $marital = '';
 
-    // photo: upload a new one or remove the current one
-    $photo = ac_val('photo'); $photoChanged = false;
-    if (!$epErrors && !empty($_FILES['profile_photo']) && ($_FILES['profile_photo']['error'] ?? 4) !== UPLOAD_ERR_NO_FILE) {
-        $up = pl_store_upload($_FILES['profile_photo'], 'users');
-        if (!empty($up['error'])) $epErrors[] = $up['error']; else { $photo = $up['url']; $photoChanged = true; }
-    } elseif (($_POST['remove_photo'] ?? '0') === '1') { $photo = null; $photoChanged = true; }
-
     if (!$epErrors) {
         $city = $in('city', 80) ?: $in('address_city', 80); $state = $in('state', 80);
-        db()->prepare('UPDATE users SET name=?, email=?, phone=?, gender=?, dob=?, city=?, state=?, photo=?, phone_verified=IF(phone=?, phone_verified, 0), email_verified=IF(email=?, email_verified, 0) WHERE id=?')
-            ->execute([$name, $email !== '' ? $email : null, $mobile, in_array($gender, PL_GENDERS, true) ? $gender : null, $dob, $city, $state, $photo, $mobile, $email, $acUid]);
+        db()->prepare('UPDATE users SET name=?, email=?, phone=?, gender=?, dob=?, city=?, state=?, phone_verified=IF(phone=?, phone_verified, 0), email_verified=IF(email=?, email_verified, 0) WHERE id=?')
+            ->execute([$name, $email !== '' ? $email : null, $mobile, in_array($gender, PL_GENDERS, true) ? $gender : null, $dob, $city, $state, $mobile, $email, $acUid]);
         $p = $acPrefs;
         foreach (['show_mobile', 'show_email', 'show_city', 'show_professional'] as $k) $p[$k] = !empty($_POST[$k]);
         $p['mobile_visibility'] = $p['show_mobile'] ? 'members' : 'private'; $p['email_visibility'] = $p['show_email'] ? 'members' : 'private';
         db()->prepare('UPDATE users SET prefs=? WHERE id=?')->execute([json_encode($p), $acUid]);
 
         if ($acCid) {
-            $details = json_decode($acMember['details'] ?? '', true) ?: [];
+            $details = json_decode($acMember['details'] ?? '', true) ?: []; unset($details['auto_profile']);
             foreach (['native_place', 'company', 'designation', 'sub_community', 'gotram', 'surname', 'alternate_mobile'] as $k) $details[$k] = $k === 'alternate_mobile' ? $alt : $in($k, 120);
             $cols = ['full_name' => $name, 'gender' => $gender ?: null, 'dob' => $dob, 'marital_status' => $marital ?: null, 'phone' => $mobile, 'email' => $email,
                 'education' => $in('education'), 'occupation' => $in('profession'), 'address' => $in('address', 500), 'area' => $in('locality'), 'city' => $city, 'state' => $state,
-                'pincode' => $pin, 'photo' => $photo, 'contact_visibility' => ($p['show_mobile'] || $p['show_email']) ? 'members' : 'private', 'details' => json_encode($details, JSON_UNESCAPED_UNICODE)];
+                'pincode' => $pin, 'contact_visibility' => ($p['show_mobile'] || $p['show_email']) ? 'members' : 'private', 'details' => json_encode($details, JSON_UNESCAPED_UNICODE)];
             if ($acMember) {
-                // a new name or photo needs a fresh admin approval, other edits stay live (same rule as the app API)
-                if ($acMember['status'] === 'rejected' || $name !== $acMember['full_name'] || $photoChanged) $cols['status'] = 'pending';
+                // a new name needs a fresh admin approval, other edits stay live (same rule as the app API)
+                if ($acMember['status'] === 'rejected' || $name !== $acMember['full_name']) $cols['status'] = 'pending';
                 pl_entity_update(pl_entity('member'), (int)$acMember['id'], $cols);
             } else {
-                pl_entity_insert(pl_entity('member'), $cols, ['community_id' => $acCid, 'user_id' => $acUid, 'created_by' => $acUid, 'status' => 'pending']);
+                pl_entity_insert(pl_entity('member'), $cols + ['photo' => $acUser['photo']], ['community_id' => $acCid, 'user_id' => $acUid, 'created_by' => $acUid, 'status' => 'pending']);
                 $cols['status'] = 'pending';
             }
         }
         pl_master_learn($_POST, (int)$acCid, (int)$acUid); // enter once, reuse everywhere
-        $_SESSION['ep_flash'] = ($cols['status'] ?? '') === 'pending' ? 'Profile saved. Your name/photo change is waiting for admin approval.' : 'Profile saved successfully.';
+        $_SESSION['ep_flash'] = ($cols['status'] ?? '') === 'pending' ? 'Profile saved. Other members see your new name after the admin approves it.' : 'Profile saved successfully.';
         header('Location: edit-profile.php'); exit;
     }
 }
@@ -65,7 +58,7 @@ $post = $_SERVER['REQUEST_METHOD'] === 'POST' ? $_POST : null; // keep what the 
 $v = fn(string $k, $real) => $post !== null && isset($post[$k]) ? (string)$post[$k] : (string)$real;
 
 $profile = [
-    'full_name' => $v('full_name', ac_val('full_name') ?: $acUser['name']),
+    'full_name' => $v('full_name', $acUser['name']),
     'gender' => $v('gender', ac_val('gender')),
     'dob' => $v('dob', ac_val('dob')),
     'marital_status' => $v('marital_status', $acMember['marital_status'] ?? ''),
@@ -86,7 +79,6 @@ $profile = [
     'locality' => $v('locality', $acMember['area'] ?? ''),
     'state' => $v('state', ac_val('state')),
     'pincode' => $v('pincode', $acMember['pincode'] ?? ''),
-    'photo' => ac_val('photo') ?: 'assets/images/default-profile.png',
     'show_mobile' => $post !== null ? !empty($post['show_mobile']) : ($acPrefs['show_mobile'] ?? (($acPrefs['mobile_visibility'] ?? 'members') === 'members')),
     'show_email' => $post !== null ? !empty($post['show_email']) : ($acPrefs['show_email'] ?? (($acPrefs['email_visibility'] ?? 'members') === 'members')),
     'show_city' => $post !== null ? !empty($post['show_city']) : ($acPrefs['show_city'] ?? true),
@@ -141,52 +133,11 @@ include __DIR__ . '/header.php';
                 <div class="ep-section-heading">
                     <div>
                         <h2>Profile Photo</h2>
-                        <p>Choose a clear photo for your PeopleLink account.</p>
+                        <p>JPG, PNG or WebP. A new photo is saved at once and shown on all your pages.</p>
                     </div>
                 </div>
 
-                <div class="ep-photo-layout">
-                    <div class="ep-photo-preview-wrap">
-                        <img
-                            src="<?= epEscape($profile['photo']) ?>"
-                            id="epPhotoPreview"
-                            class="ep-photo-preview"
-                            alt="Profile photo"
-                            onerror="this.onerror=null;this.src='assets/images/default-profile.png';">
-
-                        <span class="ep-photo-camera">✎</span>
-                    </div>
-
-                    <div class="ep-photo-controls">
-                        <strong>Upload your profile photo</strong>
-                        <p>JPG, PNG or WebP. Maximum size: 2 MB.</p>
-
-                        <div class="ep-photo-buttons">
-                            <label for="epPhotoInput" class="ep-btn ep-btn-primary">
-                                Upload / Change Photo
-                            </label>
-
-                            <button type="button" id="epRemovePhoto"
-                                    class="ep-btn ep-btn-light">
-                                Remove Photo
-                            </button>
-                        </div>
-
-                        <input type="file"
-                               id="epPhotoInput"
-                               name="profile_photo"
-                               accept="image/jpeg,image/png,image/webp"
-                               hidden>
-
-                        <input type="hidden"
-                               name="remove_photo"
-                               id="epRemovePhotoFlag"
-                               value="0">
-
-                        <span id="epPhotoMessage" class="ep-field-message"
-                              aria-live="polite"></span>
-                    </div>
-                </div>
+                <?php include __DIR__ . '/_photo.php'; ?>
             </section>
 
             <!-- Personal Information -->
