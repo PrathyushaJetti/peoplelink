@@ -302,7 +302,7 @@ function pl_flt_events(): array {
         'organizer' => ['text', ['t.organizer']],
         'area' => ['text', ['t.venue', 't.address']],
         'event_when' => ['cases', ['Today' => "CURDATE() BETWEEN t.event_date AND $end", 'This week' => "t.event_date<=CURDATE() + INTERVAL 7 DAY AND $end>=CURDATE()",
-            'This month' => "t.event_date<=LAST_DAY(CURDATE()) AND $end>=CURDATE()", 'Going on now' => "t.event_date<=CURDATE() AND $end>=CURDATE()", 'Finished' => "$end<CURDATE()"]],
+            'This month' => "t.event_date<=LAST_DAY(CURDATE()) AND $end>=CURDATE()", 'Going on now' => "t.event_date<=CURDATE() AND $end>=CURDATE()"]],
         'event_between' => ['period', ['t.event_date', $end]],
         'event_time' => ['cases', ['Morning' => "t.start_time<'12:00'", 'Afternoon' => "t.start_time>='12:00' AND t.start_time<'17:00'",
             'Evening' => "t.start_time>='17:00' AND t.start_time<'21:00'", 'Night' => "t.start_time>='21:00'"]],

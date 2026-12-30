@@ -8,7 +8,7 @@ $EE = pl_entity('event'); $AE = pl_entity('ad');
 $statusOf = function (array $row, bool $isEvent): array {
     $s = $row['status'] ?? 'pending';
     if ($s === 'draft') return ['Payment pending', 'draft'];
-    if ($s === 'expired') return ['Expired', 'expired'];
+    if ($s === 'expired') return [$isEvent ? 'Completed' : 'Expired', 'expired'];
     if ($s === 'pending') return ['Pending Approval', 'pending'];
     if ($s === 'rejected') return ['Rejected', 'rejected'];
     if (empty($row['is_active'])) return ['Closed', 'closed'];
@@ -23,7 +23,8 @@ foreach ($myEv as $e) {
     $c = web_event_card($e); $raw = pl_entity_row($EE, (int)$e['id']); [$label, $key] = $statusOf($e + ['status' => $raw['status']], true);
     $items[] = ['id' => $c['id'], 'title' => $c['title'], 'type' => 'event', 'api' => 'events', 'category' => $c['category_text'], 'date_label' => $c['date_text'] . ' · ' . $c['time_text'],
         'location' => $c['location_text'], 'submitted' => date('d M Y', strtotime($c['created_at'])), 'status' => $label, 'status_key' => $key, 'image' => $c['image'], 'url' => $c['url'],
-        'registrations' => $cnt('events', $c['id'], 'register'), 'enquiries' => $cnt('events', $c['id'], 'enquiry'), 'views' => (int)$raw['views'], 'reason' => (string)($raw['rejection_reason'] ?? ''), 'pay' => $e['payment'] ?? null, 'renew' => false, 'left' => null];
+        'registrations' => $cnt('events', $c['id'], 'register'), 'enquiries' => $cnt('events', $c['id'], 'enquiry'), 'views' => (int)$raw['views'], 'reason' => (string)($raw['rejection_reason'] ?? ''), 'pay' => $e['payment'] ?? null, 'renew' => false, 'left' => null,
+        'delete_on' => in_array($key, ['expired', 'completed'], true) ? pl_post_delete_on($raw['end_date'] ?: $raw['event_date']) : null, 'paid' => $raw['payment_status'] === 'paid'];
 }
 foreach ($myAd as $a) {
     $c = web_ad_card($a); $raw = pl_entity_row($AE, (int)$a['id']); [$label, $key] = $statusOf($a + ['status' => $raw['status']], false);
@@ -32,7 +33,8 @@ foreach ($myAd as $a) {
         'location' => $c['scope_text'], 'submitted' => date('d M Y', strtotime($c['created_at'])), 'status' => $label, 'status_key' => $key, 'image' => $c['image'], 'url' => $c['url'],
         'registrations' => null, 'enquiries' => $cnt('advertisements', $c['id'], 'enquiry'), 'views' => (int)$raw['views'], 'reason' => (string)($raw['rejection_reason'] ?? ''), 'pay' => $a['payment'] ?? null,
         // with the fee off an ad is renewed in its last days or after it ends
-        'renew' => !empty($a['can_renew']) && (pl_ads_fee_on('ad') || $raw['status'] === 'expired' || (int)$a['days_left'] <= max(PL_ADS_REMIND)), 'left' => $a['days_left'] ?? null];
+        'renew' => !empty($a['can_renew']) && (pl_ads_fee_on('ad') || $raw['status'] === 'expired' || (int)$a['days_left'] <= max(PL_ADS_REMIND)), 'left' => $a['days_left'] ?? null,
+        'delete_on' => $key === 'expired' ? pl_post_delete_on($raw['end_date']) : null, 'paid' => $raw['payment_status'] === 'paid'];
 }
 usort($items, fn($x, $y) => strcmp($y['submitted'] . $y['id'], $x['submitted'] . $x['id']));
 // people who registered / enquired on my events and ads
@@ -125,6 +127,7 @@ function plma_e($value) { return htmlspecialchars((string)$value, ENT_QUOTES, 'U
           <div class="plma-meta-row">
             <span><i class="fa-regular fa-calendar"></i><?= plma_e($item['date_label']) ?></span>
             <?php if ($item['left'] !== null && $statusKey === 'active'): ?><span class="<?= $item['left'] <= max(PL_ADS_REMIND) ? 'plma-soon' : '' ?>"><i class="fa-regular fa-hourglass-half"></i><?= $item['left'] ? $item['left'] . ' day' . ($item['left'] === 1 ? '' : 's') . ' left' : 'Ends today' ?></span><?php endif; ?>
+            <?php if ($item['delete_on']): ?><span class="plma-soon"><i class="fa-regular fa-trash-can"></i>Deleted on <?= date('d M Y', strtotime($item['delete_on'])) ?></span><?php endif; ?>
             <span><i class="fa-solid fa-location-dot"></i><?= plma_e($item['location']) ?></span>
             <span><i class="fa-regular fa-paper-plane"></i>Submitted <?= plma_e($item['submitted']) ?></span>
           </div>
@@ -192,7 +195,7 @@ function plma_e($value) { return htmlspecialchars((string)$value, ENT_QUOTES, 'U
       <h2 style="margin:0 0 6px"><i class="fa-solid fa-ticket"></i> Events I registered for</h2>
       <?php if (!$myRegs): ?><p class="plv-muted">You have not registered for any events yet. <a href="events-ads-listings.php?type=event">Find events</a></p><?php endif; ?>
       <?php foreach ($myRegs as $r): ?>
-      <div class="plv-item" style="display:flex;justify-content:space-between;align-items:center;gap:12px"><div><a href="event-ad-details.php?type=event&amp;id=<?= (int)$r['id'] ?>"><strong><?= plma_e($r['title']) ?></strong></a>
+      <div class="plv-item" style="display:flex;justify-content:space-between;align-items:center;gap:12px"><div><?php if (strtotime($r['end_date'] ?: $r['event_date']) >= strtotime('today')): ?><a href="event-ad-details.php?type=event&amp;id=<?= (int)$r['id'] ?>"><strong><?= plma_e($r['title']) ?></strong></a><?php else: ?><strong><?= plma_e($r['title']) ?></strong><?php endif; ?>
         <small style="display:block"><i class="fa-regular fa-calendar"></i> <?= date('D, d M Y', strtotime($r['event_date'])) ?><?= $r['venue'] ? ' · ' . plma_e($r['venue']) : '' ?> · registered <?= plma_e(web_ago($r['reg_at'])) ?></small></div>
         <span style="display:flex;gap:8px;align-items:center"><span class="plv-status <?= strtotime($r['end_date'] ?: $r['event_date']) < strtotime('today') ? 'is-closed' : 'is-approved' ?>"><?= strtotime($r['end_date'] ?: $r['event_date']) < strtotime('today') ? 'Completed' : 'Upcoming' ?><?= $r['reg_seats'] > 1 ? ' · ' . (int)$r['reg_seats'] . ' seats' : '' ?></span>
         <?php if (strtotime($r['end_date'] ?: $r['event_date']) >= strtotime('today')): ?><button type="button" class="plma-action plma-action-delete" data-cancel-reg="<?= (int)$r['id'] ?>"><i class="fa-solid fa-xmark"></i> Cancel</button><?php endif; ?></span></div>

@@ -216,7 +216,8 @@ $GLOBALS['PL_ENTITIES'] = [
         'table' => 'events', 'module' => 'events', 'label' => 'Event', 'plural' => 'Events', 'icon' => 'fa-calendar-days',
         'scope' => 'mixed', 'approval' => true, 'featured' => true, 'cat' => 'events', 'gallery' => 10, 'extras' => true,
         // draft = saved, posting fee not paid yet (includes/ads.php)
-        'statuses' => ['pending', 'approved', 'rejected', 'draft'], 'reject_reason' => true, 'photo_mb' => 'ads_photo_mb',
+        'statuses' => ['pending', 'approved', 'rejected', 'draft', 'expired'], 'reject_reason' => true, 'photo_mb' => 'ads_photo_mb',
+        'live_where' => 'COALESCE(t.end_date, t.event_date) >= CURDATE()', // a finished event is not shown any more
         'api' => 'events', 'user_post' => true, 'save' => true, 'enquiry' => true, 'report' => true,
         'title' => 'title', 'sub' => 'venue', 'thumb' => 'image', 'list' => ['event_date', 'start_time', 'city', 'organizer', 'payment_status'],
         'search' => ['title', 'description', 'venue', 'city', 'organizer'], 'public_order' => 't.event_date ASC, t.start_time ASC',
@@ -896,6 +897,7 @@ function pl_entity_delete(array $E, int $id): void {
     db()->prepare('DELETE FROM favourites WHERE entity=? AND entity_id=?')->execute([$E['table'], $id]);
     pl_broadcast_remove($E['table'], $id);
     db()->prepare("DELETE FROM {$E['table']} WHERE id=?")->execute([$id]);
+    if (in_array($E['key'], ['event', 'ad'], true)) pl_post_forget($E, $row);
 }
 
 function pl_entity_title(array $E, array $r): string { return (string)($r[$E['title']] ?? ('#' . $r['id'])); }
@@ -1057,7 +1059,7 @@ const PL_NOTIF_MODULES = ['matrimony' => 'Matrimony', 'jobs' => 'Jobs', 'marketp
     'support' => 'Community Support', 'payments' => 'Payments', 'account' => 'Account & Family', 'community' => 'Community'];
 // notification types, their module and default wording; admin can switch each one off
 const PL_NOTIF_TEMPLATES = [
-    'general' => ['community', 'Announcement'], 'event' => ['events', 'Event update / reminder'], 'ad_expiry' => ['events', 'Advertisement ending / expired / renewed'], 'enquiry' => ['events', 'New enquiry or registration'],
+    'general' => ['community', 'Announcement'], 'event' => ['events', 'Event update / reminder'], 'ad_expiry' => ['events', 'Event or advertisement ending / expired / renewed'], 'enquiry' => ['events', 'New enquiry or registration'],
     'matrimony' => ['matrimony', 'Matrimony activity (interest, contact, photo)'], 'matrimony_warning' => ['matrimony', 'Matrimony warning'],
     'job' => ['jobs', 'Job approved / updated'], 'job_application' => ['jobs', 'Job application update'], 'job_closing' => ['jobs', 'Job closing soon'],
     'job_package' => ['jobs', 'Job package'], 'package_expiry' => ['payments', 'Package expiring'], 'package_expired' => ['payments', 'Package expired'],

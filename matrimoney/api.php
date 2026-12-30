@@ -56,6 +56,7 @@ if (!$def['public'] && !$user) {
     api_out(['error' => 'Please login to continue.', 'login' => true], null, 401);
 }
 pl_ensure_schema();
+pl_ads_daily();
 $comm = pl_resolve_community($uid);
 $cid = $comm ? (int)$comm['id'] : 0;
 if (!empty($GLOBALS['PL_COMMUNITY_MISMATCH']) && !in_array($action, ['session', 'communities', 'communities_list', 'community_select', 'select_community', 'change_community', 'community_selected', 'selected_community', 'community_details'], true)) api_out(['error' => 'This information is not available for your selected community.', 'code' => 'COMMUNITY_MISMATCH', '_code' => 403], $redirect, 403);

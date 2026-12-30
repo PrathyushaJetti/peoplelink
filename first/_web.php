@@ -5,6 +5,7 @@ $GLOBALS['ROOT'] = $GLOBALS['ROOT'] ?? '';
 require_once dirname(__DIR__) . '/matrimoney/includes/bridge.php';
 require_once dirname(__DIR__) . '/matrimoney/includes/actions.php';
 pl_ensure_schema();
+pl_ads_daily(); // once a day: finished events and ads are switched off and cleaned up
 
 $webUser = current_user();
 $webUid  = $webUser ? (int)$webUser['id'] : null;

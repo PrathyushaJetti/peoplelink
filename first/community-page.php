@@ -177,7 +177,7 @@ $cmCulture = pl_paras($cm['culture'] ?? '');
 $cmQ = function (string $sql, array $a = []) { try { return rows($sql, $a); } catch (Throwable $e) { return []; } };
 $cmN = function (string $sql) use ($cm) { try { return (int)scalar($sql, [(int)$cm['id']]); } catch (Throwable $e) { return 0; } };
 $cmLeaders = $cmQ("SELECT * FROM leaders WHERE leader_scope='community' AND community_id=? AND is_active=1 ORDER BY sort_order, id LIMIT 8", [(int)$cm['id']]);
-$cmEvents = $cmQ("SELECT id, title, description, event_date, city, venue, image FROM events WHERE community_id=? AND status='approved' AND is_active=1 ORDER BY event_date DESC LIMIT 3", [(int)$cm['id']]);
+$cmEvents = $cmQ("SELECT id, title, description, event_date, city, venue, image FROM events WHERE community_id=? AND status='approved' AND is_active=1 AND COALESCE(end_date, event_date) >= CURDATE() ORDER BY event_date LIMIT 3", [(int)$cm['id']]);
 $cmStats = [
     ['bi-people-fill', $cmN("SELECT COUNT(*) FROM users WHERE community_id=? AND role='member'"), 'Members on PeopleLink'],
     ['bi-house-heart-fill', $cmN('SELECT COUNT(*) FROM families WHERE community_id=?'), 'Families registered'],

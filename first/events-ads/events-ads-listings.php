@@ -12,8 +12,8 @@ if (!$has('ad_category') && $elType === 'advertisement') $_GET['ad_category'] = 
 if (!$has('city')) $_GET['city'] = $g('location') ?: ($g('event_location') ?: $g('ad_location'));
 if ($g('keyword') === '') $_GET['keyword'] = $g('q') ?: $g('name');
 if ($g('event_date') !== '') $_GET['event_between_from'] = $_GET['event_between_to'] = $g('event_date');
-if (!$has('event_when')) $_GET['event_when'] = ['past' => 'Finished', 'completed' => 'Finished', 'ongoing' => 'Going on now', 'this-week' => 'This week', 'this-month' => 'This month'][$g('when')]
-    ?? ['completed' => 'Finished', 'ongoing' => 'Going on now'][$g('event_status')] ?? ['this-week' => 'This week', 'this-month' => 'This month'][$g('date_range')] ?? '';
+if (!$has('event_when')) $_GET['event_when'] = ['ongoing' => 'Going on now', 'this-week' => 'This week', 'this-month' => 'This month'][$g('when')]
+    ?? ['ongoing' => 'Going on now'][$g('event_status')] ?? ['this-week' => 'This week', 'this-month' => 'This month'][$g('date_range')] ?? '';
 $_GET['type'] = in_array($elType, ['event', 'advertisement'], true) ? $elType : '';
 $_GET = array_filter(array_diff_key($_GET, array_flip(['category', 'location', 'event_location', 'ad_location', 'q', 'name', 'event_date', 'when', 'event_status', 'date_range'])), fn($v) => $v !== '');
 $elType = $g('type');
@@ -41,9 +41,8 @@ $elEventOnly = $elOn(['event_category', 'event_when', 'event_between', 'event_ti
 $elAdOnly = $elOn(['ad_category', 'advertiser', 'ad_media', 'ad_between']);
 $elEvents = $elAds = ['items' => [], 'total' => 0, 'total_pages' => 0];
 if ($elType !== 'advertisement' && !($elAdOnly && !$elEventOnly)) {
-    $any = $has('event_when') || $g('event_between_from') !== '' || $g('event_between_to') !== ''; // no date chosen: events that are not over
-    $elEvents = pl_ent_list(pl_entity('event'), $webCid, ['category' => $g('event_category'), 'sort' => $elSort === 'latest' ? 'recent' : ($g('event_when') === 'Finished' ? 'date_desc' : 'date')] + $_GET,
-        $webUid, $elPage, $elPer, $any ? null : 'COALESCE(t.end_date, t.event_date) >= CURDATE()');
+    $elEvents = pl_ent_list(pl_entity('event'), $webCid, ['category' => $g('event_category'), 'sort' => $elSort === 'latest' ? 'recent' : 'date'] + $_GET,
+        $webUid, $elPage, $elPer);
 }
 if ($elType !== 'event' && !($elEventOnly && !$elAdOnly)) {
     $elAds = pl_ent_list(pl_entity('ad'), $webCid, ['category' => $g('ad_category'), 'sort' => $elSort === 'latest' ? 'recent' : ''] + $_GET, $webUid, $elPage, $elPer);

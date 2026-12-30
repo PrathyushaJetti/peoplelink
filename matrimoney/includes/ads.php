@@ -24,6 +24,8 @@ $GLOBALS['PL_SETTINGS']['ads_banner_seconds'] = ['Advertisement banner: seconds 
 $GLOBALS['PL_SETTINGS']['ads_photo_mb'] = ['Events & Advertisements: largest photo (MB)', 15, 'int'];
 $GLOBALS['PL_SETTINGS']['ads_video_mb'] = ['Advertisements: largest video (MB)', 30, 'int'];
 
+$GLOBALS['PL_SETTINGS']['posts_delete_days'] = ['Events & Advertisements: days a finished post is kept before it is deleted for good, with its photos and videos (0 = no waiting)', 7, 'int'];
+
 const PL_ADS_PACKAGES = [['1 Month', 199, 30], ['3 Months', 399, 90], ['6 Months', 699, 180], ['12 Months', 1299, 365]];
 const PL_EVENT_FEE = 100;
 const PL_EVENT_MAX_DAYS = 31;
@@ -148,13 +150,64 @@ function pl_ads_daily(bool $force = false): void {
             if ($q->rowCount()) pl_notify_user((int)$r['user_id'], $r['community_id'] ? (int)$r['community_id'] : null, 'Advertisement ending soon',
                 '“' . $r['title'] . '” ends ' . ($left === 0 ? 'today' : ($left === 1 ? 'tomorrow' : 'on ' . date('d M Y', strtotime($r['end_date'])))) . '. Renew it to keep it on the homepage.', 'ad_expiry', 'advertisements', (int)$r['id']);
         }
-        foreach (rows("SELECT id, user_id, community_id, title FROM advertisements WHERE status='approved' AND end_date < ?", [$today]) as $r) {
+        foreach (rows("SELECT id, user_id, community_id, title, end_date FROM advertisements WHERE status='approved' AND end_date < ?", [$today]) as $r) {
             $q = db()->prepare("UPDATE advertisements SET status='expired' WHERE id=? AND status='approved'");
             $q->execute([(int)$r['id']]);
-            if ($q->rowCount() && $r['user_id']) pl_notify_user((int)$r['user_id'], $r['community_id'] ? (int)$r['community_id'] : null, 'Advertisement expired', '“' . $r['title'] . '” has ended and is no longer shown. You can renew it any time.', 'ad_expiry', 'advertisements', (int)$r['id']);
+            if ($q->rowCount() && $r['user_id']) pl_notify_user((int)$r['user_id'], $r['community_id'] ? (int)$r['community_id'] : null, 'Advertisement expired', '“' . $r['title'] . '” has ended and is no longer shown. Renew it before ' . date('d M Y', strtotime(pl_post_delete_on($r['end_date']))) . ', when it is deleted.', 'ad_expiry', 'advertisements', (int)$r['id']);
         }
+        foreach (rows("SELECT id, user_id, community_id, title, COALESCE(end_date, event_date) ends FROM events WHERE status='approved' AND COALESCE(end_date, event_date) < ?", [$today]) as $r) {
+            $q = db()->prepare("UPDATE events SET status='expired' WHERE id=? AND status='approved'");
+            $q->execute([(int)$r['id']]);
+            if ($q->rowCount() && $r['user_id']) pl_notify_user((int)$r['user_id'], $r['community_id'] ? (int)$r['community_id'] : null, 'Event finished', '“' . $r['title'] . '” is over and is no longer shown. It is deleted on ' . date('d M Y', strtotime(pl_post_delete_on($r['ends']))) . '. Download the attendee list before then if you need it.', 'ad_expiry', 'events', (int)$r['id']);
+        }
+        pl_posts_cleanup();
         pl_publish_due(); // ads that start today are announced today
     } catch (Throwable $e) { error_log('PL ads daily: ' . $e->getMessage()); }
+}
+
+/* ---------- deleting finished posts ---------- */
+
+/* the day clean-up was switched on: posts that were already over by then still get the full waiting time */
+function pl_posts_cleanup_since(): string {
+    static $d = null;
+    if ($d === null && ($d = (string)pl_setting('posts_cleanup_since')) === '') pl_setting_set('posts_cleanup_since', $d = date('Y-m-d'));
+    return $d;
+}
+
+/* the day a post with this last day is deleted */
+function pl_post_delete_on(string $end): string {
+    $n = max(0, (int)pl_setting('posts_delete_days'));
+    return max(date('Y-m-d', strtotime($end . ' +' . ($n + 1) . ' days')), date('Y-m-d', strtotime(pl_posts_cleanup_since() . " +$n days")));
+}
+
+/* Finished events and ads, with their files and data. Never a live post, an ad waiting for the admin (its days start when it
+   is approved), a paid post that was not published, or one with an open complaint. */
+function pl_posts_cleanup(): void {
+    $n = max(0, (int)pl_setting('posts_delete_days')); $today = date('Y-m-d');
+    if ($today < date('Y-m-d', strtotime(pl_posts_cleanup_since() . " +$n days"))) return;
+    foreach (['event' => ['COALESCE(t.end_date, t.event_date)', "'draft','rejected','pending'"], 'ad' => ['t.end_date', "'draft','rejected'"]] as $key => [$end, $unpaid]) {
+        $E = pl_entity($key);
+        foreach (rows("SELECT t.* FROM {$E['table']} t WHERE $end < ? - INTERVAL $n DAY AND (t.status='expired' OR (t.status IN ($unpaid) AND COALESCE(t.payment_status,'')<>'paid'))
+            AND NOT EXISTS (SELECT 1 FROM content_reports c WHERE c.entity='{$E['table']}' AND c.entity_id=t.id AND c.status IN ('submitted','under_review')) ORDER BY t.id LIMIT 200", [$today]) as $r) {
+            pl_entity_delete($E, (int)$r['id']);
+            pl_audit('auto_delete', $key, (int)$r['id'], (string)$r['title'], $r['community_id'] ? (int)$r['community_id'] : null, $r['status']);
+        }
+    }
+}
+
+/* Called by pl_entity_delete: registrations, enquiries and notifications of an event or ad go with it.
+   Payments and complaints stay. People registered for an event that has not taken place are told. */
+function pl_post_forget(array $E, array $r): void {
+    $k = [$E['table'], (int)$r['id']]; $going = [];
+    if ($E['key'] === 'event' && $r['status'] === 'approved' && (int)$r['is_active'] && max((string)$r['event_date'], (string)$r['end_date']) >= date('Y-m-d'))
+        $going = rows("SELECT DISTINCT user_id, community_id FROM enquiries WHERE entity=? AND entity_id=? AND kind='register' AND user_id IS NOT NULL", $k);
+    db()->prepare("DELETE a FROM admin_notifications a JOIN enquiries q ON a.entity='enquiries' AND a.entity_id=q.id WHERE q.entity=? AND q.entity_id=?")->execute($k);
+    db()->prepare('DELETE FROM admin_notifications WHERE entity IN (?,?) AND entity_id=?')->execute([$E['key'], ...$k]);
+    db()->prepare('DELETE FROM enquiries WHERE entity=? AND entity_id=?')->execute($k);
+    db()->prepare('DELETE v FROM notification_reads v JOIN user_notifications n ON n.id=v.notification_id WHERE n.entity=? AND n.entity_id=?')->execute($k);
+    db()->prepare('DELETE FROM user_notifications WHERE entity=? AND entity_id=?')->execute($k);
+    foreach ($going as $g) pl_notify_user((int)$g['user_id'], $g['community_id'] ? (int)$g['community_id'] : null, 'Event cancelled',
+        '“' . $r['title'] . '” on ' . date('d M Y', strtotime($r['event_date'])) . ' was removed, so your registration is cancelled.', 'event');
 }
 
 /* ---------- banner and video ---------- */
