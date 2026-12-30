@@ -182,7 +182,7 @@ $abServices = [
                 <?php foreach ($abShow as $c): ?>
                 <span class="ab-comm"><?= pl_comm_icon($c, 'inline') ?> <?= htmlspecialchars((string)$c['name'], ENT_QUOTES, 'UTF-8') ?></span>
                 <?php endforeach; ?>
-                <?php if (!$abOwn && $abCount > count($abShow)): ?><a class="ab-comm more" href="community-page.php">+<?= $abCount - count($abShow) ?> more <i class="fa-solid fa-arrow-right"></i></a><?php endif; ?>
+                <?php if (!$abOwn && $abCount > count($abShow)): ?><a class="ab-comm more" href="communities.php">+<?= $abCount - count($abShow) ?> more <i class="fa-solid fa-arrow-right"></i></a><?php endif; ?>
             </div>
         </div>
         <?php endif; ?>

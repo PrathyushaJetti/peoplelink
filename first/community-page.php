@@ -10,6 +10,8 @@ $cm = $slug !== '' ? pl_community_page($slug) : null;
 $plOwnComm = ($plLoggedUser && ($plLoggedUser['role'] ?? '') !== 'admin' && !empty($plLoggedUser['community_id'])) ? (rows('SELECT * FROM communities WHERE id=?', [(int)$plLoggedUser['community_id']])[0] ?? null) : null;
 // members are locked to their community: the list of all communities and other communities' pages open their own instead
 if ($plOwnComm && (!$cm || (int)$cm['id'] !== (int)$plOwnComm['id'])) { header('Location: community-page.php?c=' . urlencode($plOwnComm['slug'])); exit; }
+// without a community, a page to return to or "Join", this address is the plain list
+if ($slug === '' && !$plNext && !isset($_GET['join']) && (!$plLoggedUser || ($plLoggedUser['role'] ?? '') === 'admin')) { header('Location: communities.php'); exit; }
 if ($cm && $plLoggedUser && $_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['choose'] ?? '') === '1') {
     if (hash_equals((string)($_SESSION['csrf'] ?? ''), (string)($_POST['csrf'] ?? '')) && !$plOwnComm && ($plLoggedUser['role'] ?? '') !== 'admin') {
         db()->prepare('UPDATE users SET community_id=? WHERE id=? AND community_id IS NULL')->execute([(int)$cm['id'], (int)$plLoggedUser['id']]);

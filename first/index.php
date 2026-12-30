@@ -692,7 +692,7 @@ include('header.php'); ?>
 
                 <div class="pl-community-action">
 
-                    <a href="community-page.php" class="pl-view-all">
+                    <a href="communities.php" class="pl-view-all">
                         <span>
                             View All Communities
                         </span>
@@ -1051,7 +1051,7 @@ include('header.php'); ?>
                 </strong>
             </div>
 
-            <a href="/peoplelink/first/community-page.php">
+            <a href="/peoplelink/first/community-page.php?join=1">
                 Join the Community
                 <i class="fa-solid fa-arrow-right"></i>
             </a>
@@ -1070,7 +1070,7 @@ include('header.php'); ?>
 document.querySelectorAll('.pl-community-card[data-community]').forEach(function (card) {
     card.addEventListener('click', function () {
         var name = card.getAttribute('data-community');
-        setTimeout(function () { location.href = name === 'Other Communities' ? 'community-page.php' : 'community-page.php?c=' + encodeURIComponent(name); }, 150);
+        setTimeout(function () { location.href = name === 'Other Communities' ? 'communities.php' : 'community-page.php?c=' + encodeURIComponent(name); }, 150);
     });
 });
 </script>

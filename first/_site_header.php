@@ -183,7 +183,7 @@
                 <div class="pl-mobile-actions">
 
                     <a
-                        href="/peoplelink/first/community-page.php"
+                        href="/peoplelink/first/community-page.php?join=1"
                         class="pl-mobile-community"
                     >
 

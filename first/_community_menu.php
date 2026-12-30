@@ -25,6 +25,6 @@ if ($plCmOwn):
                         <a href="/peoplelink/first/community-page.php?c=kamma"><?= pl_comm_icon(['slug' => 'kamma', 'name' => 'Kamma'], 'inline') ?> Kamma</a>
                         <a href="/peoplelink/first/community-page.php?c=kapu"><?= pl_comm_icon(['slug' => 'kapu', 'name' => 'Kapu'], 'inline') ?> Kapu</a>
                         <a href="/peoplelink/first/community-page.php?c=banjara"><?= pl_comm_icon(['slug' => 'banjara', 'name' => 'Banjara'], 'inline') ?> Banjara</a>
-                        <a href="/peoplelink/first/community-page.php" class="pl-dropdown-all">View All Communities <i class="fa-solid fa-arrow-right"></i></a>
+                        <a href="/peoplelink/first/communities.php" class="pl-dropdown-all">View All Communities <i class="fa-solid fa-arrow-right"></i></a>
 <?php endif; ?>
 <script src="/peoplelink/first/js/pl-master.js?v=5" defer></script><?php /* master data suggestions on every form (State, District, City, Qualification, Occupation ...) */ ?>

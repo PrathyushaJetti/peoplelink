@@ -86,6 +86,17 @@ function pl_comm_visual_css(): string {
         . '.pl-cv.sm .pl-cv-mark{width:58px;height:58px;font-size:26px;border-radius:18px}.pl-cv.sm .pl-cv-name{font-size:17px}.pl-cv.sm{min-height:140px}</style>';
 }
 
+/* the community's photo for a list card: the small copy when there is one, '' when the community has no photo */
+function pl_comm_card_photo(array $c): string {
+    foreach (['banner', 'about_banner', 'history_image'] as $col) {
+        $u = trim((string)($c[$col] ?? ''));
+        if ($u === '') continue;
+        $small = str_replace('/images/communities/', '/images/communities/thumbs/', $u);
+        return $small !== $u && is_file(dirname(__DIR__, 3) . $small) ? $small : $u;
+    }
+    return '';
+}
+
 /* credits for the free-licence community photos (communities-content.json) that the page is still showing;
    $only limits it to some photos, e.g. ['banner'] */
 function pl_comm_photo_credits(array $c, array $only = []): array {

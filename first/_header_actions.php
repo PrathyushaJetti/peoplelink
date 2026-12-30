@@ -35,7 +35,7 @@ if (!isset($plUserName)) {
                     <?= function_exists('pl_comm_icon') ? pl_comm_icon($plMyComm, 'inline') : '<i class="fa-solid fa-users"></i>' ?> <?= htmlspecialchars($plMyComm['name'], ENT_QUOTES, 'UTF-8') ?>
                 </a>
                 <?php else: ?>
-                <a href="/peoplelink/first/community-page.php" class="pl-community-button">
+                <a href="/peoplelink/first/community-page.php?join=1" class="pl-community-button">
                     <i class="fa-solid fa-users"></i> Join the Community
                 </a>
                 <?php endif; ?>

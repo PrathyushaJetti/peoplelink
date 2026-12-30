@@ -69,7 +69,7 @@ if ($plLoggedIn) {
                 <a href="/peoplelink/first/contact.php" class="<?= $plNav('contact.php') ?>">Contact</a>
 
                 <div class="pl-mobile-actions">
-                    <a href="community-page.php" class="pl-mobile-community"><i class="fa-solid fa-users"></i> Join the Community</a>
+                    <a href="community-page.php?join=1" class="pl-mobile-community"><i class="fa-solid fa-users"></i> Join the Community</a>
                     <a href="/peoplelink/first/coming-soon.php" class="pl-mobile-download"><i class="fa-solid fa-mobile-screen-button"></i> Download App</a>
                 </div>
             </nav>
@@ -96,7 +96,7 @@ if ($plLoggedIn) {
                     <?= function_exists('pl_comm_icon') ? pl_comm_icon($plMyComm, 'inline') : '<i class="fa-solid fa-users"></i>' ?> <?= htmlspecialchars($plMyComm['name'], ENT_QUOTES, 'UTF-8') ?>
                 </a>
                 <?php else: ?>
-                <a href="community-page.php" class="pl-community-button">
+                <a href="community-page.php?join=1" class="pl-community-button">
                     <i class="fa-solid fa-users"></i> Join the Community
                 </a>
                 <?php endif; ?>

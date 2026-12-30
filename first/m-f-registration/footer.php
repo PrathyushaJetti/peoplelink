@@ -136,7 +136,7 @@
                         </li>
 
                         <li>
-                            <a href="/peoplelink/first/community-page.php">
+                            <a href="/peoplelink/first/communities.php">
                                 Our Communities
                             </a>
                         </li>
