@@ -24,7 +24,7 @@ $asPost = '/peoplelink/first/events-ads/post-event-ad.php?kind=advertisement';
         <a class="as-slide" href="/peoplelink/first/events-ads/event-ad-details.php?type=ad&amp;id=<?= (int)$a['id'] ?>">
           <span class="as-pic">
             <?php if ($a['banner']): ?>
-            <img class="as-pic-bg" src="<?= $asE($a['banner']) ?>" alt="" aria-hidden="true"<?= $i ? ' loading="lazy"' : '' ?>>
+            <img class="as-pic-bg" src="<?= $asE(pl_thumb($a['banner'])) ?>" alt="" aria-hidden="true"<?= $i ? ' loading="lazy"' : '' ?>>
             <img class="as-pic-main" src="<?= $asE($a['banner']) ?>" alt="<?= $asE($a['title']) ?>"<?= $i ? ' loading="lazy"' : '' ?>>
             <?php else: ?><i class="fa-solid fa-bullhorn" aria-hidden="true"></i><?php endif; ?>
           </span>

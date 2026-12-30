@@ -10,7 +10,7 @@ if (!array_filter($hf)) return;
 $hfE = fn($v) => htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8');
 $hfCut = fn($v, int $n) => $hfE(mb_strimwidth(trim(preg_replace('/\s+/', ' ', (string)$v)), 0, $n, '…'));
 /* the whole photo or poster is shown on a soft copy of itself */
-$hfPic = fn(string $src, string $alt) => '<img class="hf-blur" src="' . $hfE($src) . '" alt="" aria-hidden="true" loading="lazy"><img class="hf-photo" src="' . $hfE($src) . '" alt="' . $hfE($alt) . '" loading="lazy">';
+$hfPic = fn(string $src, string $alt, bool $small = false) => '<img class="hf-blur" src="' . $hfE(pl_thumb($src)) . '" alt="" aria-hidden="true" loading="lazy"><img class="hf-photo" src="' . $hfE($small ? pl_thumb($src) : $src) . '" alt="' . $hfE($alt) . '" loading="lazy">';
 $hfHead = function (string $title, string $text, string $all, string $url) use ($hfE) { ?>
     <div class="hf-head">
       <div><h2><?= $hfE($title) ?></h2><p><?= $hfE($text) ?></p></div>
@@ -67,7 +67,7 @@ $hfInvite = function (string $title, string $text, string $btn, string $url) use
     <div class="hf-rail">
       <?php foreach ($hfItems as $m): ?>
       <article class="hf-item" data-kind="<?= $hfE($m['category_name']) ?>">
-        <div class="hf-pic"><?php if ($m['image']): ?><?= $hfPic($m['image'], $m['title']) ?><?php else: ?><i class="fa-solid fa-store" aria-hidden="true"></i><?php endif; ?></div>
+        <div class="hf-pic"><?php if ($m['image']): ?><?= $hfPic($m['image'], $m['title'], true) ?><?php else: ?><i class="fa-solid fa-store" aria-hidden="true"></i><?php endif; ?></div>
         <div class="hf-item-text">
           <strong><?= $hfE($m['price_text']) ?></strong>
           <h3><a href="/peoplelink/first/marketplace/marketplace-listing-details.php?id=<?= (int)$m['id'] ?>"><?= $hfE($m['title']) ?></a></h3>
@@ -87,7 +87,7 @@ $hfInvite = function (string $title, string $text, string $btn, string $url) use
     <div class="hf-rail">
       <?php foreach ($hf['leaders'] as $l): $hfAll = $l['leader_scope'] === 'global'; $hfPlace = implode(', ', array_filter([$l['city'] ?? '', $l['region'] ?? '', $hfAll ? $l['country'] ?? '' : ''])); ?>
       <article class="hf-lead">
-        <span class="hf-face"><?php if ($l['photo']): ?><img src="<?= $hfE($l['photo']) ?>" alt="" loading="lazy"><?php else: ?><i class="fa-solid fa-user-tie" aria-hidden="true"></i><?php endif; ?></span>
+        <span class="hf-face"><?php if ($l['photo']): ?><img src="<?= $hfE(pl_thumb($l['photo'])) ?>" alt="" loading="lazy"><?php else: ?><i class="fa-solid fa-user-tie" aria-hidden="true"></i><?php endif; ?></span>
         <div>
           <small><?= $hfE($hfAll ? 'Global leader' : $l['community_name']) ?></small>
           <h3><a href="/peoplelink/first/<?= $hfAll ? 'global' : 'community' ?>-leadership.php?id=<?= (int)$l['id'] ?>#leader-profile"><?= $hfE($l['name']) ?></a></h3>

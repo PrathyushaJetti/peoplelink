@@ -233,7 +233,7 @@ include 'header.php'; ?>
                 <?php foreach ($mpLatest as $m): ?>
                 <article class="pl-market-listing-card" data-name="<?= h($m['title']) ?>" data-category="<?= h($m['category_name']) ?>" data-location="<?= h($m['location_text']) ?>" data-date="<?= h($m['posted']) ?>" data-price="<?= (int)$m['price'] ?>">
                     <div class="pl-market-listing-image">
-                        <?php if ($m['image']): ?><img src="<?= h($m['image']) ?>" alt="<?= h($m['title']) ?>" loading="lazy"><?php else: ?><img src="images/no-photo.svg" alt="" loading="lazy"><?php endif; ?>
+                        <?php if ($m['image']): ?><img src="<?= h(pl_thumb($m['image'])) ?>" alt="<?= h($m['title']) ?>" loading="lazy"><?php else: ?><img src="images/no-photo.svg" alt="" loading="lazy"><?php endif; ?>
                         <?php if (!empty($m['is_featured'])): ?><span class="pl-market-featured-badge"><i class="bi bi-star-fill"></i> Featured</span><?php endif; ?>
                         <button type="button" class="pl-market-save" data-live="1" data-save-id="<?= (int)$m['id'] ?>" data-saved="<?= !empty($m['saved']) ? '1' : '0' ?>" aria-pressed="<?= !empty($m['saved']) ? 'true' : 'false' ?>" aria-label="Save <?= h($m['title']) ?>"><i class="bi <?= !empty($m['saved']) ? 'bi-heart-fill' : 'bi-heart' ?>"></i></button>
                     </div>
@@ -326,7 +326,7 @@ include 'header.php'; ?>
             <div class="pl-mh-strip-row">
                 <?php foreach ($__list as $m): ?>
                 <a class="pl-mh-mini" href="marketplace-listing-details.php?id=<?= (int)$m['id'] ?>">
-                    <img src="<?= h($m['image'] ?: 'images/no-photo.svg') ?>" alt="" loading="lazy">
+                    <img src="<?= h(pl_thumb($m['image']) ?: 'images/no-photo.svg') ?>" alt="" loading="lazy">
                     <span><small><?= h($m['category_text']) ?></small><strong><?= h($m['title']) ?></strong><b><?= h($m['price_text']) ?></b></span>
                 </a>
                 <?php endforeach; ?>
