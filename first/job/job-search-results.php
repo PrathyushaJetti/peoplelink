@@ -276,6 +276,8 @@ $displayJobs = $filteredJobs; // all 20 of this page (page numbers below)
          MAIN FOOTER
     ====================================================== -->
 
+    <?php include dirname(__DIR__) . '/_app_download.php'; ?>
+
     <div class="pl-footer-main">
 
         <div class="pl-footer-container">

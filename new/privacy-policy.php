@@ -1,4 +1,5 @@
 <?php
+require_once dirname(__DIR__) . '/matrimoney/includes/bridge.php'; // before any output: it starts the session
 
 /*
 |--------------------------------------------------------------------------
@@ -1734,6 +1735,7 @@ $logo = "images/logo.jpeg";
 
 
 <body>
+<?php $plAppBar = true; include dirname(__DIR__) . '/first/_app_top.php'; ?>
 
 
 <div class="plt-page">
@@ -2046,6 +2048,7 @@ $logo = "images/logo.jpeg";
          PREMIUM FOOTER
     ========================================================== -->
 
+    <?php include dirname(__DIR__) . '/first/_app_download.php'; ?>
     <footer class="plt-footer">
 
 

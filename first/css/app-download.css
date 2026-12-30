@@ -1,0 +1,55 @@
+/* "Download the app" buttons at the top and bottom of every page (_app_top.php, _app_download.php).
+   The PeopleLink Technologies website has its own version, assets/css/pl-app.css. */
+:root { --app-bar: #092b4c; --app-ink: #092b4c; --app-text: #41546b; --app-band: #e6f1fb; --app-ring: #1689cf; --app-focus: #f58a16; }
+.pl-app-top, .pl-app-band, .pl-app-stores { font-family: "Inter", "Segoe UI", Arial, sans-serif; }
+.pl-app-top *, .pl-app-band *, .pl-app-stores * { box-sizing: border-box; }
+.pl-app-top svg, .pl-app-stores svg { display: block; flex: none; }
+
+/* top: a short text and two small buttons */
+.pl-app-top { display: flex; align-items: center; justify-content: center; gap: 8px; min-width: 0; }
+.pl-app-top-text { margin-right: 4px; font-size: 12.5px; font-weight: 700; line-height: 1.15; color: #fff; white-space: nowrap; }
+.pl-app-top a.pl-app-btn { display: inline-flex; align-items: center; gap: 7px; height: 28px; padding: 0 11px 0 9px; border-radius: 8px; background: #fff; color: #10233f !important; font-size: 12.5px; font-weight: 700; line-height: 1; white-space: nowrap; text-decoration: none !important; transition: background .2s, transform .2s; }
+.pl-app-top a.pl-app-btn:hover { background: #ffe9d2; transform: translateY(-1px); }
+.pl-app-top a.pl-app-btn:focus-visible { outline: 3px solid var(--app-focus); outline-offset: 2px; }
+.pl-app-top svg { width: 15px; height: 15px; }
+/* pages without the site header have the bar on its own */
+.pl-app-bar { background: var(--app-bar); padding: 7px 14px; }
+
+/* bottom: text and store buttons on the left, the app on the right */
+.pl-app-band { position: relative; overflow: hidden; background: var(--app-band); color: var(--app-ink); text-align: left; }
+.pl-app-band-in { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) 480px; align-items: center; gap: 24px; width: min(1380px, calc(100% - 70px)); min-height: 300px; margin: 0 auto; }
+.pl-app-band-text { padding: 36px 0; }
+.pl-app-band h2 { margin: 0 0 10px; font: 800 clamp(26px, 3vw, 38px)/1.15 "Manrope", "Inter", "Segoe UI", sans-serif; letter-spacing: -.02em; color: var(--app-ink); }
+.pl-app-band p { max-width: 54ch; margin: 0 0 20px; font-size: 16.5px; line-height: 1.6; color: var(--app-text); }
+.pl-app-stores { display: flex; flex-wrap: wrap; gap: 12px; }
+.pl-app-stores a.pl-app-btn { display: inline-flex; align-items: center; gap: 12px; min-width: 196px; height: 60px; padding: 0 20px 0 16px; border-radius: 13px; background: #0b1626; color: #fff !important; text-decoration: none !important; transition: background .2s, transform .2s, box-shadow .2s; }
+.pl-app-stores a.pl-app-btn:hover { background: #1b2c45; transform: translateY(-2px); box-shadow: 0 12px 24px rgba(11, 22, 38, .24); }
+.pl-app-stores a.pl-app-btn:focus-visible { outline: 3px solid var(--app-focus); outline-offset: 3px; }
+.pl-app-stores svg { width: 28px; height: 28px; }
+.pl-app-stores small { display: block; margin-bottom: 3px; font-size: 12px; font-weight: 500; line-height: 1.1; color: #c9d5e4; }
+.pl-app-stores strong { display: block; font-size: 18px; font-weight: 700; line-height: 1.1; color: #fff; }
+.pl-app-pic { position: relative; align-self: end; height: 300px; }
+.pl-app-pic::before { content: ""; position: absolute; left: 50%; top: 34px; width: 460px; height: 460px; margin-left: -230px; border-radius: 50%; background: var(--app-ring); opacity: .22; }
+.pl-app-pic img { position: absolute; left: 50%; top: 6px; width: 420px; max-width: none; height: auto; transform: translateX(-52%); -webkit-mask-image: linear-gradient(90deg, transparent, #000 4.5%); mask-image: linear-gradient(90deg, transparent, #000 4.5%); }
+body:has(> .plt-header) .pl-app-band-in, body:has(.plt-page .plt-header) .pl-app-band-in { width: min(1232px, calc(100% - 32px)); }
+@media (max-width: 900px) { .pl-app-band-in { grid-template-columns: minmax(0, 1fr) 300px; gap: 12px; } .pl-app-pic img { width: 360px; top: 20px; } }
+@media (max-width: 700px) {
+  .pl-app-band-in { grid-template-columns: minmax(0, 1fr); gap: 0; width: calc(100% - 30px); }
+  .pl-app-band-text { padding: 28px 0 0; } .pl-app-band p { font-size: 15.5px; margin-bottom: 18px; }
+  .pl-app-stores a.pl-app-btn { flex: 1 1 150px; min-width: 0; gap: 10px; height: 56px; padding: 0 12px; } .pl-app-stores strong { font-size: 16px; } .pl-app-stores small { font-size: 11.5px; } .pl-app-stores svg { width: 24px; height: 24px; }
+  .pl-app-pic { height: 216px; margin-top: 18px; } .pl-app-pic::before { top: 22px; width: 330px; height: 330px; margin-left: -165px; } .pl-app-pic img { width: 330px; top: 4px; }
+}
+@media (max-width: 400px) { .pl-app-top { gap: 6px; } .pl-app-top-text { font-size: 12px; margin-right: 2px; } .pl-app-top a.pl-app-btn { padding: 0 9px 0 8px; font-size: 12px; gap: 6px; } .pl-app-bar { padding: 7px 10px; } }
+@media (max-width: 350px) { .pl-app-top-text { white-space: normal; flex: none; width: 74px; font-size: 11.5px; } .pl-app-top a.pl-app-btn { padding: 0 8px 0 7px; font-size: 11.5px; gap: 5px; } }
+@media (prefers-reduced-motion: reduce) { .pl-app-btn { transition: none !important; } }
+@media print { .pl-app-top, .pl-app-band { display: none; } }
+
+/* inside the site header: in the blue bar on desktop, a row of its own above it on phones and tablets.
+   That row scrolls away with the page (_brand.php), the blue bar and the menu stay. */
+@media (min-width: 951px) { .pl-topbar .pl-app-top { margin-left: auto; margin-right: 26px; } .pl-topbar .pl-top-right { flex: none; } }
+@media (min-width: 951px) and (max-width: 1040px) { .pl-topbar .pl-app-top { margin-right: 16px; } .pl-topbar .pl-top-left, .pl-topbar .pl-top-right { gap: 16px; } }
+@media (max-width: 950px) {
+  .pl-header .pl-topbar > .pl-container { flex-wrap: wrap; row-gap: 0 !important; }
+  .pl-topbar .pl-top-left { min-height: 30px; }
+  .pl-topbar .pl-app-top { order: -1; flex: 0 0 100%; height: 44px; border-bottom: 1px solid rgba(255, 255, 255, .16); }
+}

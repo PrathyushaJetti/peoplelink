@@ -122,3 +122,5 @@ html body .pl-header-actions .pl-community-button i, html body .pl-header-action
 html body .pl-header-actions .pl-community-button:hover { filter: brightness(1.06); transform: translateY(-1px); color: #fff !important; }
 html body .pl-header-actions a.pl-login-btn:focus-visible, html body .pl-header-actions .pl-community-button:focus-visible { outline: 3px solid #f58a16; outline-offset: 2px; }
 html body .pl-header-actions a.pl-login-btn + .pl-community-button { margin-left: 6px; }
+/* the blue bar has the app buttons on every screen, so the menu row does not repeat them */
+@media (min-width: 951px) { html body .pl-navbar .pl-header-actions .pl-download-button { display: none !important; } }

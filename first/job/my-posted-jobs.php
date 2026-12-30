@@ -191,6 +191,8 @@ $shown = array_values(array_filter($items, function ($j) use ($tab, $q, $type) {
          MAIN FOOTER
     ====================================================== -->
 
+    <?php include dirname(__DIR__) . '/_app_download.php'; ?>
+
     <div class="pl-footer-main">
 
         <div class="pl-footer-container">

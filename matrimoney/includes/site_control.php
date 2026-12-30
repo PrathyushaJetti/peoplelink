@@ -7,6 +7,8 @@ $GLOBALS['PL_SETTINGS'] += [
     'app_logo' => ['Logo (login pages, admin, receipts, emails and the app)', '', 'image'],
     'support_email' => ['Support email shown to members', '', 'text'],
     'support_mobile' => ['Support mobile number shown to members', '', 'text'],
+    'play_store_url' => ['Google Play link of the app (empty = "Coming soon" on both websites)', '', 'store:play.google.com'],
+    'app_store_url' => ['Apple App Store link of the app (empty = "Coming soon" on both websites)', '', 'store:apps.apple.com'],
     'default_per_page' => ['Default items per page in lists (app)', 20, 'int'],
     'maintenance_mode' => ['Maintenance mode: members see a maintenance message (admins can still log in)', 0, 'bool'],
     'maintenance_message' => ['Maintenance message', 'PeopleLink is being updated. Please check back in a little while.', 'text'],
@@ -17,6 +19,11 @@ const PL_SITE_MODULES = PL_HOME_MODULES;
 function pl_logo_url(): string {
     $u = trim((string)pl_setting('app_logo'));
     return $u !== '' ? $u : LOGO_URL . '?v=plc1';
+}
+
+/* where the "Download the app" buttons lead; '' until the app is in that store */
+function pl_app_links(): array {
+    return ['android' => trim((string)pl_setting('play_store_url')), 'ios' => trim((string)pl_setting('app_store_url'))];
 }
 
 const PL_MATRIMONY_ACTIONS = ['send_interest', 'respond_interest', 'withdraw_interest', 'contact_request', 'contact_respond', 'contact_cancel', 'contact_requests', 'package_details',

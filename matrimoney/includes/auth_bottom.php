@@ -1,4 +1,5 @@
   </div></div></div>
+<?php include dirname(__DIR__, 2) . '/first/_app_download.php'; ?>
 <script>
 // show / hide password
 document.querySelectorAll('input[type="password"]').forEach(function (inp) {

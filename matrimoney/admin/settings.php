@@ -18,6 +18,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if ($type === 'bool') $v = empty($_POST[$k]) ? 0 : 1;
         elseif ($type === 'int') $v = max(0, (int)($_POST[$k] ?? $def));
         elseif (str_starts_with($type, 'cats:')) $v = implode(',', array_map('intval', (array)($_POST[$k] ?? [])));
+        elseif (str_starts_with($type, 'store:')) {
+            $v = mb_substr(trim((string)($_POST[$k] ?? '')), 0, 500); $host = substr($type, 6);
+            if ($v !== '' && (parse_url($v, PHP_URL_SCHEME) !== 'https' || parse_url($v, PHP_URL_HOST) !== $host || !filter_var($v, FILTER_VALIDATE_URL))) { $err = 'App link not saved. Paste the full link from the store, starting with https://' . $host . '/'; continue; }
+        }
         else $v = mb_substr(trim((string)($_POST[$k] ?? '')), 0, 500);
         pl_setting_set($k, $v);
     }
@@ -38,6 +42,7 @@ function pl_setting_control(string $k, array $def): string {
         foreach (pl_categories(substr($type, 5), false) as $c) $h .= '<label class="chk"><input type="checkbox" name="' . e($k) . '[]" value="' . (int)$c['id'] . '"' . (in_array((string)$c['id'], $on, true) ? ' checked' : '') . '> ' . e($c['name']) . '</label>';
         return $h . '</div>';
     }
+    if (str_starts_with($type, 'store:')) return '<label>' . e($l) . '</label><input type="url" name="' . e($k) . '" value="' . e($v) . '" placeholder="https://' . e(substr($type, 6)) . '/...">';
     return '<label>' . e($l) . '</label><input name="' . e($k) . '" value="' . e($v) . '"' . ($type === 'int' ? ' type="number" min="0"' : '') . '>';
 }
 

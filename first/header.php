@@ -35,6 +35,7 @@ if ($plLoggedIn) {
                 <span><i class="fa-solid fa-heart"></i> Connecting Communities</span>
                 <span><i class="fa-solid fa-location-dot"></i> Communities Across India</span>
             </div>
+            <?php include __DIR__ . '/_app_top.php'; ?>
             <div class="pl-top-right">
                 <a href="/peoplelink/module-4/Frontend/pages/support.php">Help & Support</a>
                 <a href="/peoplelink/first/contact.php">Contact Us</a>

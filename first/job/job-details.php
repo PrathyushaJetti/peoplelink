@@ -329,6 +329,8 @@ $similarJobs = array_map(fn($s) => ['id' => $s['id'], 'title' => $s['title'], 'c
          MAIN FOOTER
     ====================================================== -->
 
+    <?php include dirname(__DIR__) . '/_app_download.php'; ?>
+
     <div class="pl-footer-main">
 
         <div class="pl-footer-container">

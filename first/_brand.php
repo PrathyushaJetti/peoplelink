@@ -40,13 +40,14 @@ if (realpath($_SERVER['SCRIPT_FILENAME'] ?? '') === __FILE__) { http_response_co
 
 /* The whole header stays at the top while scrolling: the blue bar and the logo + menu row under it.
    position:sticky keeps the header's own space in the page, so it never covers content. */
-.pl-header { position: sticky !important; top: 0 !important; z-index: 9999; background: #fff; transition: box-shadow .25s ease; }
+.pl-header { position: sticky !important; top: calc(-1 * var(--pl-app-row, 0px)) !important; z-index: 9999; background: #fff; transition: box-shadow .25s ease; }
 /* The menu row gets slimmer once the page scrolls. The margin gives that height back, so the page below does not jump. */
 .pl-header.pl-header-scrolled { margin-bottom: var(--pl-shrink, 0px); box-shadow: 0 6px 24px rgba(9, 43, 76, .13) !important; border-bottom-color: rgba(9, 43, 76, .10); }
 .pl-header.pl-header-scrolled .pl-navbar, .pl-header.pl-header-scrolled .pl-navbar > .pl-container { min-height: 72px !important; }
 @media (min-width: 951px) { .pl-header.pl-header-scrolled .pl-main-nav .pl-nav-link, .pl-header.pl-header-scrolled .pl-main-nav .pl-nav-dropdown-btn { min-height: 72px !important; } }
-/* Phones and tablets: a slim blue bar above the logo row */
+/* Phones and tablets: a slim blue bar above the logo row. The app buttons row above it scrolls away with the page. */
 @media (max-width: 950px) {
+  .pl-header:has(.pl-app-top) { --pl-app-row: 44px; }
   .pl-header .pl-topbar { display: block !important; min-height: 30px !important; }
   .pl-header .pl-topbar > .pl-container { min-height: 30px !important; gap: 12px; }
   .pl-header .pl-top-left, .pl-header .pl-top-right { gap: 18px; }
@@ -94,7 +95,7 @@ body { overflow-x: hidden !important; }
     });
   }
   function apply() {
-    var sh = h.offsetHeight;
+    var sh = h.offsetHeight + (parseFloat(getComputedStyle(h).top) || 0); /* the part that stays on screen */
     document.documentElement.style.setProperty('--pl-header-h', sh + 'px');
     document.documentElement.style.scrollPaddingTop = (sh + 12) + 'px';
     sticky.forEach(function (o) { o.el.style.top = (o.top + sh) + 'px'; });

@@ -20,6 +20,7 @@
 .auth-help{text-align:center;margin-top:10px;font-size:.85rem;color:var(--muted)}.auth-help a{color:var(--blue);font-weight:600}
 @media (max-width:900px){.auth-mobile-logo{display:block}.auth-back{position:static;margin:0 0 18px;align-self:flex-start}.auth-form{justify-content:flex-start;padding-top:28px}.auth-form .auth-card{margin:0}}
 </style></head><body>
+<?php $plAppBar = true; include dirname(__DIR__, 2) . '/first/_app_top.php'; ?>
 <div class="auth">
   <div class="auth-art">
     <div class="brand"><a href="<?= e(FRONTEND_URL) ?>index.php" aria-label="PeopleLink home"><img class="logo" src="<?= e((function_exists('pl_logo_url') ? pl_logo_url() : LOGO_URL)) ?>" alt="PeopleLink"></a></div>

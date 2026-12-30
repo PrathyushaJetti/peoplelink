@@ -110,6 +110,7 @@ if ($plLoggedIn) {
             </div>
 
 
+            <?php include dirname(__DIR__) . '/_app_top.php'; ?>
             <div class="pl-top-right">
 
                 <a href="/peoplelink/module-4/Frontend/pages/support.php">

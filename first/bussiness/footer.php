@@ -4,6 +4,8 @@
 
 <footer class="pl-footer" id="contact">
 
+    <?php include dirname(__DIR__) . '/_app_download.php'; ?>
+
 
     <!-- =====================================================
          FOOTER TOP CTA
@@ -42,18 +44,6 @@
                     <?= !empty($_SESSION['uid']) ? 'Go to My Community' : 'Join the Community' ?>
 
                     <i class="fa-solid fa-arrow-right"></i>
-
-                </a>
-
-
-                <a
-                    href="#downloadApp"
-                    class="pl-footer-secondary-btn"
-                >
-
-                    <i class="fa-solid fa-mobile-screen-button"></i>
-
-                    Download App
 
                 </a>
 

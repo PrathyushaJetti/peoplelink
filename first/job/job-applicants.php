@@ -156,6 +156,8 @@ $methodLabel = ['in_app' => 'PeopleLink', 'email' => 'Email', 'whatsapp' => 'Wha
          MAIN FOOTER
     ====================================================== -->
 
+    <?php include dirname(__DIR__) . '/_app_download.php'; ?>
+
     <div class="pl-footer-main">
 
         <div class="pl-footer-container">

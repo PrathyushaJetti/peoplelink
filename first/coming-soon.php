@@ -8,6 +8,8 @@
 $logo = "images/logo.jpeg?v=plc1";
 require_once dirname(__DIR__) . '/matrimoney/includes/bridge.php';
 $csC = pl_contact_info(); // same details as the Contact Us page
+require_once __DIR__ . '/_app_store.php';
+$csApp = array_filter(pl_app_links()); // the stores the app is already in
 $csH = fn($v) => htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8');
 $csWa = array_values(array_filter($csC['social'], fn($s) => $s['key'] === 'whatsapp'))[0]['url'] ?? '';
 ?>
@@ -23,7 +25,7 @@ $csWa = array_values(array_filter($csC['social'], fn($s) => $s['key'] === 'whats
 <meta name="description"
       content="PeopleLink - One Platform. Many Communities. Stronger Connections.">
 
-<title>PeopleLink | Coming Soon</title>
+<title>PeopleLink Communities App | Android and iPhone</title>
 
 
 <!-- Bootstrap Icons -->
@@ -3305,6 +3307,22 @@ body {
 
 </style>
 
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Manrope:wght@600;700;800&display=swap" rel="stylesheet">
+<style>
+.pl-coming-page-wrap, .pl-coming-page-wrap * { box-sizing: border-box; }
+.pl-coming-page-wrap { font-family: "Inter", "Segoe UI", Arial, sans-serif; }
+.pl-coming-page-wrap h1, .pl-coming-page-wrap h2 { font-family: "Manrope", "Inter", "Segoe UI", Arial, sans-serif; }
+.pl-hero-content .pl-app-stores { margin: 20px 0 14px; }
+.pl-coming-page-wrap .pl-app-box { grid-template-columns: minmax(0, 1fr) minmax(0, 440px); padding-bottom: 0; }
+.pl-coming-page-wrap .pl-app-content { padding-bottom: 40px; }
+.pl-coming-page-wrap .cs-pic { align-self: end; display: block; overflow: hidden; height: 300px; }
+.cs-pic img { display: block; width: 440px; max-width: 100%; height: auto; margin: 0 auto; }
+.pl-app-stores.cs-stores { margin-top: 18px; }
+.pl-app-stores.cs-stores a.pl-app-btn { background: #fff; color: #0b1626 !important; }
+.pl-app-stores.cs-stores strong { color: #0b1626; } .pl-app-stores.cs-stores small { color: #41546b; }
+@media (max-width: 1000px) { .pl-coming-page-wrap .pl-app-box { grid-template-columns: minmax(0, 1fr); gap: 0; } .pl-coming-page-wrap .pl-app-content { padding-bottom: 24px; } .pl-coming-page-wrap .cs-pic { height: 240px; } .cs-pic img { width: 360px; } }
+@media (max-width: 650px) { .pl-hero-content .pl-app-stores { justify-content: center; } .pl-hero-content .pl-hero-buttons { margin-bottom: 26px; } }
+</style>
 </head>
 
 
@@ -3481,7 +3499,7 @@ body {
 
                 <span></span>
 
-                PEOPLELINK IS COMING SOON
+                <?= $csApp ? 'THE PEOPLELINK APP IS HERE' : 'THE PEOPLELINK APP IS COMING SOON' ?>
 
             </div>
 
@@ -3501,21 +3519,13 @@ body {
 
             <p class="pl-hero-description">
 
-                Something powerful is coming soon.
-                PeopleLink is building a unified digital
-                platform for communities, families,
-                professionals, businesses and opportunities.
+                <?= $csApp ? 'Download the PeopleLink Communities app for Android and iPhone.' : 'The PeopleLink Communities app for Android and iPhone is coming soon. The website is already open.' ?>
+                It brings communities, families, professionals, businesses and opportunities together.
 
             </p>
 
 
-            <div class="pl-status">
-
-                <i class="bi bi-stars"></i>
-
-                Website &amp; Mobile App Under Development
-
-            </div>
+            <div class="pl-app-stores"><?= pl_app_css() . pl_app_button('android', true) . pl_app_button('ios', true) ?></div>
 
 
             <div class="pl-hero-buttons">
@@ -3531,46 +3541,8 @@ body {
                 </a>
 
 
-                <a href="#app"
-                   class="pl-btn pl-btn-secondary">
+                <a href="/peoplelink/first/index.php" class="pl-btn pl-btn-secondary"><i class="bi bi-globe2"></i> Open the website</a>
 
-                    <i class="bi bi-phone-fill"></i>
-
-                    App Coming Soon
-
-                </a>
-
-
-            </div>
-
-
-            <div class="pl-platforms">
-
-                <span>
-
-                    <i class="bi bi-android2"></i>
-
-                    Android
-
-                </span>
-
-
-                <span>
-
-                    <i class="bi bi-apple"></i>
-
-                    iOS
-
-                </span>
-
-
-                <span>
-
-                    <i class="bi bi-phone-fill"></i>
-
-                    Mobile App
-
-                </span>
 
             </div>
 
@@ -4377,10 +4349,7 @@ body {
 
                 <h2>
 
-                    PeopleLink is
-                    <strong>
-                        Coming to Mobile
-                    </strong>
+                    <?= $csApp ? 'PeopleLink is <strong>on your phone</strong>' : 'PeopleLink is <strong>Coming to Mobile</strong>' ?>
 
                 </h2>
 
@@ -4388,8 +4357,7 @@ body {
                 <p>
 
                     Take your community with you.
-                    The PeopleLink mobile experience
-                    is being developed for Android and iOS.
+                    <?= $csApp ? 'Get the app from your phone\'s store.' : 'The PeopleLink app is being prepared for Android and iPhone. The buttons below will open the store as soon as it is published.' ?>
 
                 </p>
 
@@ -4425,94 +4393,12 @@ body {
                 </div>
 
 
-                <div class="pl-store-buttons">
-
-
-                    <div class="pl-store-button">
-
-                        <i class="bi bi-google-play"></i>
-
-                        <span>
-
-                            <small>
-                                COMING SOON ON
-                            </small>
-
-                            <strong>
-                                Google Play
-                            </strong>
-
-                        </span>
-
-                    </div>
-
-
-                    <div class="pl-store-button">
-
-                        <i class="bi bi-apple"></i>
-
-                        <span>
-
-                            <small>
-                                COMING SOON ON
-                            </small>
-
-                            <strong>
-                                App Store
-                            </strong>
-
-                        </span>
-
-                    </div>
-
-
-                </div>
-
+                <div class="pl-app-stores cs-stores"><?= pl_app_button('android', true) . pl_app_button('ios', true) ?></div>
 
             </div>
 
 
-            <div class="pl-qr-area">
-
-
-                <div class="pl-qr-card">
-
-
-                    <div class="pl-qr-placeholder">
-
-                        <div class="pl-qr-pattern">
-
-                            <span></span>
-                            <span></span>
-                            <span></span>
-
-                            <span></span>
-                            <span></span>
-                            <span></span>
-
-                            <span></span>
-                            <span></span>
-                            <span></span>
-
-                        </div>
-
-                    </div>
-
-
-                    <strong>
-                        Scan to stay connected
-                    </strong>
-
-
-                    <small>
-                        App download coming soon
-                    </small>
-
-
-                </div>
-
-
-            </div>
+            <div class="pl-qr-area cs-pic"><img src="/peoplelink/first/images/app-phones.webp" alt="" width="1120" height="920" loading="lazy"></div>
 
 
         </div>
@@ -4565,7 +4451,7 @@ body {
 
         <p class="pl-launch-text">
 
-            Something powerful is coming soon.
+            <?= $csApp ? 'Get the app and stay close to your community.' : 'The app is coming soon to Android and iPhone.' ?>
 
         </p>
 

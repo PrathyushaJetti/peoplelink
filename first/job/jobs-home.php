@@ -610,6 +610,8 @@ if ($webUid) { [$rv] = pl_jobs_pick(web_ctx(), 'job_recent_views v JOIN jobs t O
          MAIN FOOTER
     ====================================================== -->
 
+    <?php include dirname(__DIR__) . '/_app_download.php'; ?>
+
     <div class="pl-footer-main">
 
         <div class="pl-footer-container">

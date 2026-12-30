@@ -315,5 +315,6 @@ document.addEventListener("DOMContentLoaded", function () {
 });
 </script>
 <script src="js/jobs-global.js"></script>
+<?php include dirname(__DIR__) . '/_app_download.php'; ?>
 </body>
 </html>
