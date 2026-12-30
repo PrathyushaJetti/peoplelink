@@ -9,37 +9,7 @@ try {
 
         // MATRIMONY: removed. Matrimony actions are served by matrimoney/api.php (module-4 backend).
 
-    // 1. JOBS MODULE ACTIONS
-    if ($action === 'save_job_data') {
-        if (!empty($_POST['applicant_name']) || !empty($_POST['email'])) {
-            $stmt = $pdo->prepare("INSERT INTO job_applications (job_id, applicant_name, email, phone, status) VALUES (?, ?, ?, ?, 'Applied')");
-            $stmt->execute([
-                $_POST['job_id'] ?? 1,
-                $_POST['applicant_name'] ?? 'Applicant',
-                $_POST['email'] ?? 'applicant@example.com',
-                $_POST['phone'] ?? '9876543210'
-            ]);
-            echo json_encode(['status' => 'success', 'message' => 'Job application submitted successfully!']);
-            exit;
-        }
-
-        if (!empty($_POST['job_title'])) {
-            $stmt = $pdo->prepare("INSERT INTO jobs_posts (job_title, company_name, location, job_type, salary_range, description) VALUES (?, ?, ?, ?, ?, ?)");
-            $stmt->execute([
-                $_POST['job_title'] ?? 'Untitled Job',
-                $_POST['company_name'] ?? 'Company Name',
-                $_POST['location'] ?? 'Hyderabad',
-                $_POST['job_type'] ?? 'Full Time',
-                $_POST['salary_range'] ?? 'Negotiable',
-                $_POST['description'] ?? 'Job description'
-            ]);
-            echo json_encode(['status' => 'success', 'message' => 'Job posted successfully!']);
-            exit;
-        }
-
-        echo json_encode(['status' => 'success', 'message' => 'Job action recorded successfully!']);
-        exit;
-    }
+    // Jobs: served by matrimoney/api.php
 
                 // ==========================================
     // 2. MATRIMONY MODULE ACTIONS

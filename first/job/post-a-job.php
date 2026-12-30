@@ -14,6 +14,9 @@ if ($editId && (!$editJob || $editJob['status'] === 'closed')) { flash($editJob 
 $jobCats = pl_categories('jobs');
 $jobOpts = pl_entity('job')['fields'];
 $optList = fn($col) => pl_opts($jobOpts[$col]); // value => label, the same choices the backend accepts
+// who can see the job: this community, or all of them (a global job may need a package, see Settings)
+$pjScope = $editJob['visibility_type'] ?? (($_GET['for'] ?? '') === 'global' ? 'global' : 'community');
+$pjNeedPackage = pl_setting('jobs_global_requires_package') && !pl_jobs_is_admin($webUser) && ($editJob['visibility_type'] ?? '') !== 'global' && pl_job_remaining($webUid) < 1;
 function pj_options(array $opts, string $placeholder): string {
     $h = '<option value="">' . h($placeholder) . '</option>';
     foreach ($opts as $v => $l) $h .= '<option value="' . h($v) . '">' . h($l) . '</option>';
@@ -26,13 +29,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     } else {
         $in = array_map(fn($v) => is_string($v) ? trim($v) : '', $_POST);
         $mobile = preg_replace('/[\s-]/', '', $in['contact_mobile'] ?? '');
-        $email = $in['contact_email'] ?? '';
+        $email = $in['application_email'] ?? ''; $url = $in['application_url'] ?? ''; $wa = $in['whatsapp'] ?? '';
+        $pjScope = ($in['visibility_type'] ?? '') === 'global' ? 'global' : 'community';
         if (($in['experience'] ?? '') === '') $errors[] = 'Choose the required experience.';
         foreach (['job_title' => 'Job title', 'company_name' => 'Company name', 'job_location' => 'Job location', 'job_description' => 'Job description', 'contact_name' => 'Contact person name'] as $k => $label)
             if (($in[$k] ?? '') === '') $errors[] = "$label is required.";
-        if ($mobile === '' && $email === '') $errors[] = 'Add a mobile number or an email address.';
+        if ($email === '' && $url === '' && $wa === '') $errors[] = 'Contact to Apply: add at least one of Email ID, Application URL or WhatsApp Number.';
         if ($mobile !== '' && !preg_match('/^\+?\d{10,13}$/', $mobile)) $errors[] = 'Enter a valid mobile number (10 digits).';
-        if ($email !== '' && !filter_var($email, FILTER_VALIDATE_EMAIL)) $errors[] = 'Enter a valid email address.';
+        if ($email !== '' && !filter_var($email, FILTER_VALIDATE_EMAIL)) $errors[] = 'Enter a valid Email ID.';
         $file = $_FILES['job_resume'] ?? null;
         $hasFile = $file && ($file['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE;
         $stored = null;
@@ -42,11 +46,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $place = array_map('trim', explode(',', $in['job_location']));
         $other = 0; foreach ($jobCats as $c) if (($c['slug'] ?? '') === 'other') $other = (int)$c['id'];
         $map = [
-            'visibility_type' => 'community', 'job_title' => $in['job_title'], 'company_name' => $in['company_name'],
+            'visibility_type' => $pjScope, 'job_title' => $in['job_title'], 'company_name' => $in['company_name'],
             'location' => $in['job_location'], 'city' => $place[0] ?? '', 'state' => $place[1] ?? '',
             'experience' => $in['experience'], 'description' => $in['job_description'],
             'contact_person' => $in['contact_name'], 'contact_mobile' => $mobile, 'contact_email' => $email,
-            'application_email' => $email, 'apply_via' => $email !== '' ? 'email' : 'in_app',
+            'application_email' => $email, 'application_url' => $url, 'whatsapp' => $wa, 'apply_via' => 'all',
         ];
         // the short form has no category / type / mode: new jobs get the defaults, edits keep what is saved
         if (!$editJob) $map += ['category_id' => $other ?: (int)(end($jobCats)['id'] ?? 0), 'employment_type' => 'Full Time', 'work_mode' => 'On-site', 'openings' => 1];
@@ -78,7 +82,7 @@ if ($editJob && $_SERVER['REQUEST_METHOD'] !== 'POST') {
         'job_location' => $editJob['location'] ?: trim($editJob['city'] . ', ' . $editJob['state'], ', '),
         'experience' => $editJob['experience'], 'job_description' => $editJob['description'],
         'contact_name' => $editJob['contact_person'], 'contact_mobile' => $d['contact_mobile'] ?? '',
-        'contact_email' => ($d['contact_email'] ?? '') ?: $editJob['application_email'],
+        'application_email' => $editJob['application_email'] ?: ($d['contact_email'] ?? ''), 'application_url' => $editJob['application_url'] ?? '', 'whatsapp' => $editJob['whatsapp'],
     ];
 }
 ?>
@@ -153,7 +157,7 @@ if ($editJob && $_SERVER['REQUEST_METHOD'] !== 'POST') {
 
      <link
         rel="stylesheet"
-        href="post-a-job.css?v=3"
+        href="post-a-job.css?v=4"
     >
 
         <link
@@ -179,7 +183,7 @@ if ($editJob && $_SERVER['REQUEST_METHOD'] !== 'POST') {
             <div>
                 <span class="pj-eyebrow"><i class="fa-solid fa-people-group"></i> PEOPLELINK CAREER NETWORK</span>
                 <h1>Post a job. Find the right people.</h1>
-                <p>Share a job with your community. It goes live after the admin approves it.</p>
+                <p>Share a job with your community or with all communities. It goes live after the admin approves it.</p>
             </div>
             <div class="pj-hero-art" aria-hidden="true"><div class="pj-art-main"><i class="fa-solid fa-briefcase"></i></div><span class="pj-art-bubble one"><i class="fa-solid fa-user-check"></i></span><span class="pj-art-bubble two"><i class="fa-solid fa-bullhorn"></i></span></div>
         </div>
@@ -192,16 +196,15 @@ if ($editJob && $_SERVER['REQUEST_METHOD'] !== 'POST') {
                 <span class="pj-section-kicker">JOB RECEIVED</span>
                 <h2><?= $editJob ? 'Job Updated' : 'Job Submitted Successfully' ?></h2>
                 <p><strong><?= h($submittedJob['title']) ?></strong> at <?= h($submittedJob['company']) ?> has been <?= $editJob ? 'updated' : 'submitted' ?>.<?= $editJob && $submittedJob['message'] ? ' ' . h($submittedJob['message']) : '' ?></p><?php if (!empty($submittedJob['warning'])): ?><div class="pj-review-note payment-note"><i class="fa-solid fa-circle-info"></i><span><?= h($submittedJob['warning']) ?></span></div><?php endif; ?>
-                <div class="pj-review-note"><i class="fa-solid fa-shield-halved"></i><span>Your job is under review and will be published after approval by the community admin.</span></div>
-                <?php if ($submittedJob['visibility'] === 'global'): ?><div class="pj-review-note payment-note"><i class="fa-solid fa-earth-asia"></i><span>This is a Global Job: it will be visible across PeopleLink once approved.</span></div><?php endif; ?>
+                <div class="pj-review-note"><i class="fa-solid fa-shield-halved"></i><span>Your job is under review and will be published after the admin approves it.</span></div>
+                <?php if ($submittedJob['visibility'] === 'global'): ?><div class="pj-review-note payment-note"><i class="fa-solid fa-earth-asia"></i><span>This is a Global Job: members of all communities will see it once it is approved.</span></div><?php endif; ?>
                 <div class="pj-success-actions"><a class="pj-btn pj-btn-outline" href="post-a-job.php">Post Another Job</a><a class="pj-btn pj-btn-primary" href="my-posted-jobs.php">View My Posted Jobs</a></div>
             </section>
         <?php else: ?>
             <?php if ($errors): ?><div class="pj-errors"><strong>Please review the following:</strong><ul><?php foreach ($errors as $error): ?><li><?= h($error) ?></li><?php endforeach; ?></ul></div><?php endif; ?>
 
             <div class="pj-form-heading">
-                <div><span class="pj-section-kicker">COMMUNITY JOBS</span><h2>Post a Job</h2><p>Fill in the details below. Your job is checked by the community admin before it is published.</p></div>
-                <div class="pj-step-note"><i class="fa-solid fa-people-group"></i> Posting to <?= h($webComm['name']) ?></div>
+                <div><span class="pj-section-kicker">COMMUNITY AND GLOBAL JOBS</span><h2>Post a Job</h2><p>Fill in the details below. Your job is checked by the admin before it is published.</p></div>
             </div>
 
             <form id="postJobForm" class="pj-short-form" method="post" enctype="multipart/form-data" action="<?= $editJob ? 'post-a-job.php?edit=' . (int)$editId : '' ?>"><?= web_csrf_field() ?>
@@ -217,11 +220,29 @@ if ($editJob && $_SERVER['REQUEST_METHOD'] !== 'POST') {
                 </section>
 
                 <section class="pj-form-card">
-                    <div class="pj-card-heading"><span class="pj-card-icon green"><i class="fa-solid fa-address-card"></i></span><div><h3>Contact Details</h3><p>How candidates can reach you. Add a mobile number, an email, or both.</p></div></div>
+                    <div class="pj-card-heading"><span class="pj-card-icon orange"><i class="fa-solid fa-eye"></i></span><div><h3>Who can see this job?</h3><p>Choose one community or all of them.</p></div></div>
+                    <div class="pj-visibility-options">
+                        <label class="pj-visibility-option"><input type="radio" name="visibility_type" value="community"<?= $pjScope !== 'global' ? ' checked' : '' ?>><span class="pj-radio-mark"></span><span class="pj-visibility-symbol"><i class="fa-solid fa-people-group"></i></span><span class="pj-visibility-copy"><strong>Community job</strong><small>Only members of <?= h($webComm['name']) ?></small></span></label>
+                        <label class="pj-visibility-option"><input type="radio" name="visibility_type" value="global"<?= $pjScope === 'global' ? ' checked' : '' ?>><span class="pj-radio-mark"></span><span class="pj-visibility-symbol global"><i class="fa-solid fa-earth-asia"></i></span><span class="pj-visibility-copy"><strong>Global job</strong><small>Members of all communities</small></span></label>
+                    </div>
+                    <?php if ($pjNeedPackage): ?><p class="pj-package-note"><i class="fa-solid fa-circle-info"></i><span>A global job needs a Global Job Package. <a href="global-job-packages.php">See packages</a></span></p><?php endif; ?>
+                </section>
+
+                <section class="pj-form-card" id="contactToApply">
+                    <div class="pj-card-heading"><span class="pj-card-icon green"><i class="fa-solid fa-paper-plane"></i></span><div><h3>Contact to Apply</h3><p>How candidates apply. Fill in at least one; each one you add is shown on the job post.</p></div></div>
+                    <div class="pj-ways">
+                        <div class="pj-way"><span class="pj-method-icon email"><i class="fa-regular fa-envelope"></i></span><div class="pj-field"><label for="application_email">Email ID</label><input id="application_email" name="application_email" type="email" maxlength="150" placeholder="jobs@company.com" autocomplete="email"></div></div>
+                        <div class="pj-way"><span class="pj-method-icon url"><i class="fa-solid fa-globe"></i></span><div class="pj-field"><label for="application_url">Application URL</label><input id="application_url" name="application_url" type="text" inputmode="url" maxlength="300" placeholder="www.company.com/careers" autocomplete="url"></div></div>
+                        <div class="pj-way"><span class="pj-method-icon whatsapp"><i class="fa-brands fa-whatsapp"></i></span><div class="pj-field"><label for="whatsapp">WhatsApp Number</label><input id="whatsapp" name="whatsapp" type="tel" inputmode="tel" maxlength="18" placeholder="10-digit number" autocomplete="tel"></div></div>
+                    </div>
+                    <p class="pj-way-error" id="pjWayError" role="alert" hidden>Add at least one: Email ID, Application URL or WhatsApp Number.</p>
+                </section>
+
+                <section class="pj-form-card">
+                    <div class="pj-card-heading"><span class="pj-card-icon"><i class="fa-solid fa-address-card"></i></span><div><h3>Contact Person</h3><p>The name is shown on the job post. The mobile number is only for the admin.</p></div></div>
                     <div class="pj-form-grid">
-                        <div class="pj-field span-2"><label for="contact_name">Contact Person Name <span>*</span></label><input id="contact_name" name="contact_name" required maxlength="120" placeholder="Full name" value="<?= h($webUser['name'] ?? '') ?>"></div>
+                        <div class="pj-field"><label for="contact_name">Contact Person Name <span>*</span></label><input id="contact_name" name="contact_name" required maxlength="120" placeholder="Full name" value="<?= h($webUser['name'] ?? '') ?>"></div>
                         <div class="pj-field"><label for="contact_mobile">Mobile Number</label><input id="contact_mobile" name="contact_mobile" type="tel" inputmode="numeric" maxlength="15" placeholder="10-digit mobile number" value="<?= h($webUser['phone'] ?? '') ?>"></div>
-                        <div class="pj-field"><label for="contact_email">Email Address</label><input id="contact_email" name="contact_email" type="email" maxlength="150" placeholder="you@example.com" value="<?= h($webUser['email'] ?? '') ?>"></div>
                     </div>
                 </section>
 
@@ -618,9 +639,13 @@ document.addEventListener('DOMContentLoaded', function () {
   var f = document.getElementById('postJobForm'); if (!f) return;
   var file = document.getElementById('job_resume'), name = document.getElementById('resumeFileName');
   if (file && name) file.addEventListener('change', function () { if (file.files[0]) name.textContent = file.files[0].name; });
-  f.addEventListener('submit', function () { var b = f.querySelector('button[name="submit_job"]'); if (b) { b.disabled = true; b.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Submitting...'; } });
+  // contact to apply: at least one of the three
+  var ways = ['application_email', 'application_url', 'whatsapp'].map(function (id) { return document.getElementById(id); }), wayErr = document.getElementById('pjWayError');
+  ways.forEach(function (w) { w.addEventListener('input', function () { wayErr.hidden = true; }); });
+  f.addEventListener('submit', function (e) {
+    if (!ways.some(function (w) { return w.value.trim(); })) { e.preventDefault(); wayErr.hidden = false; ways[0].focus(); return; }
+    var b = f.querySelector('button[name="submit_job"]'); if (b) { b.disabled = true; b.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Submitting...'; } });
 });
 </script>
-<script src="js/jobs-global.js"></script>
 </body>
 </html>

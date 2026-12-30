@@ -114,6 +114,9 @@ function pl_jobs_check(array $in, ?array $old): ?string {
     $via = pl_jobs_opt($E['fields']['apply_via'], $val('apply_via')) ?? 'in_app';
     if (in_array($via, ['email', 'both'], true) && $val('application_email') === '') return 'Add the application email, or choose another way to receive applications.';
     if (in_array($via, ['whatsapp', 'both'], true) && $val('whatsapp') === '') return 'Add the WhatsApp number, or choose another way to receive applications.';
+    if ($via === 'url' && $val('application_url') === '') return 'Add the application URL, or choose another way to receive applications.';
+    if ($val('application_url') !== '' && (!preg_match('~^https?://[^\s/]+\.[^\s]+$~i', $val('application_url')) || !filter_var($val('application_url'), FILTER_VALIDATE_URL))) return 'Enter a valid application URL, for example www.company.com/careers.';
+    if ($val('whatsapp') !== '' && !preg_match('/^(\+?91|0)?[6-9]\d{9}$|^\+\d{8,15}$/', preg_replace('/[\s()-]/', '', $val('whatsapp')))) return 'Enter a valid WhatsApp number (10 digits, or with the country code).';
     return null;
 }
 
@@ -124,6 +127,13 @@ function pl_jobs_save(array $x, ?array $old): array {
     $asDraft = in_array(strtolower((string)($_POST['save_as_draft'] ?? $_POST['draft'] ?? '')), ['1', 'true', 'yes'], true) || ($_POST['status'] ?? '') === 'draft';
     // accept "full-time", "full_time", "hybrid" ... for the dropdown fields
     foreach ($E['fields'] as $col => $f) if ($f['type'] === 'select' && is_string($_POST[$col] ?? null) && ($k = pl_jobs_opt($f, $_POST[$col])) !== null) $_POST[$col] = $k;
+    // contact to apply: email, application URL, WhatsApp. At least one is needed and all that are given show on the job page
+    $u = trim((string)($_POST['application_url'] ?? ''));
+    if ($u !== '' && !preg_match('~^[a-z]+:~i', $u)) $_POST['application_url'] = 'https://' . $u;
+    $ways = array_filter(['application_email', 'application_url', 'whatsapp'], fn($k) => trim((string)($_POST[$k] ?? $old[$k] ?? '')) !== '');
+    if (!$ways && !$asDraft) return pl_jobs_err('Add at least one way to apply: email, application URL or WhatsApp number.');
+    if (in_array($_POST['apply_via'] ?? 'in_app', ['', 'in_app'], true)) $_POST['apply_via'] = 'all';
+    $_POST['show_contact'] = 1;
     if ($err = pl_jobs_check($_POST, $old)) return pl_jobs_err($err);
     $global = strtolower(trim((string)($_POST['visibility_type'] ?? $_POST['visibility'] ?? ($old['visibility_type'] ?? 'community')))) === 'global';
     $_POST['visibility_type'] = $global ? 'global' : 'community';
@@ -319,7 +329,7 @@ pl_action('jobs_apply', function ($x) {
     $out = ['message' => 'Application submitted.', 'application' => pl_job_app_out(pl_entity_row($AE, $id), $r)];
     if ($method !== 'in_app') {
         $out['contact'] = pl_job_contact($r, $u);
-        $out['message'] = $method === 'email' ? 'Application recorded. Send your email to the employer to complete it.' : 'Application recorded. Continue on WhatsApp to message the employer.';
+        $out['message'] = ['email' => 'Application recorded. Send your email to the employer to complete it.', 'url' => 'Application recorded. Complete it on the employer\'s page.'][$method] ?? 'Application recorded. Continue on WhatsApp to message the employer.';
     }
     return $out;
 });

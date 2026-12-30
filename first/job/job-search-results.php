@@ -617,6 +617,5 @@ $displayJobs = $filteredJobs; // all 20 of this page (page numbers below)
 <script src="header.js"></script>
 <?= web_js_boot() ?>
 <script src="job-search-results.js?v=2"></script>
-<script src="js/jobs-global.js"></script>
 </body>
 </html>

@@ -130,22 +130,23 @@ function pl_job_closed_reason(array $r): ?string {
 
 function pl_job_methods(array $r): array {
     $m = ['in_app'];
-    if (in_array($r['apply_via'], ['email', 'both'], true) && $r['application_email']) $m[] = 'email';
-    if (in_array($r['apply_via'], ['whatsapp', 'both'], true) && $r['whatsapp']) $m[] = 'whatsapp';
+    foreach (['email' => 'application_email', 'url' => 'application_url', 'whatsapp' => 'whatsapp'] as $k => $col)
+        if (!empty($r[$col]) && (in_array($r['apply_via'], ['all', $k], true) || ($r['apply_via'] === 'both' && $k !== 'url'))) $m[] = $k;
     return $m;
 }
 
-/* email / WhatsApp details for someone who applied (or the poster chose to show them) */
+/* email, application page and WhatsApp for someone who applied, or for every member when the poster shows them */
 function pl_job_contact(array $r, ?array $user = null): array {
     $m = pl_job_methods($r);
     $subject = 'Application for ' . $r['job_title'];
     $text = 'Hello' . ($r['contact_person'] ? ' ' . $r['contact_person'] : '') . ', I would like to apply for "' . $r['job_title'] . '" posted on PeopleLink.' . ($user ? ' - ' . $user['name'] : '');
-    $wa = preg_replace('/\D/', '', (string)$r['whatsapp']);
+    $wa = ltrim(preg_replace('/\D/', '', (string)$r['whatsapp']), '0');
     if ($wa !== '' && strlen($wa) === 10) $wa = '91' . $wa;
     return [
         'contact_person' => $r['contact_person'],
         'email' => in_array('email', $m, true) ? $r['application_email'] : null,
         'mailto' => in_array('email', $m, true) ? 'mailto:' . $r['application_email'] . '?subject=' . rawurlencode($subject) . '&body=' . rawurlencode($text) : null,
+        'url' => in_array('url', $m, true) ? $r['application_url'] : null,
         'whatsapp' => in_array('whatsapp', $m, true) ? $r['whatsapp'] : null,
         'whatsapp_link' => in_array('whatsapp', $m, true) ? 'https://wa.me/' . $wa . '?text=' . rawurlencode($text) : null,
         'whatsapp_masked' => false,
@@ -166,7 +167,7 @@ function pl_job_out(array $r, ?int $uid, bool $full = false, array $extra = []):
     $o = pl_ent_out($E, $r, $uid, $full);
     $app = $extra['application'] ?? null;
     // applicants see the contact details even when the poster keeps them hidden
-    if ($app && !empty($o['contact_hidden'])) { foreach (['application_email', 'whatsapp'] as $c) $o[$c] = $r[$c]; unset($o['contact_hidden']); }
+    if ($app && !empty($o['contact_hidden'])) { foreach (['application_email', 'application_url', 'whatsapp'] as $c) $o[$c] = $r[$c]; unset($o['contact_hidden']); }
     $o['is_global'] = $r['visibility_type'] === 'global';
     $o['job_code'] = pl_job_code($r);
     $o['status_public'] = pl_job_public_status($r);
@@ -181,7 +182,8 @@ function pl_job_out(array $r, ?int $uid, bool $full = false, array $extra = []):
     if (array_key_exists('saved', $extra)) $o['saved'] = (bool)$extra['saved'];
     $o['applied'] = (bool)$app;
     $o['application_status'] = $app['status'] ?? null;
-    if ($full && $app) $o['contact'] = pl_job_contact($r);
+    if ($full && empty($o['contact_hidden'])) $o['contact'] = pl_job_contact($r);
+    if ($full && !$o['is_own'] && is_array($o['details'])) unset($o['details']['contact_mobile'], $o['details']['contact_email']); // for the admin only
     if ($o['is_own']) {
         $o['applications_count'] = scalar('SELECT COUNT(*) FROM jobs_applications WHERE job_id=?', [$r['id']]);
         $o['new_applications'] = scalar("SELECT COUNT(*) FROM jobs_applications WHERE job_id=? AND status='applied'", [$r['id']]);

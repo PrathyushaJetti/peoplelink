@@ -536,7 +536,7 @@ if ($webUser) {
             </div>
 
             <div class="p45-success-actions">
-                <a href="post-global-job.php" class="p45-button primary">
+                <a href="post-a-job.php?for=global" class="p45-button primary">
                     <i class="fa-solid fa-paper-plane"></i>
                     Post Global Job
                 </a>
@@ -842,7 +842,6 @@ document.addEventListener("DOMContentLoaded", function () {
 });
 </script>
 
-<script src="js/jobs-global.js"></script>
 <?php include dirname(__DIR__) . '/_app_download.php'; ?>
 </body>
 </html>

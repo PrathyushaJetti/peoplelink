@@ -950,6 +950,5 @@ if ($webUid) { [$rv] = pl_jobs_pick(web_ctx(), 'job_recent_views v JOIN jobs t O
 
 <script src="header.js"></script>
 <?= web_js_boot() ?><script src="jobs-home.js?v=5"></script>
-<script src="js/jobs-global.js"></script>
 </body>
 </html>

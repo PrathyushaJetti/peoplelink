@@ -250,6 +250,7 @@ function pl_admin_save(array $E, int $id, array $user, array $comm): void {
         if (!$prow) $err = 'Choose a valid ' . $E['fields'][$fk]['label'] . '.';
         else $_POST['community_id'] = $prow['community_id'];
     }
+    if (!$err && $E['key'] === 'job' && !array_filter([$cols['application_email'] ?? '', $cols['application_url'] ?? '', $cols['whatsapp'] ?? ''])) $err = 'Add at least one way to apply: email, application URL or WhatsApp number.';
     if ($err) { flash($err, 'error'); $_SESSION['pl_form'] = $_POST; pl_go($back); }
     $meta = [];
     if ($E['scope'] !== 'global') {

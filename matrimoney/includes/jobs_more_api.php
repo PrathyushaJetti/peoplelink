@@ -36,6 +36,7 @@ pl_action('jobs_submit', function ($x) {
     $r = pl_api_own($E, (int)($_POST['id'] ?? $_POST['job_id'] ?? 0), $x['uid']);
     if (!$r || !empty($r['deleted_at'])) return pl_jobs_404();
     if ($r['status'] !== 'draft') return pl_jobs_err('Only draft jobs can be submitted for approval.');
+    if (!$r['application_email'] && !$r['application_url'] && !$r['whatsapp']) return pl_jobs_err('Add at least one way to apply: email, application URL or WhatsApp number.');
     pl_entity_update($E, (int)$r['id'], ['status' => 'pending']);
     pl_audit('app_submit', 'job', (int)$r['id'], $r['job_title'], $r['community_id'] ? (int)$r['community_id'] : null);
     return ['message' => 'Job submitted for approval.', 'item' => pl_job_out(pl_entity_row($E, (int)$r['id']), $x['uid'], true)];

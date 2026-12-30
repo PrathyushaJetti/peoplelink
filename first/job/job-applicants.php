@@ -17,7 +17,7 @@ $apps = $res['items'] ?? [];
 $counts = $res['counts'] ?? [];
 $curJob = null; foreach ($myJobs as $j) if ((int)$j['id'] === $jobId) $curJob = $j;
 $stClass = ['applied' => 'pending', 'viewed' => 'draft', 'shortlisted' => 'active', 'selected' => 'selected', 'rejected' => 'rejected', 'closed' => 'closed'];
-$methodLabel = ['in_app' => 'PeopleLink', 'email' => 'Email', 'whatsapp' => 'WhatsApp'];
+$methodLabel = ['in_app' => 'PeopleLink', 'email' => 'Email', 'url' => 'Company website', 'whatsapp' => 'WhatsApp'];
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -496,6 +496,5 @@ $methodLabel = ['in_app' => 'PeopleLink', 'email' => 'Email', 'whatsapp' => 'Wha
 
 <script src="header.js"></script>
 <?= web_js_boot() ?><script src="my-posted-jobs.js?v=2"></script>
-<script src="js/jobs-global.js"></script>
 </body>
 </html>

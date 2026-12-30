@@ -11,7 +11,7 @@ if ($appItems) {
     $ids = implode(',', array_map('intval', array_unique(array_column($appItems, 'job_id'))));
     foreach (rows("SELECT * FROM jobs WHERE id IN ($ids)") as $r) $appJobs[(int)$r['id']] = web_job_card(pl_job_out($r, $webUid, true, ['application' => true]));
 }
-$methodLabel = ['in_app' => 'PeopleLink', 'email' => 'Email', 'whatsapp' => 'WhatsApp'];
+$methodLabel = ['in_app' => 'PeopleLink', 'email' => 'Email', 'url' => 'Company website', 'whatsapp' => 'WhatsApp'];
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -685,7 +685,6 @@ document.addEventListener("DOMContentLoaded", function () {
 });
 </script>
 
-<script src="js/jobs-global.js"></script>
 <?php include dirname(__DIR__) . '/_app_download.php'; ?>
 </body>
 </html>

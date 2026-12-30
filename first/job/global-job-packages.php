@@ -202,7 +202,7 @@ $gjpIcons = [['basic', 'fa-briefcase', 'START HIRING'], ['premium', 'fa-crown', 
                     <div class="gjp-detail-item"><span>Job Posts Remaining</span><strong id="gjpRemainingPosts"><?= (int)($gjpActive['remaining_global_posts'] ?? max(0, $tot - $used)) ?></strong></div>
                 </div>
                 <div class="gjp-usage"><div class="gjp-usage-heading"><span>Package Usage</span><strong id="gjpUsagePercentage"><?= $pct ?>% used</strong></div><div class="gjp-progress-track" id="gjpProgressTrack" role="progressbar" aria-label="Global job posts used" aria-valuemin="0" aria-valuemax="<?= $tot ?>" aria-valuenow="<?= $used ?>"><span class="gjp-progress-fill" id="gjpProgressFill" style="width: <?= $pct ?>%;"></span></div></div>
-                <div class="gjp-current-actions"><a href="post-a-job.php" class="gjp-btn primary"><i class="fa-solid fa-plus"></i> Post a Global Job</a><a href="#availablePackages" class="gjp-btn soft"><i class="fa-solid fa-arrow-up"></i> Buy More Posts</a></div>
+                <div class="gjp-current-actions"><a href="post-a-job.php?for=global" class="gjp-btn primary"><i class="fa-solid fa-plus"></i> Post a Global Job</a><a href="#availablePackages" class="gjp-btn soft"><i class="fa-solid fa-arrow-up"></i> Buy More Posts</a></div>
             </article>
             <?php else: ?>
             <article class="gjp-current-card" id="gjpCurrentPackage">
@@ -641,7 +641,6 @@ document.addEventListener("DOMContentLoaded", function () {
 });
 </script>
 
-<script src="js/jobs-global.js"></script>
 <?php include dirname(__DIR__) . '/_app_download.php'; ?>
 </body>
 </html>

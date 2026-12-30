@@ -40,8 +40,6 @@ $job = array_merge($j, [
     'skills' => array_values(array_filter(array_map('trim', explode(',', (string)($j['required_skills'] ?? ''))))),
     'preferred' => $lines($d['preferred_skills'] ?? $d['additional_requirements'] ?? ''),
     'work_location' => trim(($j['work_mode'] ?? '') . ' — ' . $j['location'], ' —'),
-    'email' => $j['application_email'] ?? '',
-    'whatsapp' => $j['whatsapp'] ?? '',
     'status' => !empty($j['accepting_applications']) ? 'open' : 'closed',
 ]);
 
@@ -63,12 +61,13 @@ $isOwn = !empty($job['is_own']);
 $jobPoster = (int)scalar("SELECT user_id FROM jobs WHERE id=?", [(int)$job["id"]]); // the employer (for Block this employer); admin-posted jobs have none
 $isClosed = $job['status'] !== 'open';
 $methods = (array)($job['apply_methods'] ?? []);
-$waNumber = in_array('whatsapp', $methods, true) ? preg_replace('/\D+/', '', $job['whatsapp'] ?? '') : '';
-$waMessage = rawurlencode('Hello, I am interested in the '.$job['title'].' position at '.$job['company'].'. Please share the next steps.');
-$whatsappUrl = $waNumber ? 'https://wa.me/'.$waNumber.'?text='.$waMessage : '';
-$emailSubject = rawurlencode('Application for '.$job['title']);
-$emailBody = rawurlencode("Hello ".$job['company'].",\n\nI would like to apply for the ".$job['title']." position.\n\nPlease find my resume attached.\n\nRegards,");
-$emailUrl = (in_array('email', $methods, true) && !empty($job['email'])) ? 'mailto:'.$job['email'].'?subject='.$emailSubject.'&body='.$emailBody : '';
+// Contact to Apply: only what the employer filled in
+$jc = (array)($job['contact'] ?? []);
+$ways = [];
+if (!empty($jc['mailto'])) $ways[] = ['email', 'fa-regular fa-envelope', 'Apply by Email', $jc['email'], $jc['mailto']];
+if (!empty($jc['url'])) $ways[] = ['url', 'fa-solid fa-globe', 'Apply on Website', preg_replace('~^www\.~', '', (string)parse_url($jc['url'], PHP_URL_HOST)), $jc['url']];
+if (!empty($jc['whatsapp_link'])) $ways[] = ['whatsapp', 'fa-brands fa-whatsapp', 'Apply on WhatsApp', $jc['whatsapp'], $jc['whatsapp_link']];
+$waysHidden = !$ways && count($methods) > 1; // older jobs: the employer shows them after the application
 
 // Similar jobs: same category, newest first (not this one)
 $_REQUEST['per'] = 4; $_REQUEST['page'] = 1;
@@ -147,7 +146,7 @@ $similarJobs = array_map(fn($s) => ['id' => $s['id'], 'title' => $s['title'], 'c
 
      <link
         rel="stylesheet"
-        href="job-details.css?v=2"
+        href="job-details.css?v=3"
     >
 
         <link
@@ -241,14 +240,13 @@ $similarJobs = array_map(fn($s) => ['id' => $s['id'], 'title' => $s['title'], 'c
             </section>
 
             <section class="jd-panel" id="apply">
-                <div class="panel-title"><span class="panel-icon orange"><i class="fa-solid fa-paper-plane"></i></span><div><h2>How to Apply</h2><p>Choose an available contact method and prepare your resume.</p></div></div>
-                <?php if (!$isClosed && !$alreadyApplied): ?>
-                <div class="apply-options">
-                    <?php if ($whatsappUrl): ?><a class="apply-option whatsapp" href="<?= h($whatsappUrl) ?>" target="_blank" rel="noopener noreferrer"><span class="apply-option-icon"><i class="fa-brands fa-whatsapp"></i></span><span><strong>Apply via WhatsApp</strong><small>Contact the configured employer number</small></span><i class="fa-solid fa-arrow-up-right-from-square option-arrow"></i></a>
-                    <?php else: ?><div class="apply-option unavailable"><span class="apply-option-icon"><i class="fa-brands fa-whatsapp"></i></span><span><strong>Apply via WhatsApp</strong><small>Employer WhatsApp number is not configured.</small></span></div><?php endif; ?>
-                    <?php if ($emailUrl): ?><a class="apply-option email" href="<?= h($emailUrl) ?>"><span class="apply-option-icon"><i class="fa-regular fa-envelope"></i></span><span><strong>Apply via Email</strong><small>Open your email application draft</small></span><i class="fa-solid fa-arrow-up-right-from-square option-arrow"></i></a>
-                    <?php else: ?><div class="apply-option unavailable"><span class="apply-option-icon"><i class="fa-regular fa-envelope"></i></span><span><strong>Apply via Email</strong><small>Employer email address is not configured.</small></span></div><?php endif; ?>
+                <div class="panel-title"><span class="panel-icon orange"><i class="fa-solid fa-paper-plane"></i></span><div><h2>How to Apply</h2><p>Contact the employer directly, or send your resume here in PeopleLink.</p></div></div>
+                <?php if (!$isClosed && $ways): ?><div class="apply-options">
+                    <?php foreach ($ways as [$k, $ic, $label, $val, $href]): ?><a class="apply-option <?= $k ?>" href="<?= h($href) ?>"<?= $k === 'email' ? '' : ' target="_blank" rel="noopener noreferrer nofollow"' ?>><span class="apply-option-icon"><i class="<?= $ic ?>"></i></span><span><strong><?= $label ?></strong><small><?= h($val) ?></small></span><i class="fa-solid fa-arrow-up-right-from-square option-arrow"></i></a>
+                    <?php endforeach; ?>
                 </div>
+                <?php elseif (!$isClosed && $waysHidden): ?><p class="muted">The employer's contact details are shown after you apply here.</p><?php endif; ?>
+                <?php if (!$isClosed && !$alreadyApplied): ?>
                 <?php if ($isOwn): ?><p class="muted">This is your job post. <a href="my-posted-jobs.php">Manage your posted jobs</a>.</p><?php elseif (!$webUser): ?><p class="muted"><a href="<?= h(DASHBOARD_URL . 'login.php?next=' . urlencode($_SERVER['REQUEST_URI'] ?? '')) ?>">Login</a> to apply in PeopleLink with your resume.</p><?php else: ?><form class="resume-form" id="resumeForm" action="" method="post" enctype="multipart/form-data"><?= web_csrf_field() ?>
                     <input type="hidden" name="job_id" value="<?= (int)$job['id'] ?>">
                     <div class="resume-heading"><div><h3>Attach Your Resume</h3><p>PDF, DOC or DOCX · Maximum 5 MB</p></div><i class="fa-solid fa-file-arrow-up"></i></div>
@@ -256,7 +254,7 @@ $similarJobs = array_map(fn($s) => ['id' => $s['id'], 'title' => $s['title'], 'c
                     <div class="resume-buttons"><button class="btn btn-outline" type="button" id="replaceResume" hidden>Replace Resume</button><button class="btn btn-primary" type="submit" name="apply_now" value="1">Apply Now <i class="fa-solid fa-arrow-right"></i></button></div>
                     <p class="form-note">Your application and resume are sent securely to the employer through PeopleLink.</p>
                 </form><?php endif; ?>
-                <?php elseif ($alreadyApplied): ?><p class="muted">You have already applied to this job. <a href="my-applications.php">Track your application</a>.</p>
+                <?php elseif ($alreadyApplied): ?><p class="muted jd-applied">You have already applied to this job. <a href="my-applications.php">Track your application</a>.</p>
                 <?php else: ?><p class="muted">This job is closed and is no longer accepting applications.</p><?php endif; ?>
             </section>
         </div>
@@ -670,6 +668,5 @@ $similarJobs = array_map(fn($s) => ['id' => $s['id'], 'title' => $s['title'], 'c
 <script src="header.js"></script>
 <?= web_js_boot() ?>
 <script src="job-details.js?v=2"></script>
-<script src="js/jobs-global.js"></script>
 </body>
 </html>

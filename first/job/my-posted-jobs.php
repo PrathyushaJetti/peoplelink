@@ -531,6 +531,5 @@ $shown = array_values(array_filter($items, function ($j) use ($tab, $q, $type) {
 
 <script src="header.js"></script>
 <?= web_js_boot() ?><script src="my-posted-jobs.js?v=2"></script>
-<script src="js/jobs-global.js"></script>
 </body>
 </html>
