@@ -23,17 +23,29 @@ if ($plLoggedIn) {
         content="width=device-width, initial-scale=1.0"
     >
 
-    <meta
-        name="description"
-        content="PeopleLink — Connect, discover and belong to your community."
-    >
+<?php if (!empty($plMeta)): // title, text, url and image of one post, used when its link is shared
+        $plM = array_map(fn($v) => htmlspecialchars(trim(preg_replace('/\s+/', ' ', (string)$v)), ENT_QUOTES, 'UTF-8'), ['text' => mb_strimwidth((string)$plMeta['text'], 0, 200, '…'),
+            'image' => preg_match('#^https?://#', (string)$plMeta['image']) ? $plMeta['image'] : preg_replace('#^(https?://.+?)/peoplelink/.*#', '', FRONTEND_URL) . $plMeta['image']] + $plMeta); ?>
+    <meta name="description" content="<?= $plM['text'] ?>">
+    <link rel="canonical" href="<?= $plM['url'] ?>">
+    <meta property="og:type" content="article">
+    <meta property="og:site_name" content="PeopleLink Communities">
+    <meta property="og:title" content="<?= $plM['title'] ?>">
+    <meta property="og:description" content="<?= $plM['text'] ?>">
+    <meta property="og:url" content="<?= $plM['url'] ?>">
+    <meta property="og:image" content="<?= $plM['image'] ?>">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="<?= $plM['title'] ?>">
+    <meta name="twitter:description" content="<?= $plM['text'] ?>">
+    <meta name="twitter:image" content="<?= $plM['image'] ?>">
+    <?php else: ?>
+    <meta name="description" content="PeopleLink — Connect, discover and belong to your community.">
+    <?php endif; ?>
 
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
 
  
-    <title>
-        PeopleLink | Connect • Discover • Belong
-    </title>
+    <title><?= !empty($plMeta) ? $plM['title'] . ' | PeopleLink' : 'PeopleLink | Connect • Discover • Belong' ?></title>
 
 
     <!-- =====================================================

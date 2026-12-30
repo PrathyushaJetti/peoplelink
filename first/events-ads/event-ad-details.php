@@ -62,6 +62,8 @@ $edRegUrl = 'event-registration-enquiry.php?type=event-registration&id=' . $list
 $edPara = fn($s) => nl2br(htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8'));
 
 function plDetailEscape($value) { return htmlspecialchars((string)$value, ENT_QUOTES, 'UTF-8'); }
+$plMeta = ['title' => $item['title'], 'url' => pl_share_links($isAd, $listingId, '')['url'], 'image' => $edPhotos[0]['url'] ?? $item['image'],
+    'text' => implode('. ', array_filter([$isEvent ? $item['date'] . ', ' . $item['venue'] : $item['business'] . ($item['city'] !== '' ? ', ' . $item['city'] : ''), $item['description']]))];
 include 'header.php';
 ?>
 <?= web_flash_html() ?>
@@ -113,7 +115,7 @@ include 'header.php';
             <h2><?php echo plDetailEscape($item['title']); ?></h2>
             <p><?php echo $isEvent ? '<i class="fa-solid fa-location-dot"></i> ' . plDetailEscape($item['venue']) : '<i class="fa-solid fa-building"></i> ' . plDetailEscape($item['business']); ?></p>
           </div>
-          <button type="button" class="pl-detail-icon-button" id="plShareButton" aria-label="Share listing"><i class="fa-solid fa-share-nodes"></i></button>
+          <?php if ($edLive): ?><button type="button" class="pl-detail-icon-button" id="plShareButton" aria-label="Share"><i class="fa-solid fa-share-nodes"></i></button><?php endif; ?>
         </div>
       </article>
 
@@ -215,9 +217,9 @@ include 'header.php';
             <?php if (!empty($item['whatsapp'])): ?><a href="<?php echo plDetailEscape($item['whatsapp']); ?>" target="_blank" rel="noopener noreferrer" class="pl-detail-whatsapp-button"><i class="fa-brands fa-whatsapp"></i> WhatsApp</a><?php endif; ?>
             <?php if (!empty($item['website']) && ($edOwn || !$edLive || $edCtaUrl !== $item['website'])): ?><a href="<?php echo plDetailEscape($item['website']); ?>" target="_blank" rel="noopener noreferrer" class="pl-detail-secondary-button"><i class="fa-solid fa-arrow-up-right-from-square"></i> Visit Website</a><?php endif; ?>
           <?php endif; ?>
-          <button type="button" class="pl-detail-secondary-button" id="plShareButtonSide"><i class="fa-solid fa-share-nodes"></i> Share Listing</button>
           <?php if ($edOwn): ?><button type="button" class="pl-detail-secondary-button pl-detail-delete" id="edDeleteBtn"><i class="fa-regular fa-trash-can"></i> Delete <?php echo $isEvent ? 'Event' : 'Advertisement'; ?></button><?php endif; ?>
         </div>
+        <?php if ($edLive) include __DIR__ . '/_share.php'; ?>
       </section>
 
       <section class="pl-detail-side-card pl-detail-contact-card" id="contact">
@@ -250,7 +252,6 @@ include 'header.php';
     </div>
   </section>
 
-  <div class="pl-detail-toast" id="plDetailToast" role="status" aria-live="polite"></div>
   <?php if ($edOwn): ?>
   <div class="plma-modal" id="edDeleteBox" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="edDeleteTitle">
     <div class="plma-modal-shade" data-close></div>

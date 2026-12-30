@@ -3570,48 +3570,6 @@ document.addEventListener('DOMContentLoaded', function () {
 
 
 
-/* PeopleLink Page 4 — share interactions */
-document.addEventListener('DOMContentLoaded', function () {
-  const toast = document.getElementById('plDetailToast');
-  let toastTimer;
-
-  function showToast(message) {
-    if (!toast) return;
-    toast.textContent = message;
-    toast.classList.add('is-visible');
-    window.clearTimeout(toastTimer);
-    toastTimer = window.setTimeout(function () {
-      toast.classList.remove('is-visible');
-    }, 3200);
-  }
-
-  async function shareListing() {
-    const shareData = {
-      title: document.title || 'PeopleLink listing',
-      text: document.querySelector('.pl-detail-hero h1')?.textContent?.trim() || 'View this PeopleLink listing',
-      url: window.location.href
-    };
-
-    if (navigator.share) {
-      try {
-        await navigator.share(shareData);
-      } catch (error) {
-        if (error && error.name !== 'AbortError') showToast('Sharing was not available. You can copy the page URL from your browser.');
-      }
-      return;
-    }
-
-    try {
-      await navigator.clipboard.writeText(window.location.href);
-      showToast('Listing link copied. Share it with your community.');
-    } catch (error) {
-      showToast('Copy the page URL from your browser address bar to share this listing.');
-    }
-  }
-
-  document.getElementById('plShareButton')?.addEventListener('click', shareListing);
-  document.getElementById('plShareButtonSide')?.addEventListener('click', shareListing);
-});
 
 
 

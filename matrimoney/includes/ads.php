@@ -225,6 +225,13 @@ function pl_ads_banner(int $cid, ?int $uid, int $n = 12): array {
     return array_map(function ($r) use ($E, $uid, $covers) { $r['_cover'] = $covers[$r['id']] ?? null; return pl_ent_out($E, $r, $uid); }, $list);
 }
 
+/* Addresses that share an event or ad page. Instagram and YouTube have none: there the link is copied and pasted. */
+function pl_share_links(bool $ad, int $id, string $title): array {
+    $url = FRONTEND_URL . 'events-ads/event-ad-details.php?type=' . ($ad ? 'ad' : 'event') . '&id=' . $id; $u = rawurlencode($url);
+    return ['url' => $url, 'facebook' => "https://www.facebook.com/sharer/sharer.php?u=$u", 'linkedin' => "https://www.linkedin.com/sharing/share-offsite/?url=$u",
+        'x' => "https://x.com/intent/tweet?url=$u&text=" . rawurlencode($title)];
+}
+
 /* YouTube link => address for the player; other links open in a new tab */
 function pl_video_embed(?string $url): ?string {
     if ($url && preg_match('~(?:youtube\.com/(?:watch\?(?:.*&)?v=|shorts/|live/|embed/)|youtu\.be/)([\w-]{11})~', $url, $m)) return 'https://www.youtube-nocookie.com/embed/' . $m[1];

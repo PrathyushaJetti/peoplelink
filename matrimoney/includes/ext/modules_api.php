@@ -31,6 +31,7 @@ function pl_api_details(array $E, array $r, ?int $uid): array {
     if ($E['save']) $o['saved'] = $uid ? (bool)scalar('SELECT COUNT(*) FROM favourites WHERE user_id=? AND entity=? AND entity_id=?', [$uid, $E['table'], $r['id']]) : false;
     if ($own && $E['enquiry']) $o['enquiry_count'] = scalar('SELECT COUNT(*) FROM enquiries WHERE entity=? AND entity_id=?', [$E['table'], $r['id']]);
     if ($own) $o['views'] = (int)$r['views'];
+    if (in_array($E['key'], ['event', 'ad'], true) && $r['status'] === 'approved') $o['share'] = pl_share_links($E['key'] === 'ad', (int)$r['id'], (string)$r['title']);
     return $o;
 }
 

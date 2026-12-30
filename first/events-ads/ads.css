@@ -114,6 +114,25 @@
 .plma-meta-row .plma-soon { color: #b34700; font-weight: 700; }
 .plma-page .plv-card { font-family: Inter, sans-serif; } .plma-page .plv-card h2 { font: 700 20px/1.3 Manrope, Inter, sans-serif; color: #0d2a4a; }
 
+/* Share an event or ad */
+.ed-share { margin-top: 20px; padding-top: 18px; border-top: 1px solid #e3e9f2; font-family: Inter, sans-serif; }
+.ed-share h3 { margin: 0 0 13px; font: 700 16px/1.3 Manrope, Inter, sans-serif; color: #0d2a4a; }
+.ed-share-row { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+.ed-share-row > * { display: grid; justify-items: center; gap: 7px; padding: 0; border: 0; background: none; color: #33475f; font: 500 12px/1.2 Inter, sans-serif; text-decoration: none; cursor: pointer; }
+.ed-share-row i { width: 44px; height: 44px; display: grid; place-items: center; border-radius: 50%; color: #fff; font-size: 18px; transition: transform .15s; }
+.ed-share-row > *:hover i { transform: translateY(-2px); }
+.ed-share-row > *:hover span { text-decoration: underline; }
+.is-fb i { background: #1877F2; } .is-ig i { background: #C13584; } .is-li i { background: #0A66C2; } .is-x i { background: #000; } .is-yt i { background: #E60000; }
+.ed-share-note { margin: 14px 0 0; padding: 11px 13px; border-radius: 10px; background: #eaf4fc; color: #0d2a4a; font: 500 13.5px/1.5 Inter, sans-serif; overflow-wrap: anywhere; }
+.ed-share-note a { color: #07579D; font-weight: 700; white-space: nowrap; }
+.ed-share-link { display: flex; gap: 8px; margin-top: 14px; }
+.ed-share-link button { flex: 1; min-height: 44px; border: 1px solid #c4d7e6; border-radius: 10px; background: #fff; color: #07579D; font: 700 14px/1 Inter, sans-serif; cursor: pointer; }
+.ed-share-link button:hover { background: #eaf4fc; }
+.ed-share-link .is-done { background: #e6f6ec; border-color: #8fd0a6; color: #12693a; }
+.ed-share :is(a, button):focus-visible { outline: 3px solid #F58A16; outline-offset: 2px; border-radius: 8px; }
+@media (max-width: 350px) { .ed-share-row { gap: 2px; } .ed-share-row > * { font-size: 10.5px; } .ed-share-row i { width: 42px; height: 42px; } }
+@media (prefers-reduced-motion: reduce) { .ed-share-row i { transition: none; } }
+
 /* Delete an event or ad */
 .pl-detail-side-actions .pl-detail-delete { color: #b3261e; border-color: #efc7c4; }
 .pl-detail-side-actions .pl-detail-delete:hover { background: #fdf1f0; border-color: #b3261e; color: #8f1d17; }
